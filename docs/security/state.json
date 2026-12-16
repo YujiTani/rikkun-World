@@ -1,5 +1,5 @@
 {
-  "checkedAt": "2026-12-10",
+  "checkedAt": "2026-12-17",
   "nodeVulnFeedLatest": "december-2026-security-releases",
   "nodeLatest": {
     "22": "22.24.0",
@@ -9,10 +9,10 @@
   "ciNodeUsed": "不明（setup-node は check-latest: true。この PR の CI のログで 22.24.0 か確かめる）",
   "npmAudit": {
     "total": 0,
-    "note": "12-02 に cross-spawn 7.0.6（critical）と minimatch 11.0.3（high）が出た → #492 で 7.1.2・11.0.10 に上げて 0"
+    "note": "12-02 cross-spawn・minimatch（#492）、12-17 vite 8.3.4（critical、開発サーバーを外に出したときの RCE）・semver 7.8.5（moderate）（#496）→ この PR で 0"
   },
   "ciRunnerOs": "ubuntu-24.04",
-  "playwright": "1.56.1（最新 1.65.2）",
+  "playwright": "1.56.1（最新 1.66.0）",
   "voltaNode": "22.24.0",
   "open": [
     "yuzu の Mac で volta install node@22.24.0 を 1 回",
