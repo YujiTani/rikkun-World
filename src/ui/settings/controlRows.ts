@@ -59,7 +59,7 @@ export const CONTROL_ROWS: readonly ControlRow[] = [
   { category: 'あるく', label: 'ジャンプ', action: 'jump', rebind: true },
   { category: 'あるく', label: 'はしる', action: 'run', rebind: true },
   { category: 'みる', label: 'カメラを うごかす', action: null, rebind: false, fixedPad: 'みぎスティック', keysExtra: 'マウス' },
-  { category: 'みる', label: 'カメラ きりかえ', action: 'toggleView', rebind: true, note: 'みた目の きりかえは まだ' },
+  { category: 'みる', label: 'カメラ きりかえ', action: 'toggleView', rebind: true, note: 'みための きりかえは まだ' },
   { category: 'たたかう', label: 'ほる/こうげき', action: 'primary', rebind: true },
   { category: 'たたかう', label: 'おく/たべる', action: 'secondary', rebind: true },
   { category: 'たたかう', label: 'てにもつを きりかえる', action: 'hotbarPrev', also: ['hotbarNext'], rebind: true, keysExtra: 'ホイール' },

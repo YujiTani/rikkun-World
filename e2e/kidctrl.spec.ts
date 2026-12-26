@@ -13,7 +13,7 @@ import { closeSettings, controls, openGame, openSettings, setControls, setRange,
 const ZR = 7;
 const FWD = [0, -1, 0, 0];
 
-const player = (page: Page) => page.evaluate(() => (window as any).__rikkun.player.get() as { position: { x: number; y: number; z: number }; yawDeg: number; pitchDeg: number });
+const player = (page: Page) => page.evaluate(() => (window as any).__rikkun.player.get() as { position: { x: number; y: number; z: number }; yawDeg: number; pitch: number });
 const duoPos = (page: Page, who: 1 | 2) => page.evaluate((who) => (window as any).__rikkun.duo.pos(who) as { x: number; y: number; z: number }, who);
 const views = (page: Page) => page.evaluate(() => (window as any).__rikkun.duo.viewports() as { who: 1 | 2; yawDeg: number; camera: { x: number; y: number; z: number } }[]);
 const eyeHeight = (page: Page) => page.evaluate(() => (window as any).__rikkun.settings.get('eyeHeight') as number);
@@ -58,7 +58,7 @@ test('AC1・AC2・AC4・AC5・AC6・AC8: 本物の ゲームに 設定が つな
       (window as any).__rikkun.step(1);
     });
     const b = await player(page);
-    return { yaw: turned(a.yawDeg, b.yawDeg), pitch: b.pitchDeg - a.pitchDeg };
+    return { yaw: turned(a.yawDeg, b.yawDeg), pitch: b.pitch - a.pitch };
   };
   await back();
   const base = await look();
@@ -248,7 +248,7 @@ test('BC2・BC3: 弓を 引いて いる 間だけ 目の 高さ。矢は ＋の
   await page.screenshot({ path: 'test-shots/KIDCTRL-1/bow-first-person.png' });
   // BC3: ねらいの点は 目から まん中の 向きへ 引いた 線の 上
   const rad = Math.PI / 180;
-  const dir = { x: Math.sin(drawn.p.yawDeg * rad) * Math.cos(drawn.p.pitchDeg * rad), y: Math.sin(drawn.p.pitchDeg * rad), z: -Math.cos(drawn.p.yawDeg * rad) * Math.cos(drawn.p.pitchDeg * rad) };
+  const dir = { x: Math.sin(drawn.p.yawDeg * rad) * Math.cos(drawn.p.pitch * rad), y: Math.sin(drawn.p.pitch * rad), z: -Math.cos(drawn.p.yawDeg * rad) * Math.cos(drawn.p.pitch * rad) };
   const v = { x: drawn.aim.x - eye.x, y: drawn.aim.y - eye.y, z: drawn.aim.z - eye.z };
   const along = v.x * dir.x + v.y * dir.y + v.z * dir.z;
   expect(Math.hypot(v.x - dir.x * along, v.y - dir.y * along, v.z - dir.z * along), 'BC3 ねらいの点').toBeLessThan(0.1);
@@ -304,8 +304,8 @@ test('BC4: 2P が ON なら 2P の カメラだけ 目の 高さに なる', asy
   await page.evaluate(() => {
     const h = (window as any).__rikkun;
     h.duo.join();
-    h.duo.give(2, 'yumi', 1, 0);
     h.duo.give(2, 'ya', 16, 1);
+    h.duo.give(2, 'yumi', 1, 0); // give は その マスを えらぶ ので、弓を あとに
     h.step(30);
   });
   await setControls(page, 2, { bowFirstPerson: true });
