@@ -7,6 +7,8 @@ import type { BookLayout, Rect } from './bookLayout';
 import type { BookModel } from './bookModel';
 import { listSpreads } from './bookNav';
 import { ZUKAN_GROUPS, ZUKAN_LEFT, ZUKAN_NO_SOURCE, ZUKAN_SECRET, zukanBodyHtml, type ZukanGroup } from './zukanData';
+import { textFor } from '../padText';
+import type { BindMap } from '../../input/gamepad/binds';
 import './book.css';
 import './zukan.css';
 
@@ -65,6 +67,7 @@ export class BookUi {
   private gridKey = '';
   /** ずかんの 文の 大きさを 決めた ときの key（key が かわる たびに 決めなおす） */
   private fitKey = '';
+  private binds: Readonly<BindMap> | null = null;
 
   constructor(parent: HTMLElement, private readonly h: BookUiHandlers) {
     this.layer = document.createElement('div');
@@ -159,7 +162,12 @@ export class BookUi {
     return { l: r.left, t: r.top, w: r.width, h: r.height };
   }
 
-  render(m: BookModel): void {
+  /** binds: 開いて いる 人が コントローラーなら その 割り当て（文の キーの 名前を ボタンの 名前に する） */
+  render(m: BookModel, binds: Readonly<BindMap> | null = null): void {
+    if (binds !== this.binds) {
+      this.binds = binds;
+      this.key = '';
+    }
     const moving = m.anim !== 'none';
     const key = `${m.view}|${m.chapter}|${m.item}|${m.listPage}|${m.lastChapter}`;
     if (key !== this.key && m.view !== 'closed') {
@@ -274,7 +282,7 @@ export class BookUi {
     return (
       `<div class="bk-pg bk-pg-l"><div class="bk-head">${this.ic(def?.icon ?? '')}<span class="bk-chname">${escapeHtml(def?.label ?? '')}</span></div>` +
       `<div class="bk-frame"><img class="bk-art" src="${artUrl(it.art)}" alt=""></div></div>` +
-      `<div class="bk-pg bk-pg-r"><div class="bk-item" data-item-id="${it.id}"><h2 class="bk-title">${escapeHtml(it.title)}</h2><p class="bk-cap">${it.caption}</p></div>` +
+      `<div class="bk-pg bk-pg-r"><div class="bk-item" data-item-id="${it.id}"><h2 class="bk-title">${escapeHtml(it.title)}</h2><p class="bk-cap">${textFor(it.caption, this.binds)}</p></div>` +
       `<div class="bk-dots">${dots}</div></div>`
     );
   }
@@ -344,7 +352,7 @@ export class BookUi {
       `<div class="zk-big" style="--zk-r: var(${t.cssVar})"><img class="zk-bigicon${e.shadow ? ' zk-shadow' : ''}" src="${itemIconUrl(e.id)}" alt=""></div>` +
       `<h2 class="bk-title zk-title">${withRuby(e.name)}</h2>` +
       `<div class="zk-stars" style="--zk-r: var(${t.cssVar})">${'★'.repeat(t.stars)}<span class="zk-word">${escapeHtml(t.word)}</span></div></div>` +
-      `<div class="bk-pg bk-pg-r">${zukanBodyHtml(e, source)}` +
+      `<div class="bk-pg bk-pg-r">${zukanBodyHtml({ ...e, text: textFor(e.text, this.binds) }, textFor(source, this.binds))}` +
       `<div class="bk-dots"><span class="bk-count">${k + 1} / ${ids.length}</span></div></div>`
     );
   }

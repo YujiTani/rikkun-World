@@ -1,18 +1,18 @@
-/** 札の右がわの、ボタンの小さな印。ローマ字（ZR・L・A・B など）はそのまま */
+/** 札の右がわの、ボタンの小さな印。コントローラーの 字は いつも PS（機種は 見分けない。位置で 対応） */
 import type { PadFace } from '../../input/gamepad/mapping';
 
 /** 面の 名前 → ボタンの 字（札の 絵と、アクションヒントの 肩ボタンの 絵〔ui/duoAimHud.ts〕が 使う 1 か所の 表） */
 export const TEXT: Partial<Record<PadFace, string>> = {
-  faceTop: 'X',
-  faceLeft: 'Y',
-  faceRight: 'A',
-  faceBottom: 'B',
-  l1: 'L',
-  r1: 'R',
-  l2: 'ZL',
-  r2: 'ZR',
-  select: '−',
-  start: '＋',
+  faceTop: '△',
+  faceLeft: '□',
+  faceRight: '○',
+  faceBottom: '×',
+  l1: 'L1',
+  r1: 'R1',
+  l2: 'L2',
+  r2: 'R2',
+  select: 'SHARE',
+  start: 'OPTIONS',
   l3: 'L3',
   r3: 'R3',
 };
@@ -49,7 +49,7 @@ export function badgeHtml(faces: readonly PadFace[], stick?: string): string {
   if (dpad.length > 0) out.push(dpadIcon(dpad));
   for (const f of faces) {
     const t = TEXT[f];
-    if (t) out.push(`<i class="pad-badge pad-b-${f.startsWith('face') ? f : 'key'}">${t}</i>`);
+    if (t) out.push(`<i class="pad-badge pad-b-${f.startsWith('face') ? f : 'key'}${t.length > 3 ? ' pad-b-long' : ''}">${t}</i>`);
   }
   return out.join('');
 }

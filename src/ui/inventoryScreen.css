@@ -204,6 +204,12 @@
   height: 24px;
   font-size: 13px;
 }
+.inv-hint .pad-badge:is(.pad-b-faceTop, .pad-b-faceLeft, .pad-b-faceRight, .pad-b-faceBottom) {
+  font-size: 18px;
+}
+.inv-hint .pad-badge.pad-b-long {
+  font-size: 11px;
+}
 .inv-hint[data-pad] .rk-chip__text {
   display: inline-flex;
   align-items: center;

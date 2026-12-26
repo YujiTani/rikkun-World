@@ -70,8 +70,8 @@ test('せってい: 表・はやさ・おと・割り当て・動作確認', asy
   await expect(page.getByTestId('settings-diag')).toBeVisible();
   await page.getByTestId('pad-diag-open').click();
   await expect(page.getByTestId('dead-zone')).toBeVisible();
-  await expect(page.locator('[data-pad-face="faceBottom"] text')).toHaveText('B');
-  await expect(page.locator('[data-pad-face="faceRight"] text')).toHaveText('A');
+  await expect(page.locator('[data-pad-face="faceBottom"] text')).toHaveText('×');
+  await expect(page.locator('[data-pad-face="faceRight"] text')).toHaveText('○');
   await page.getByTestId('dead-zone').evaluate((el) => {
     const input = el as HTMLInputElement;
     input.value = '0.33';

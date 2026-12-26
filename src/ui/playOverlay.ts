@@ -2,6 +2,8 @@ import { INPUT_CONFIG } from '../input/config';
 import type { LockController } from '../input/lockController';
 import { fillMouseSrc, mouseHtml } from './craftPanel.art';
 import { escapeHtml, ruby } from './text';
+import { badgeHtml } from './settings/padBadge';
+import './settings/padScreen.css'; // .pad-badge
 
 /** 案内の字を HTML にする（「戻」にふりがな） */
 function overlayHtml(text: string): string {
@@ -35,6 +37,9 @@ export class PlayOverlay {
   /** 起動の「じゅんびちゅう」を出している間 true（押しても あそびは始めない） */
   private prepOn = false;
   private lockRef: LockController;
+  private readonly iconEl: HTMLElement;
+  /** コントローラーの 表示に して いるか */
+  private padOn = false;
 
   constructor(
     parent: HTMLElement,
@@ -55,6 +60,7 @@ export class PlayOverlay {
     this.el.style.setProperty('--po-cap-font', `${INPUT_CONFIG.captionFontPx}px`);
     this.el.innerHTML = buildOverlayHtml(lock.overlayText());
     this.textEl = this.el.querySelector('.po-text') as HTMLElement;
+    this.iconEl = this.el.querySelector('.po-mouse') as HTMLElement;
     fillMouseSrc(this.el);
     this.el.querySelector<HTMLButtonElement>('[data-book-open]')!.addEventListener('click', (e) => {
       e.stopPropagation(); // あそびは始めない
@@ -101,7 +107,7 @@ export class PlayOverlay {
       if (!this.prepOn) return;
       this.prepOn = false;
       this.el.classList.remove('po-prep');
-      this.textEl.innerHTML = overlayHtml(this.lockRef.overlayText());
+      this.paintText();
       return;
     }
     if (!this.prepOn) {
@@ -141,8 +147,22 @@ export class PlayOverlay {
     return row;
   }
 
+  /** マウスの 絵と「クリックして」を コントローラーの ×ボタンに 入れかえる（毎ステップ 呼んでよい。変わった ときだけ 書く） */
+  setPad(on: boolean): void {
+    if (on === this.padOn) return;
+    this.padOn = on;
+    this.iconEl.innerHTML = on ? badgeHtml(['faceBottom']) : mouseHtml('left'); // パッドの きめるは いつも 下の ボタン
+    if (!on) fillMouseSrc(this.iconEl);
+    if (!this.prepOn) this.paintText();
+  }
+
+  private paintText(): void {
+    const text = this.lockRef.overlayText();
+    this.textEl.innerHTML = overlayHtml(this.padOn ? text.replace('クリックして ', '') : text);
+  }
+
   private sync(lock: LockController): void {
-    if (!this.prepOn) this.textEl.innerHTML = overlayHtml(lock.overlayText());
+    if (!this.prepOn) this.paintText();
     this.el.hidden = !lock.overlayVisible();
   }
 }

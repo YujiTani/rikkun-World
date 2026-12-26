@@ -1,4 +1,9 @@
 import type { ItemId } from '../contracts';
+import type { Action } from '../input/actions';
+import type { BindMap } from '../input/gamepad/binds';
+import { facesForAction } from '../input/gamepad/rebind';
+import { badgeHtml } from './settings/padBadge';
+import './settings/padScreen.css'; // .pad-badge
 import type { ButtonKey } from '../craft/info';
 import { materialDotSources, type DetailView } from './craftModel';
 import { mouseEl, questionUrl, fingerUrl } from './craftPanel.art';
@@ -165,7 +170,16 @@ export function createDetailEls(parent: HTMLElement, h: { onPress(): void; onEnt
   };
 }
 
-function buttonPicture(key: ButtonKey, into: HTMLElement): void {
+/** コントローラーの ときに キー・マウスの 絵の かわりに 出す ボタン */
+const PAD_KEY_ACTIONS: Readonly<Record<ButtonKey, readonly Action[]>> = {
+  E: ['toggleInventory'],
+  '1-9': ['hotbarPrev', 'hotbarNext'],
+  left: ['primary'],
+  right: ['secondary'],
+  leftHold: ['primary'],
+};
+
+function buttonPicture(key: ButtonKey, into: HTMLElement, pad: Readonly<BindMap> | null): void {
   const cap = (text: string) => {
     const k = el('span', 'cp-key', into);
     k.textContent = text;
@@ -175,6 +189,12 @@ function buttonPicture(key: ButtonKey, into: HTMLElement): void {
     m.classList.add('cp-mouse');
     into.append(m);
   };
+  if (pad) {
+    const faces = PAD_KEY_ACTIONS[key].flatMap((a) => facesForAction(pad, a).slice(0, 1));
+    into.insertAdjacentHTML('beforeend', badgeHtml(faces));
+    if (key === 'leftHold') el('span', 'cp-dots', into).textContent = '…';
+    return;
+  }
   if (key === 'E') cap('E');
   else if (key === '1-9') cap('1〜9');
   else if (key === 'left') mouse('left');
@@ -247,7 +267,7 @@ export function renderDetail(e: DetailEls, d: DetailView | null, iconOf: (item: 
   e.specialText.innerHTML = d.special ? withRuby(d.special) : '';
   e.specialRow.hidden = !d.special || !firstDesc;
   e.howButtons.replaceChildren();
-  if (!dp || dp.buttons) for (const b of d.buttons) buttonPicture(b, e.howButtons);
+  if (!dp || dp.buttons) for (const b of d.buttons) buttonPicture(b, e.howButtons, d.pad ?? null);
   e.howText.innerHTML = withRuby(dp?.how ?? d.how);
   e.howRow.hidden = dp ? dp.how === '' && !dp.buttons : d.how === '';
   // ---- ページ（CRAFT-PAGE）: 今のページの 部品だけ 出す

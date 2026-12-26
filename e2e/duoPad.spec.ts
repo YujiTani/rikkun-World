@@ -153,7 +153,7 @@ test('AC50・AC52・AC56・AC59・AC60・AC65: ふつうの URL の「つかう 
   await page.getByTestId('use-p2-c1').click();
   await expect(page.locator('[data-waiting="true"]').getByTestId('use-p2-c1')).toHaveCount(1);
   await expect(page.getByTestId('use-p2-c1')).toHaveAttribute('data-pending', 'true');
-  await expect(page.getByTestId('use-note')).toHaveText(/コントローラー 1 の\s*＋を\s*おしてね/);
+  await expect(page.getByTestId('use-note')).toHaveText(/コントローラー 1 の\s*OPTIONS\s*を\s*おしてね/);
   // コントローラー 2 の ＋ では 決まらず、メニューも とじない
   await tapPlus(page, 1);
   await expect(page.getByTestId('use-p2-c1')).toHaveAttribute('data-pending', 'true');

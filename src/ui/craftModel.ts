@@ -1,3 +1,4 @@
+import type { BindMap } from '../input/gamepad/binds';
 import type { CraftSystem, Inventory, ItemId, ItemStack, Recipe } from '../contracts';
 import { groupRecipes } from '../craft/recipes';
 import { CRAFT_UI_SETTINGS, type CraftUiSettings } from '../fx/craftConfig';
@@ -279,6 +280,8 @@ export interface DetailView {
   page: number;
   /** 「つくる」が 使う 作り方（`materials`・`count` は この作り方の もの） */
   recipe: string;
+  /** コントローラーの 表示の ときの 割り当て（ボタンの 絵を PS に する。キー・マウスなら 無し） */
+  pad?: Readonly<BindMap> | null;
 }
 
 // ================================================================ CRAFT-PAGE（#277）せつめい欄の ページめくり

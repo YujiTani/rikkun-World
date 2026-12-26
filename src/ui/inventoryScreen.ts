@@ -6,6 +6,9 @@ import { createSlotEl, paintSlot, type SlotEls } from './hotbar';
 import { HeldCursor } from './inventoryCursor';
 import { Tooltip, type HoverTarget } from './tooltip';
 import { buildHintChips, type HintKind } from './inventoryHints';
+import { padBindsFor } from './padSource';
+import type { BindMap } from '../input/gamepad/binds';
+import { DEFAULT_PLAY_BINDS } from '../input/gamepad/mapping';
 import { withRuby } from './text';
 import { duoFirstFocus, duoPageAvailable, duoPageOf, duoPageTraits, duoInvSnapshot, type DuoInvPage, type FullPage, type InvLayout } from '../duo/invRules';
 import { BAKE_RECIPES } from '../craft/recipes';
@@ -226,6 +229,7 @@ export class InventoryScreen {
         cursorHeld: () => this.inv.cursor() !== null,
         resolve: (t) => this.resolveHover(t),
         resolveStack: (t) => this.resolveHoverStack(t),
+        padBinds: () => this.textBinds(),
       });
       this.equip = new EquipPanel(m4.armor, hover);
       this.craftPanel = new CraftPanel(side, {
@@ -239,6 +243,7 @@ export class InventoryScreen {
         onFull: m4.onFull,
         cfg: m4.ui,
         materials: m4.materials,
+        padBinds: () => this.textBinds(),
       });
       main.append(this.equip.el);
     }
@@ -351,6 +356,11 @@ export class InventoryScreen {
   /** 最後に さわったのが パッドか（2P は いつも パッド） */
   private padNow(): boolean {
     return this.who === 2 || (this.m4?.padInput?.() ?? false);
+  }
+
+  /** 説明の 文を コントローラーの 名前に する ときの 割り当て（ヘルプ帯と 同じ 見分け。キー・マウスなら null） */
+  private textBinds(): Readonly<BindMap> | null {
+    return this.padNow() ? (padBindsFor(this.who) ?? DEFAULT_PLAY_BINDS) : null;
   }
 
   /** パッドで えらんでいる マス・カードの ツールチップ（マウスの hover が 先。変わった ときだけ 出しなおす） */

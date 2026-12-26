@@ -1,6 +1,6 @@
 /**
  * COOP-1 作業 3d（§2.1・§2.6・AC46・AC64・AC84）: 2 人あそびの 小さな 知らせ 2 つ。
- *  - `duo-join-hint`「＋で さんか」: 2 本目の パッドが つながった とき 3 秒（出し入れは src/duo/joinHint.ts）
+ *  - `duo-join-hint`「OPTIONS で さんか」: 2 本目の パッドが つながった とき 3 秒（出し入れは src/duo/joinHint.ts）
  *  - `duo-wait`「ちょっと まってね」: 本・建築士さんが 世界を 止めている あいだ、開いて いない 人の 半分に 出す（1P が 開いたら 2P の 側〔右〕の `duo-wait`、2P が 開いたら 1P の 側〔左〕の `duo-wait-p1`。COOP-1 5d）
  *  - `duo-relock-p1`「ゲームに 戻る」: 2P が パッドで 本・建築士さんを とじた あと、1P の マウスの 錠が かけなおし待ちの あいだ 1P の 半分に（5d・AC171）
  *  - COOP-1 5e: ふとん。`duo-sleep-ask-p1`／`-p2`「おともだちが いっしょに ねたがっているよ」（ねて いない 人の 半分）・`duo-sleep-dim-p1`／`-p2`（待ち中の うすい 暗さ。先に ねた 人の 半分）・
@@ -10,12 +10,10 @@
 import { GADGET_TUNING } from '../content/items/gadgetTuning';
 import { INPUT_CONFIG } from '../input/config';
 import { SLEEP_ASK_TEXT } from '../time/sleep';
+import { badgeHtml } from './settings/padBadge';
 import { escapeHtml, ruby } from './text';
+import './settings/padScreen.css'; // .pad-badge
 import './duoNotice.css';
-
-/** ＋ボタンの 絵（まる の 中に ＋。色は 文字と 同じ） */
-const PLUS_SVG =
-  '<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true"><circle cx="16" cy="16" r="13" fill="none" stroke="currentColor" stroke-width="3"/><path d="M16 9v14M9 16h14" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>';
 
 export class DuoNotices {
   private hint: HTMLDivElement | null = null;
@@ -34,7 +32,7 @@ export class DuoNotices {
 
   constructor(private readonly hud: HTMLElement) {}
 
-  /** 「＋で さんか」を 出す / 消す */
+  /** 「OPTIONS で さんか」を 出す / 消す */
   setJoinHint(on: boolean): void {
     if (on === this.hintOn) return;
     this.hintOn = on;
@@ -44,7 +42,7 @@ export class DuoNotices {
       el.setAttribute('data-testid', 'duo-join-hint');
       const icon = document.createElement('span');
       icon.className = 'duo-join-hint-icon';
-      icon.innerHTML = PLUS_SVG;
+      icon.innerHTML = badgeHtml(['start']); // PS の OPTIONS
       const text = document.createElement('span');
       text.textContent = 'で さんか';
       el.append(icon, text);

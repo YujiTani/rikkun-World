@@ -135,6 +135,7 @@ export function wireDuo(deps: WiredLoop) {
     },
     dev,
   });
+  deps.book.ownerWho = () => shared.modalOwner.get() ?? 1; // 本の コントローラー表示は 開いた 人に 合わせる
   shared.duoSetWait = (who, on) => notices.setWait(who, on);
   shared.duoGadgetNote = (_who, text) => notices.showGadgetNote(text); // COOP-1 5e: 2P が 使った 「よる に ねようね」（1P の 文は #sleep-notice）
   // COOP-1 5e: ふとんの 待ち。「ねたがっているよ」の 札と 待ち中の 暗さ（変わった ときだけ 書く）

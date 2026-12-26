@@ -6,6 +6,9 @@ import { bookLayout, type BookLayout } from './bookLayout';
 import { BookModel } from './bookModel';
 import { buildBook } from './bookNav';
 import { BookUi, plainCaption } from './bookUi';
+import { padBindsFor } from '../padSource';
+import { textFor } from '../padText';
+import type { BindMap } from '../../input/gamepad/binds';
 import { createDefaultItemInfo, type ItemInfoSource } from '../../craft/info/build';
 import { itemType } from '../../inventory/items';
 import type { ItemId } from '../../contracts';
@@ -40,6 +43,9 @@ export class Book {
   private layout: BookLayout | null = null;
   private shown = false;
   private sig = '';
+  /** 本を 開いて いる 人（コントローラーの 表示を だれに 合わせるか。2 人の つなぎ込みが 入れる） */
+  ownerWho: () => 1 | 2 = () => 1;
+  private padShown: Readonly<BindMap> | null = null;
   private info: ItemInfoSource | null = null;
   /** 出た・しまった の 受け手（あとから つなぐ。ほんだなから 開いた とき 閉じたら 遊びに もどす ため。HOUSE-1D） */
   visibleHook: ((visible: boolean) => void) | null = null;
@@ -86,6 +92,7 @@ export class Book {
   }
   tick(): void {
     this.model.tick();
+    if (this.shown && padBindsFor(this.ownerWho()) !== this.padShown) this.sync(); // 持ちかえた
   }
   render(): void {
     this.three?.render();
@@ -136,7 +143,7 @@ export class Book {
       bookLinks: m.links(),
       bookChapters: m.data.chapters.map((c) => ({ id: c.id, label: c.label, itemIds: [...c.itemIds] })),
       bookItemIds: [...m.data.itemIds],
-      bookCaption: item ? plainCaption(item.caption) : '',
+      bookCaption: item ? plainCaption(textFor(item.caption, this.padShown)) : '',
       bookLastChapter: m.lastChapter,
       bookBumps: m.bumps,
       bookSounds: [...this.soundLog],
@@ -204,10 +211,15 @@ export class Book {
     if (!this.shown) return;
     this.three?.update(m);
     const a = m.arrows();
+    const binds = padBindsFor(this.ownerWho());
+    if (binds !== this.padShown) {
+      this.padShown = binds;
+      this.sig = '';
+    }
     const sig = `${m.anim}|${m.view}|${m.chapter}|${m.item}|${m.listPage}|${m.lastChapter}|${m.zukanQuery}|${m.zukanGroup}|${m.zukanPage}|${a.show}|${a.prevEdge}|${a.nextEdge}`;
     if (sig !== this.sig) {
       this.sig = sig;
-      this.ui.render(m);
+      this.ui.render(m, binds);
     }
   }
 

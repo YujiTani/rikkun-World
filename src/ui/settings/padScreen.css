@@ -126,10 +126,19 @@
   border: 2px solid #aeb8d0;
 }
 .pad-b-key { border-radius: 8px; }
-.pad-b-faceTop { background: #1f5fbf; border-color: #1f5fbf; }
-.pad-b-faceLeft { background: #e0b545; border-color: #e0b545; color: #141414; }
-.pad-b-faceRight { background: #1b7f3a; border-color: #1b7f3a; }
-.pad-b-faceBottom { background: #c62828; border-color: #c62828; }
+/* PS の 色（×青・○赤・□ピンク・△みどり）。白い 字で 比 4.5 以上 */
+.pad-b-faceTop { background: #1b7f3a; border-color: #1b7f3a; }
+.pad-b-faceLeft { background: #b0246e; border-color: #b0246e; }
+.pad-b-faceRight { background: #c62828; border-color: #c62828; }
+.pad-b-faceBottom { background: #1f5fbf; border-color: #1f5fbf; }
+/* ×○□△ は 字が 細くて 小さく 見えるので 大きく 太く */
+.pad-badge:is(.pad-b-faceTop, .pad-b-faceLeft, .pad-b-faceRight, .pad-b-faceBottom) {
+  font-size: 22px;
+  line-height: 1;
+  -webkit-text-stroke: 0.8px currentColor;
+}
+/* SHARE・OPTIONS は 長いので 小さい 字 */
+.pad-badge.pad-b-long { font-size: 11px; padding: 0 4px; }
 .pad-more {
   margin-top: 8px;
   font-size: 16px;

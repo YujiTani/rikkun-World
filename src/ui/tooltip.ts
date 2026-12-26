@@ -1,4 +1,6 @@
 import type { ItemId, ItemStack } from '../contracts';
+import type { BindMap } from '../input/gamepad/binds';
+import { textFor } from './padText';
 import { rarityTier } from '../drops/rarity';
 import { anyIconUrl, itemIconUrl } from './itemIcon';
 import { withRuby } from './text';
@@ -32,6 +34,8 @@ export interface TooltipOptions extends TooltipDeps {
   isOpen(): boolean;
   /** カーソルに何か持っているか */
   cursorHeld(): boolean;
+  /** コントローラーの 表示に する ときの 割り当て（キー・マウスなら null） */
+  padBinds?(): Readonly<BindMap> | null;
 }
 
 /**
@@ -43,6 +47,7 @@ export class Tooltip {
   private target: HoverTarget | null = null;
   private anchor: HTMLElement | null = null;
   private shownKey = '';
+  private shownBinds: Readonly<BindMap> | null = null;
   private mx = 0;
   private my = 0;
   private readonly onMove: (e: MouseEvent) => void;
@@ -132,8 +137,10 @@ export class Tooltip {
       }
       return;
     }
+    const binds = this.o.padBinds?.() ?? null;
     const key = `${t.item}|${t.rarity}|${t.desc}|${t.special ?? ''}|${t.lines.join('/')}`;
-    if (key !== this.shownKey) {
+    if (key !== this.shownKey || binds !== this.shownBinds) {
+      this.shownBinds = binds;
       this.shownKey = key;
       const col = rarityCss(t.rarity);
       this.el.style.borderColor = col;
@@ -152,11 +159,11 @@ export class Tooltip {
         this.nameEl.style.removeProperty('color');
         this.starsEl.style.removeProperty('color');
       }
-      this.descEl.innerHTML = withRuby(t.desc);
+      this.descEl.innerHTML = withRuby(textFor(t.desc, binds));
       this.descEl.hidden = t.desc === '';
       this.specialEl.hidden = t.special === null;
       this.specialHead.textContent = t.specialHead;
-      this.specialText.innerHTML = t.special === null ? '' : withRuby(t.special);
+      this.specialText.innerHTML = t.special === null ? '' : withRuby(textFor(t.special, binds));
       this.body.replaceChildren();
       t.lines.forEach((text, i) => {
         const row = document.createElement('div');
@@ -165,7 +172,7 @@ export class Tooltip {
         img.alt = '';
         img.src = anyIconUrl(t.icons[i]);
         const span = document.createElement('span');
-        span.innerHTML = withRuby(text);
+        span.innerHTML = withRuby(textFor(text, binds));
         row.append(img, span);
         this.body.append(row);
       });
