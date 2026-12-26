@@ -45,18 +45,18 @@ function padRows(o: HintOptions): [string, string][] {
 
 const key = (k: string): string => `<span class="inv-key">${k}</span>`;
 
-/** 2P の キーボード（矢印＝十字・Enter＝けってい・Esc＝とじる・Q＝すてる） */
+/** 2P の キーボード（矢印＝十字・Enter＝けってい・E＝とじる・Q＝すてる。Esc でも とじるが、1P の ポインタロック中は ブラウザが 使うので E を 出す） */
 function keyboard2Rows(o: HintOptions): [string, string][] {
   if (o.kind === 'craft' || o.kind === 'bake') {
     return o.where === 'detail'
-      ? [[key('←→'), 'ページ'], [key('Enter'), o.kind === 'bake' ? 'やく' : 'つくる'], [key('Esc'), 'もどる']]
-      : [[key('↑↓←→'), 'えらぶ'], [key('Enter'), 'きめる'], [key('Esc'), 'とじる']];
+      ? [[key('←→'), 'ページ'], [key('Enter'), o.kind === 'bake' ? 'やく' : 'つくる'], [key('E'), 'もどる']]
+      : [[key('↑↓←→'), 'えらぶ'], [key('Enter'), 'きめる'], [key('E'), 'とじる']];
   }
   return [
     [key('↑↓←→'), 'えらぶ'],
     [key('Enter'), 'つかむ・おく'],
     ...(o.drop === false ? [] : ([[key('Q'), '1こ すてる'], [`${key('Shift')}＋${key('Q')}`, 'ぜんぶ すてる']] as [string, string][])),
-    [key('Esc'), 'とじる'],
+    [key('E'), 'とじる'],
   ];
 }
 

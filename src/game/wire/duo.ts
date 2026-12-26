@@ -5,7 +5,7 @@ import { DuoBody } from '../../duo/body';
 import { hearFrom } from '../../duo/hearing';
 import { distanceMeter } from '../../duo/meter';
 import { closeInvHand } from '../../duo/invClose';
-import { invCloseReason, invLayoutFor, invPadCommand, invQuitHeld, type InvLayout } from '../../duo/invRules';
+import { inv2Command, invCloseReason, invLayoutFor, invQuitHeld, type InvLayout } from '../../duo/invRules';
 import { PanelOrder, panelOpDeferred } from '../../duo/panelOrder';
 import { createDuoFlash } from '../../duo/flash';
 import { DuoJoinHint, type DuoJoinHintInput } from '../../duo/joinHint';
@@ -41,6 +41,8 @@ const BOTH = [1, 2] as const;
 const wrapDeg = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
 /** 2 人用 もちもの画面を パッドで うごかす Action（十字・けってい・とじる。毎ステップ 配列を 作らない） */
 const INV_PAD_ACTIONS = ['focusUp', 'focusDown', 'focusLeft', 'focusRight', 'confirm', 'closeMenu'] as const;
+/** 2P の もちもの画面は E でも とじる（#507。inv2Command） */
+const INV2_SCREEN_ACTIONS = [...INV_PAD_ACTIONS, 'toggleInventory'] as const;
 /** `duo.inv(who)` の とじている 値 */
 const CLOSED_INV = { open: false, page: null, focus: null } as const;
 /** 2P が 出る 所の 順（1P の 向きから 見て）: 右・左・うしろ・前。それぞれ 何マス 先か は DUO_TUNING.joinOffsetTiles */
@@ -428,9 +430,9 @@ export function wireDuo(deps: WiredLoop) {
 
   /** 2P の もちもの画面を パッドで うごかす（十字は 2P の えらびを うごかす。1P の フォーカスには さわらない。AC88）。操作は PanelOrder へ あずける */
   function padInv2(screen: DuoInventory['screen']): void {
-    for (const a of INV_PAD_ACTIONS) {
+    for (const a of INV2_SCREEN_ACTIONS) {
       if (!p2Actions.wasPressed(a)) continue;
-      const cmd = invPadCommand(a);
+      const cmd = inv2Command(a);
       if (cmd === null) continue;
       order.submit(2, () => {
         if (cmd === 'close') {

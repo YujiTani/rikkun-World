@@ -66,6 +66,8 @@ export class DuoPadRouter {
   private joined = false;
   private lost = false;
   private startWas = false;
+  /** 前の poll で つながっていた 1P の パッドの 番号（NONE = なし） */
+  private p1Was = NONE;
   /** 前の poll が 世界の 止まっている とき（active = false）だった */
   private frozen = false;
   /** 「つかう コントローラー」で ＋ を 待っている あいだの えらんだ 番号（NONE = 待っていない） */
@@ -248,6 +250,7 @@ export class DuoPadRouter {
     this.reader2.setIgnoreStart(picking);
     this.assign(pads);
     this.keyboardBackIfNoPads(pads);
+    this.padTo1IfLost(pads);
     this.reader1.poll(nowMs);
     this.out.joinRequested = false;
     this.askedBy = NONE;
@@ -306,6 +309,16 @@ export class DuoPadRouter {
     if (this.keyboardOwner() !== 2 || pads.some(connected)) return;
     this.setKeyboardSide(1);
     if (this.p2 < 0) this.lost = true;
+  }
+
+  /** #507: 2P が キーボードの あいだに 1P の パッドだけ ぬけたら、のこりの パッドを 1P に まわす（2P の 物で ない 方が 先） */
+  private padTo1IfLost(pads: Pads): void {
+    if (this.keyboardOwner() === 2 && this.p1 >= 0 && this.p1 === this.p1Was && !connected(pads[this.p1])) {
+      let next = this.firstOther(pads, this.base2);
+      if (next === NONE) next = this.firstOther(pads, NONE);
+      if (next !== NONE) this.setChoice({ p1: fromIdx(next), p2: next === this.base2 ? null : fromIdx(this.base2) });
+    }
+    this.p1Was = this.p1 >= 0 && connected(pads[this.p1]) ? this.p1 : NONE;
   }
 
   private loseP2(): void {

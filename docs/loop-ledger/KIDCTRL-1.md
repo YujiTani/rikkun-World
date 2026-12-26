@@ -10,3 +10,6 @@
 | 1 | dev | code-reviewer | 【軽微】`keyboard(who).chosen` の 意味が ユニット（p2 が キーボードの 場合だけ）と E2E（既定で 1P が 光る）の 間で 決まって いない | 名前の 一覧の 書き足し漏れ | | 直した（テスト 1 本と 一覧に 追記） |
 | 1 | dev | code-reviewer | 【軽微】2P の ひび MAX（2P の ほる 係への つなぎ）と 2P の 一人称の ねらいの線を 目から 出す ことを 確かめる テストが ない | 抜け | | 未対応（実装の レビューで 配線を 見る） |
 | 1 | dev | code-reviewer | 【軽微】reader.test.ts の テスト名が「上限は 18」の まま | 直し忘れ | | 直した |
+| 2 | dev | code-reviewer | 【軽微】inventoryHints.ts 2P の キーボードの 帯の「Esc とじる」は ポインタロック中に 1P の 一時停止に なる | Esc は ブラウザが 使う | | 直した（E でも とじる・表示を E に） |
+| 2 | dev | code-reviewer | 【軽微】CameraRig.ts paneDoll は 箱の 体の とき 頭と 胴が 出ない（板は OK） | | | 既定は 板なので 今回は 直さない |
+| 2 | dev | code-reviewer | 【軽微】duoPads.ts 2P が キーボードで 1P の パッドだけ ぬけると 1P が 動けない | 全部 ぬけた ときしか 考えて いない | | 直した（のこりの パッドを 1P に まわす） |

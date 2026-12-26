@@ -144,6 +144,39 @@ describe('2P が キーボードの あいだに パッドが 全部 ぬけた�
     expect(readKeyboardSide(m.storage)).toBe(1);
   });
 
+  it('1P の パッドだけ ぬけたら、のこりの パッドは 1P に まわる（2P は キーボードの まま）', () => {
+    const m = keyboard2P();
+    m.set(null, fakePad(1, { axes: FWD }));
+    m.router.poll(16);
+    m.router.poll(32);
+    expect(m.router.keyboardOwner()).toBe(2);
+    expect(m.router.padIndex(1)).toBe(1);
+    expect(m.router.choice()).toEqual({ p1: 1, p2: null });
+    expect(m.router.padIndex(2)).toBeNull();
+    expect(m.router.padLost()).toBe(false);
+    expect(m.p1.isHeld('moveForward')).toBe(true);
+    expect(m.p2.isHeld('moveForward')).toBe(false);
+  });
+
+  it('3 本目が あれば そちらを 1P に（2P の パッドは そのまま）', () => {
+    const m = keyboard2P();
+    m.set(null, fakePad(1), fakePad(2));
+    m.router.poll(16);
+    expect(m.router.choice()).toEqual({ p1: 2, p2: 1 });
+    expect(m.router.padIndex(1)).toBe(2);
+    expect(m.router.padIndex(2)).toBe(1);
+  });
+
+  it('1P の パッドが まだ 一度も 見えて いない ときは うばわない', () => {
+    const m = make();
+    m.set(null, fakePad(1));
+    m.router.setChoice({ p1: 0, p2: 1 });
+    m.router.setKeyboardSide(2);
+    m.router.setJoined(true);
+    m.router.poll(0);
+    expect(m.router.choice()).toEqual({ p1: 0, p2: 1 });
+  });
+
   it('1 本でも のこって いれば かわらない', () => {
     const m = keyboard2P();
     m.set(fakePad(0));
