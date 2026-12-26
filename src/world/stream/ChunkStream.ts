@@ -293,8 +293,11 @@ export class ChunkStream {
     return n;
   }
 
-  /** 1 コマ進める。budget: 遊んでいる間は 4 / 8 ms、じゅんびちゅうの間は 30 ms（B1・B2）。work が決まっていれば ちょうどそのこ数 */
-  update(): void {
+  /**
+   * 1 コマ進める。budget: 遊んでいる間は 4 / 8 ms、じゅんびちゅうの間は 30 ms（B1・B2）。work が決まっていれば ちょうどそのこ数。
+   * stepInFrame: 実時間の このコマの 何ステップ目か（0 から。restsOn）
+   */
+  update(stepInFrame = 0): void {
     const t0 = this.now();
     this.drainArrivals();
     this.d.mesh.allowUpgrades?.(this._ready);
@@ -309,7 +312,8 @@ export class ChunkStream {
     let madeMicro = false;
     this.unloadWait = 0;
     let flushed = false;
-    for (;;) {
+    const rest = this.restsOn(stepInFrame);
+    while (!rest) {
       if (this.work !== null) {
         if (done >= this.work) break;
       } else if (count) {
@@ -360,6 +364,17 @@ export class ChunkStream {
     if (this._phase === 'wait') this.waitFrames++;
     this.frame.last = this.now() - t0;
     if (this.frame.last > this.frame.max) this.frame.max = this.frame.last;
+  }
+
+  /**
+   * このステップは 仕事を 休むか（PERF-DUO-1 A4: 重くて 1 コマに 何ステップも 走る とき、さらに 重く しない）。
+   * 遊んでいる 時間の 時計だけ: 1 ステップ目は する・2 ステップ目は 足もとの メッシュが 待つ ときだけ・3 ステップ目 からは しない
+   */
+  private restsOn(stepInFrame: number): boolean {
+    if (stepInFrame === 0 || this._phase !== 'play' || this.work !== null || this.d.clock === 'count') return false;
+    if (stepInFrame > 1) return true;
+    const md = this.d.mesh.nextJobDist();
+    return md === null || md > NEAR_RING;
   }
 
   /** いまの中心で 開始の条件（K1・K2）が そろっているか（count の時計で 止めている間に進めるかを決める。#179） */

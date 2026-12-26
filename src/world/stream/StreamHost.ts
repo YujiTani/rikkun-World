@@ -170,10 +170,10 @@ export class StreamHost {
     this.hasSecond = false;
   }
 
-  /** 毎コマ（固定ステップ）。px, pz = プレイヤーの位置 */
-  update(px: number, pz: number): void {
+  /** 毎コマ（固定ステップ）。px, pz = プレイヤーの位置。stepInFrame = このコマの 何ステップ目か（ChunkStream.update） */
+  update(px: number, pz: number, stepInFrame?: number): void {
     if (this.stream.ready && this.stand === null) this.centerNow(Math.floor(px) >> 4, Math.floor(pz) >> 4);
-    this.stream.update();
+    this.stream.update(stepInFrame);
     if (!this.placed) this.tryPlace();
     if (this.rescanNeeded) {
       this.rescanNeeded = false;

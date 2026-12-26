@@ -220,9 +220,9 @@ export function wireSave(deps: WiredAchievements) {
   /** 世界が 動けるか（そろうまでは プレイヤー・妖怪を 動かさない・落とさない） */
   const worldReady = (): boolean => host.stream.ready;
   /** 輪の仕事・じゅんびちゅうの表示（毎コマ。案内画面で 止まっている間も 進める） */
-  function streamFrame(): void {
+  function streamFrame(stepInFrame?: number): void {
     const p = controller.state.position;
-    host.update(p.x, p.z);
+    host.update(p.x, p.z, stepInFrame);
     followScenery(game.scene, p.x, p.z);
     const s = host.stream;
     const now = performance.now();
