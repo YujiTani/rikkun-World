@@ -155,11 +155,6 @@ export function autoResAllowed(search: string, clock: FrameClock): boolean {
   return new URLSearchParams(search).get('nosave') !== '1' && clock !== 'count';
 }
 
-/** 倍率を 自動で 上げ下げ するか: 起動が ゆるす ときだけ、くわしくの 保存 ＞ おもさ */
-export function decideAutoRes(search: string, clock: FrameClock, saved: GfxSaved, weight: Weight): boolean {
-  return autoResAllowed(search, clock) && (saved.auto ?? WEIGHT_SPEC[weight].autoRes);
-}
-
 /** つぎに あそぶ ときの 輪: とおくまで（96）を えらんで いれば full、ほかは おもさの 輪 */
 export const ringNext = (weight: Weight, view: ViewDist): RingKind => (view > VIEW_MAX_SMALL_RING ? 'full' : WEIGHT_SPEC[weight].ring);
 

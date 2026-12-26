@@ -18,6 +18,8 @@ export function wireGfx(d: {
   /** URL の ?以下（?nosave=1 は こまかさを 自動で 変えない） */
   search: string;
   clock: FrameClock;
+  /** 世界の 用意が できたか（できるまでと その あと 少しは、こまかさを 下げる 数えに 入れない） */
+  worldReady: () => boolean;
   setShadow: (on: boolean, persist?: boolean) => void;
   shadowOn: () => boolean;
 }): GfxPort {
@@ -26,6 +28,7 @@ export function wireGfx(d: {
   const ring = d.weighted.ring === RING_SMALL ? 'small' : 'full';
   d.renderer.config.viewDist = effectiveView(d.weighted.view, ring);
   const autoRes = (on: boolean): void => d.game.setAutoRes(on && autoResAllowed(d.search, d.clock));
+  d.game.setResScaleGate(d.worldReady);
   autoRes(d.weighted.autoRes);
   return createGfx({
     store: d.store,

@@ -305,7 +305,10 @@ export class Game {
     // 世界が 動いて いる コマだけ 数える。変わったら 描く 前に 直す（setPixelRatio は 絵を 消すので 同じ コマで 描く）
     if (scale > 0) {
       const before = this.resScaler.scale;
-      if (this.resScaler.push(elapsed) !== before) this.applyPixelRatio();
+      if (this.resScaler.push(elapsed) !== before) {
+        this.applyPixelRatio();
+        this.worldStale = true; // 同じ コマで 本が 開いても、うしろの 世界を 描く
+      }
     }
     this.render();
     this.frameStats.add(Math.max(elapsed, performance.now() - start));
@@ -350,6 +353,7 @@ export class Game {
     }
     for (const fn of this.preRenders) fn();
     this.drawWorld();
+    this.worldStale = false;
   }
 
   /**
@@ -376,6 +380,11 @@ export class Game {
   /** 今の 画面の こまかさの 倍率（F3・テストの 窓口） */
   get resScale(): ResScale {
     return this.resScaler.scale;
+  }
+
+  /** こまかさの 倍率を 数えて よいかを 聞く 口（中身は 渡す 側が 決める） */
+  setResScaleGate(ready: () => boolean): void {
+    this.resScaler.setGate(ready);
   }
 
   /** こまかさの 自動の 上げ下げを 入れる・切る。倍率は 1 に もどして 数えなおす（おもさを 決める ときに 呼ぶ） */

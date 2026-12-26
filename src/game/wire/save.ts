@@ -452,7 +452,7 @@ export function wireLoop(deps: WiredFrame) {
     shared, game, rig, overlay, frameClock, host, streamFrame, controller, renderer, world, blobShadow,
     lock, screen, parry, tools, craft, log, inventoryScreen, inventory, pickupLog, armor, storage,
     achievements, pageModel, syncPages, celebrate, dig, actionHint, yokaiFocus, combat, store, weighted,
-    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan,
+    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan, worldReady,
   } = deps;
   // ヒットストップで 世界が 止まっている 間も カメラの ゆれだけは 動く
   game.onFrozenUpdate((dt) => rig.updateFrozen(dt));
@@ -569,7 +569,7 @@ export function wireLoop(deps: WiredFrame) {
     sprite: () => rig.doll.group.getObjectByName('charSprite'),
   });
   // GFX-1: せっていの「がめん」の 窓口（おもさ・かげ・がめんの こまかさ・ちかくの こまかさ）
-  shared.gfx = wireGfx({ game, renderer, store, weighted, weight: startPlan.weight, search: location.search, clock: frameClock, setShadow, shadowOn: isOn });
+  shared.gfx = wireGfx({ game, renderer, store, weighted, weight: startPlan.weight, search: location.search, clock: frameClock, worldReady, setShadow, shadowOn: isOn });
   return {
     cameraHook, toolHook, craftHook, logHook, craftUiHook, storageHook, achievementsHook, facingTmp,
     hudHook, lockHook, combatHook, setShadow,

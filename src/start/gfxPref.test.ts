@@ -1,7 +1,8 @@
 // GFX-1 G1・G2・G4: おもさの 表・くわしくの 保存の 読み書き・がめんの こまかさの 決め方。
 import { describe, expect, it } from 'vitest';
 import { MICRO_RADII } from '../world/render/voxel/tier';
-import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, decideAutoRes, decidePaint, decideRes, decideResScale, decideView, effectiveView, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
+import { decideWeightedStart } from './weightPref';
+import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, autoResAllowed, decidePaint, decideRes, decideResScale, decideView, effectiveView, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
 
 function store(initial: Record<string, string> = {}, throws = false): GfxStore & { data: Map<string, string> } {
   const data = new Map(Object.entries(initial));
@@ -81,16 +82,19 @@ describe('PERF-DUO-1 B 画面の こまかさの 倍率（#498）', () => {
     expect(decideResScale('?resScale=')).toBeNull();
     expect(decideResScale('')).toBeNull();
   });
+  // 本番の 道: decideWeightedStart（保存 ＞ おもさ）と autoResAllowed（起動が ゆるすか。wire/gfx.ts）
+  const auto = (search: string, clock: 'time' | 'count', saved: object, weight: Parameters<typeof decideWeightedStart>[0]['weight']): boolean =>
+    decideWeightedStart({ search, weight, env: {}, shadowStore: store({ [GFX_STORAGE_KEY]: JSON.stringify(saved) }) }).autoRes && autoResAllowed(search, clock);
   it('自動は 保存 ＞ おもさ。?nosave=1・count の 時計では いつも しない', () => {
-    expect(decideAutoRes('', 'time', {}, 'min')).toBe(true);
-    expect(decideAutoRes('', 'time', {}, 'xlight')).toBe(true);
-    expect(decideAutoRes('', 'time', {}, 'light')).toBe(true);
-    expect(decideAutoRes('', 'time', {}, 'normal')).toBe(false);
-    expect(decideAutoRes('', 'time', {}, 'fine')).toBe(false);
-    expect(decideAutoRes('', 'time', { auto: true }, 'fine')).toBe(true);
-    expect(decideAutoRes('', 'time', { auto: false }, 'min')).toBe(false);
-    expect(decideAutoRes('?nosave=1', 'time', { auto: true }, 'xlight')).toBe(false);
-    expect(decideAutoRes('', 'count', { auto: true }, 'xlight')).toBe(false);
+    expect(auto('', 'time', {}, 'min')).toBe(true);
+    expect(auto('', 'time', {}, 'xlight')).toBe(true);
+    expect(auto('', 'time', {}, 'light')).toBe(true);
+    expect(auto('', 'time', {}, 'normal')).toBe(false);
+    expect(auto('', 'time', {}, 'fine')).toBe(false);
+    expect(auto('', 'time', { auto: true }, 'fine')).toBe(true);
+    expect(auto('', 'time', { auto: false }, 'min')).toBe(false);
+    expect(auto('?nosave=1', 'time', { auto: true }, 'xlight')).toBe(false);
+    expect(auto('', 'count', { auto: true }, 'xlight')).toBe(false);
   });
 });
 

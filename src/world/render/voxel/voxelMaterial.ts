@@ -303,7 +303,11 @@ export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | nul
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${paint ? simpleFragDecl(paint) : FRAG_DECL}`)
       .replace('#include <color_fragment>', `#include <color_fragment>\n${paint ? simpleFragBody(paint) : FRAG_BODY}`);
-    if (shadowPatch.active && !paint) patchVoxelShader(shader); // SHADOW-1: 光に影をかける（作らないときは今のまま。軽い 塗り方は かげが オフの ときだけ）
+    // SHADOW-1: 光に影をかける（作らないときは今のまま。軽い 塗り方は かげが オフの ときだけ）。
+    // three は 前の プログラムに もどる とき onBeforeCompile を 呼ばず、uniform は 最後に 作った 物を 使う。
+    // 軽い 塗り方でも 影の uniform は いつも 入れる（無いと もどった あと 影の 地図の 番号が ぶつかり、地面が 消える）
+    if (shadowPatch.active) Object.assign(shader.uniforms, shadowPatch.uniforms);
+    if (shadowPatch.active && !paint) patchVoxelShader(shader);
   };
   m.customProgramCacheKey = () => {
     const paint = activePaint(m);

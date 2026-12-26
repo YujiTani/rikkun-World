@@ -31,9 +31,15 @@ interface Gfx {
   ringNext: string;
   ringNote: boolean;
   paint: number;
+  paintNow: number;
   auto: boolean;
 }
 const gfx = (page: Page): Promise<Gfx> => page.evaluate(() => (window as any).__rikkun.gfx.state());
+/** ぬりかたは 世界の 更新で 変わる（E2E の 時計は 止まって いる 間 進めない）ので 1 コマ すすめて 読む */
+const paintAfterStep = async (page: Page): Promise<number> => {
+  await page.evaluate(() => (window as any).__rikkun.step(1));
+  return (await gfx(page)).paintNow;
+};
 const ls = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
 
 /** 世界が できて、せっていの「がめん」タブを 開く */
@@ -69,6 +75,7 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     s = await gfx(page);
     expect(s).toMatchObject({ weight: 'xlight', microR: 0, shadow: false, res: 1, pixelRatio: 1 });
     expect(await ls(page, KEY_WEIGHT)).toBe('xlight');
+    await expect.poll(() => paintAfterStep(page)).toBe(1); // 軽い 塗り方は 次の 描画から
 
     // いちばん かるい = 0・かげ オフ・がめん 0.75・ぬりかた かんたん
     await page.getByTestId('gfx-weight-min').click();
@@ -76,10 +83,12 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     expect(s).toMatchObject({ weight: 'min', microR: 0, shadow: false, res: 0.75, pixelRatio: 0.75, paint: 1 });
     expect(await pressed(page, 'gfx-weight-min')).toBe(true);
     expect(await ls(page, KEY_WEIGHT)).toBe('min');
+    await expect.poll(() => paintAfterStep(page)).toBe(1);
 
     // ふつう = 24・かげ オン・がめん 2
     await page.getByTestId('gfx-weight-normal').click();
     expect(await gfx(page)).toMatchObject({ weight: 'normal', microR: 24, shadow: true, res: 2, pixelRatio: 2 });
+    await expect.poll(() => paintAfterStep(page)).toBe(0);
 
     // かるい = 12・かげ オフ・がめん 1.5
     await page.getByTestId('gfx-weight-light').click();
@@ -107,6 +116,22 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     // かるいに もどすと きえる
     await page.getByTestId('gfx-weight-light').click();
     await expect(page.getByTestId('gfx-ring-note')).toBeHidden();
+  });
+
+  test('PERF-DUO-1: 重い → 軽い → 重い と かえて 描いても WebGL エラーが 出ない（箱の 地面が 消えない）', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (m) => {
+      if (/GL_INVALID|Shader Error/i.test(m.text())) errors.push(m.text());
+    });
+    await openScreenTab(page, '?nosave=1&shadow=1');
+    for (const [w, paintNow] of [['normal', 0], ['xlight', 1], ['normal', 0]] as const) {
+      await page.getByTestId(`gfx-weight-${w}`).click();
+      await expect.poll(() => paintAfterStep(page)).toBe(paintNow);
+      // step の あとの 描画は 次の コマで 1 回 走る
+      await page.evaluate(() => (window as any).__rikkun.step(30));
+      await page.waitForTimeout(1000);
+    }
+    expect(errors).toEqual([]);
   });
 
   test('G4: くわしく ― はじめは かくれて いて、「くわしく」で 出る・かくれる', async ({ page }) => {

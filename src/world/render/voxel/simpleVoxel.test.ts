@@ -12,6 +12,11 @@ function compile(m: MeshBasicMaterial): { vertex: string; fragment: string } {
   (m.onBeforeCompile as (s: unknown, r: unknown) => void)(s, null);
   return { vertex: s.vertexShader, fragment: s.fragmentShader };
 }
+const uniformKeys = (m: MeshBasicMaterial): string[] => {
+  const s = { uniforms: {}, vertexShader: ShaderLib.basic.vertexShader, fragmentShader: ShaderLib.basic.fragmentShader };
+  (m.onBeforeCompile as (s: unknown, r: unknown) => void)(s, null);
+  return Object.keys(s.uniforms).sort();
+};
 const key = (m: MeshBasicMaterial): string => m.customProgramCacheKey();
 const renderer = (microR: number) => new WorldRenderer(new ArrayVoxelWorld({ x: 32, y: 48, z: 32 }), microR);
 const boxOf = (r: WorldRenderer): MeshBasicMaterial => r.materials()[0]!;
@@ -63,6 +68,20 @@ describe('箱の段の 軽い 塗り方', () => {
     shadowPatch.active = true;
     expect(key(m)).not.toBe(simple);
     expect(compile(m).fragment).toContain('shRatio(');
+  });
+
+  // three は 前の プログラムに もどる とき onBeforeCompile を 呼ばず、uniform は 最後に 作った 物を 使う。
+  // 軽い 塗り方の 方に 影の uniform が ないと、もどった あとの 影の 地図の 番号が ぶつかって 箱の 地面が 消える
+  it('影の しくみが ある とき、uniform の 名前は ぬりかた 0・1・2 で 同じ', () => {
+    shadowPatch.active = true;
+    shadowPatch.on = false;
+    const m = createVoxelMaterial(createVoxelShared(new DataTexture(new Uint8Array(4), 1, 1)), null);
+    const zero = uniformKeys(m);
+    expect(zero).toContain('uShMap0');
+    for (const paint of [1, 2] as const) {
+      setSimpleVoxel(m, paint);
+      expect(uniformKeys(m), `paint ${paint}`).toEqual(zero);
+    }
   });
 
   it('フラグメントに AO・つぶ・uniform の 配列が ない', () => {

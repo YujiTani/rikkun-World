@@ -75,6 +75,37 @@ describe('実時間の 道', () => {
     expect(i).toBeGreaterThan(-1);
     expect(log[i + 1]).toBe('render');
   });
+  it('段を 変えた コマで 本が 開いても、うしろの 世界を 描く', () => {
+    const game = started();
+    game.setModal({ active: () => game.resScale !== 1, tick: () => {}, render: () => log.push('book') });
+    frames(80);
+    const i = log.indexOf('ratio 1.7');
+    expect(i).toBeGreaterThan(-1);
+    expect(log.slice(i + 1, i + 3)).toEqual(['render', 'book']);
+  });
+  it('ふつうの コマは 1 回 だけ 描く。段が 変わった あとで 本を 開いても 世界は 描き足さない', () => {
+    const game = started();
+    let open = false;
+    game.setModal({ active: () => open, tick: () => {}, render: () => log.push('book') });
+    frames(80);
+    log.length = 0;
+    frames(3);
+    expect(log).toEqual(['render', 'render', 'render']);
+    log.length = 0;
+    open = true;
+    frames(3);
+    expect(log).toEqual(['book', 'book', 'book']);
+  });
+  it('用意が できる までは 数えない（口は wire が 渡す）', () => {
+    const game = started();
+    let ready = false;
+    game.setResScaleGate(() => ready);
+    frames(400);
+    expect(game.resScale).toBe(1);
+    ready = true;
+    frames(300);
+    expect(game.resScale).toBe(0.85);
+  });
   it('がめんの こまかさの 上限と かける', () => {
     const game = started();
     frames(80);
