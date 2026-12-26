@@ -1,0 +1,39 @@
+/* LOCK-1: がめんを こてい */
+.lock-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 8px 0;
+}
+.lock-lab {
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--rk-accent, #ffc83d);
+}
+.lock-btn {
+  min-width: 112px;
+}
+.lock-btn[aria-pressed='true'] {
+  background: var(--rk-accent-grad, linear-gradient(180deg, #ffc83d, #ff8a1f));
+  color: var(--rk-ink, #141414);
+}
+/* 案内: せってい（40）・たしかめの 画面（60）より 上。クリックは 下へ 通す */
+.lock-hint {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 8px 20px;
+  border: 2px solid var(--rk-accent, #ffc83d);
+  border-radius: 999px;
+  background: var(--rk-bg-900, #10141f);
+  color: var(--rk-text, #fff);
+  font-size: 20px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lock-hint[hidden] {
+  display: none;
+}

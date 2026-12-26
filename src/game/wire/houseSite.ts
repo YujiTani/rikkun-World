@@ -1,5 +1,6 @@
 // main.ts の 流れ 5.6: 家を 建てる 画面まわり（HOUSE-1C PR-2 #340）。上空の 視点（カメラ・緑の 場所・わく・マウス・キー）・みずもりの 色・道具を 持った 形・音・
 // 建築中の 場所の 守り（歩いて 入れない・妖怪が 湧かない）を ゲームに つなぐ。論理は src/house/build/*（DOM・three なし）、絵は skyScene.ts・heldTool.ts。
+import { SCENERY_CONFIG } from '../config';
 import { playDozuki, playHouseDone, playMizumori, playTonkachi, playTonkachiStart } from '../../fx/houseSounds';
 import { HeldTool, type HeldToolKind } from '../../house/build/heldTool';
 import { SkyScene } from '../../house/build/skyScene';
@@ -17,7 +18,7 @@ const STEPS = [
 ] as const;
 
 export function wireHouseSite(deps: WiredYokai) {
-  const { game, controller, inventory, lighting, rig, fxSound } = deps;
+  const { game, renderer, controller, inventory, lighting, rig, fxSound } = deps;
   const sky = new SkyScene(game.camera);
   game.scene.add(sky.group);
   const tool = new HeldTool(() => rig.doll.group.getObjectByName('charSprite'));
@@ -31,8 +32,15 @@ export function wireHouseSite(deps: WiredYokai) {
   const tmp = { x: 0, y: 0, z: 0 };
   const pt = { x: 0, y: 0 };
 
-  /** 上空の 視点の 世界の 描き（毎コマ 呼ぶので 関数を 作りなおさない） */
-  const renderWorld = (): void => game.renderWorldFrame();
+  /** 上空の 視点の 世界の 描き（毎コマ 呼ぶので 関数を 作りなおさない）。高さ SKY.height から 見るので、描く 間だけ 80 までは 見える ように する（PERF-DUO-1 D） */
+  const renderWorld = (): void => {
+    renderer.config.viewFloor = SCENERY_CONFIG.fogFar;
+    try {
+      game.renderWorldFrame();
+    } finally {
+      renderer.config.viewFloor = 0;
+    }
+  };
 
   /** 上空の カメラで f を 実行（カメラは かならず もとへ もどす） */
   const inSky = <T>(f: () => T): T => {

@@ -45,7 +45,7 @@ export function charBasePath(kind: 'girl' | 'boy'): string {
 
 export function wireInput(deps: WiredRender) {
   const {
-    shared, game, fxSound, hud, startPlan, audioSettings, mixer, audioPersist, bgm, bgmScene, yakataScene, time,
+    shared, game, fxSound, hud, startPlan, audioSettings, mixer, audioPersist, bgm, bgmScene, yakataScene, time, screenLock,
   } = deps;
 
   // 入力・スタート画面
@@ -162,6 +162,7 @@ export function wireInput(deps: WiredRender) {
       join: () => gamepadApi?.duo.onJoinRequested(),
       onClosed: () => shared.settingsClosed(),
       gfx: () => shared.gfx,
+      screenLock,
     },
     playOverlay.el,
   );
@@ -180,6 +181,10 @@ export function wireInput(deps: WiredRender) {
     coopOpen: () => shared.coopMenuIsOpen(),
     settings: settingsUi,
     dialogs,
+  });
+  // LOCK-1: keyboard lock の あいだは Esc で マウスの 固定が とけない ことが あるので、メニューを 出したら こちらで はなす
+  lock.onChange(() => {
+    if (screenLock.isOn() && lock.isPauseMenu()) pointerLock.release();
   });
   // 最初のクリック・キーで音が使えるようになる（ブラウザのきまり）
   for (const ev of ['pointerdown', 'keydown'] as const) window.addEventListener(ev, () => mixer.unlock(), true);

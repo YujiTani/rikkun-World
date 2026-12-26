@@ -32,6 +32,7 @@ import type { CharSprite, SpriteInfo } from '../char';
 import type { SpriteMotion } from '../char';
 import type { StartHook } from '../start/startBoot';
 import type { GfxState } from '../start/gfxController';
+import type { Paint } from '../start/gfxPref';
 import type { WorkHook } from './workHook';
 import type { WaterHook } from '../world/water/waterSystem';
 import type { GashaHook } from '../gasha/release';
@@ -41,7 +42,7 @@ type VendorHook = import('../game/wire/vendors').WiredVendors['vendorHook'];
 
 type CameraHook = ReturnType<typeof createCameraHook>;
 /** `__rikkun.gfx.state()`: GfxState（start/gfxController.ts）に、いまの pixelRatio と 影の しくみの 有無を 足した もの */
-type GfxHookState = GfxState & { /** renderer の 今の pixelRatio（min(devicePixelRatio, res)） */ pixelRatio: number; /** 影の しくみを 作ってあるか */ shadowBuilt: boolean };
+type GfxHookState = GfxState & { /** renderer の 今の pixelRatio（min(devicePixelRatio, res)） */ pixelRatio: number; /** 画面の こまかさの 倍率（PERF-DUO-1 B。count の 時計では 1） */ resScale: number; /** 箱の段に 今 効いている 塗り方の 段（0 = ふつう。えらんだ 値は paint） */ paintNow: Paint; /** 影の しくみを 作ってあるか */ shadowBuilt: boolean; /** 今 効いている どこまで みえるか（えらんだ 値は view） */ viewNow: number };
 type PlayerHook = {
   get(): unknown;
   set(v: { position?: object; velocity?: object; yaw?: number; pitch?: number }): void;
@@ -108,6 +109,8 @@ export interface TestHook {
     /** KIDCTRL-1: who を 省くと 1P */
     settings(who?: 1 | 2): { deadZone: number; lookSensitivity: number };
   } | null;
+  /** LOCK-1: がめんを こてい */
+  screenLock: { isOn(): boolean };
   /** KIDCTRL-1（#507）: 人ごとの 操作の 設定（型は src/input/kidControls.ts の KidControls）。set は せってい画面と 同じ 保存を 通す */
   controls: {
     get(who: 1 | 2): { alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean };
@@ -250,7 +253,7 @@ declare global {
   }
 }
 
-export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'controls' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
+export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'screenLock' | 'controls' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
 
 export function installTestHook(game: Game, overlay: PerfOverlay, isReady: () => boolean, groups: TestHookGroups, clock: FrameClock = 'time'): void {
   window.__rikkun = {

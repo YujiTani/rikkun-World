@@ -13,6 +13,7 @@ import { FADE_FAR, FADE_NEAR, GRAIN_BODY_TILE, GRAIN_NEAR, KINDS, srgbToLinear, 
 import { MAX_GRAINS, grainList } from '../looks';
 import { SWIRL_FPS, SWIRL_FRAMES } from '../../blocks/waterfallTextures';
 import { seamAxisGlsl } from './seamGrow';
+import { activePaint, simpleFragBody, simpleFragDecl, simpleVertBody, simpleVertDecl } from './simpleVoxel';
 
 /**
  * 小ブロック・箱のメッシュ用の材料（TEX-A）。色 = 16×16 の絵（atlas）の画素 × 面の明るさ × 角の暗がり（AO）× 光。
@@ -66,20 +67,13 @@ function syncSeamViewport(renderer: WebGLRenderer): void {
   if (seamViewport.value.y < 1) seamViewport.value.y = 1;
 }
 
-const VERT_DECL = `
+const VERT_HEAD = `
 attribute vec4 aData;
 attribute vec2 aLight;
 uniform vec2 uViewport;
 uniform float uDarken;
 uniform float uNight;
 uniform highp sampler2D uTileTab;
-varying float vShade;
-varying vec3 vLit;
-varying vec3 vWorld;
-varying vec3 vLocal;
-flat varying vec4 vInfo;
-flat varying vec3 vAvg;
-flat varying float vGrain;
 vec3 voxGrow = vec3(0.0);
 const float SHADE[6] = ${SHADE_GLSL};
 const vec3 NRM[6] = vec3[6](
@@ -89,8 +83,16 @@ vec4 tileTab(int i) { return texelFetch(uTileTab, ivec2(i % ${TILE_TAB_W}, i / $
 ${LIGHT_GLSL_FUNCS}
 ${seamAxisGlsl()}`;
 
-const VERT_BODY = `
-{
+const VERT_DECL = `${VERT_HEAD}
+varying float vShade;
+varying vec3 vLit;
+varying vec3 vWorld;
+varying vec3 vLocal;
+flat varying vec4 vInfo;
+flat varying vec3 vAvg;
+flat varying float vGrain;`;
+
+const VERT_SEAM = `
   int wbits = int(aData.w + 0.5);
   int f = wbits & 7;
   // 面を、その場所の画面で片面 0.5 画素外へ出す（T 字の透け。両側で 1 画素。#147）。色と AO は広げる前の位置
@@ -104,7 +106,11 @@ const VERT_BODY = `
     tangent.y == 0.0 ? 0.0 : tangent.y * seamAxis(vec3(0.0, tangent.y, 0.0), seamNdc),
     tangent.z == 0.0 ? 0.0 : tangent.z * seamAxis(vec3(0.0, 0.0, tangent.z), seamNdc));
   int kind = int(aData.x + 0.5) + ((wbits >> 3) << 8); // 種類は 10 ビット: 下 8 ビットは aData.x、上 2 ビットは aData.w のビット 3〜4
-  float tile = tileTab(kind)[f == 0 ? 0 : (f == 1 ? 1 : 2)];
+  float tile = tileTab(kind)[f == 0 ? 0 : (f == 1 ? 1 : 2)];`;
+
+const VERT_BODY = `
+{
+${VERT_SEAM}
   vShade = SHADE[f];
   vInfo = vec4(tile, aData.y, float(f), float(kind));
   vGrain = floor(aData.z / 8.0 + 0.001);
@@ -264,6 +270,7 @@ function tables(): { tab: DataTexture; grain: Vector4[] } {
 /**
  * 材料を 1 つ作る。ao = そのセクションの うまりのテクスチャ（無ければ AO なし）。
  * どの材料も 同じ プログラム（customProgramCacheKey）を 使う。セクションごとに 1 つ作る（テクスチャが ちがうため）。
+ * 箱の段の材料だけは、setSimpleVoxel(材料, 1 か 2) の あいだ 軽い 塗り方の プログラムに なる（simpleVoxel.ts。かげが オンの ときは 今の まま）。
  */
 export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | null): MeshBasicMaterial {
   const m = new MeshBasicMaterial({});
@@ -288,15 +295,23 @@ export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | nul
     shader.uniforms.uAoOn = aoUniforms.on;
     shader.uniforms.uAoFade = aoUniforms.fade;
     shader.uniforms.uAoCenter = aoUniforms.center;
+    const paint = activePaint(m);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${VERT_BODY}`)
+      .replace('#include <common>', `#include <common>\n${paint ? simpleVertDecl(VERT_HEAD, paint) : VERT_DECL}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${paint ? simpleVertBody(VERT_SEAM, paint) : VERT_BODY}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += voxGrow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${FRAG_DECL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${FRAG_BODY}`);
-    if (shadowPatch.active) patchVoxelShader(shader); // SHADOW-1: 光に影をかける（作らないときは今のまま）
+      .replace('#include <common>', `#include <common>\n${paint ? simpleFragDecl(paint) : FRAG_DECL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${paint ? simpleFragBody(paint) : FRAG_BODY}`);
+    // SHADOW-1: 光に影をかける（作らないときは今のまま。軽い 塗り方は かげが オフの ときだけ）。
+    // three は 前の プログラムに もどる とき onBeforeCompile を 呼ばず、uniform は 最後に 作った 物を 使う。
+    // 軽い 塗り方でも 影の uniform は いつも 入れる（無いと もどった あと 影の 地図の 番号が ぶつかり、地面が 消える）
+    if (shadowPatch.active) Object.assign(shader.uniforms, shadowPatch.uniforms);
+    if (shadowPatch.active && !paint) patchVoxelShader(shader);
   };
-  m.customProgramCacheKey = () => `rikkun-voxel-tex${shadowCacheKey()}`;
+  m.customProgramCacheKey = () => {
+    const paint = activePaint(m);
+    return `rikkun-voxel-tex${paint ? `-simple${paint}` : ''}${shadowCacheKey()}`;
+  };
   return m;
 }

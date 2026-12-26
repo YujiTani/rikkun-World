@@ -85,8 +85,11 @@ describe('AC6・G2 おもさの 中身', () => {
   it('?nosave=1 では かげの 保存も 読まない（きれい → オン）', () => {
     expect(run('fine', '?nosave=1', {}, { [SHADOW_STORAGE_KEY]: 'off' }).shadow).toEqual({ build: true, on: true });
   });
-  it('おもさが 重く なる ほど microR・がめんが ふえる（xlight ＜ light ＜ normal ＜ fine）。ring は かるい 2 つが small', () => {
-    const [x, l, n, f] = WEIGHTS.map((w) => run(w));
+  it('おもさが 重く なる ほど microR・がめんが ふえる（min ≦ xlight ＜ light ＜ normal ＜ fine。min と xlight の ちがいは がめん）。ring は かるい 3 つが small', () => {
+    const [m, x, l, n, f] = WEIGHTS.map((w) => run(w));
+    expect(m!.microR).toBe(x!.microR);
+    expect(m!.res).toBeLessThan(x!.res);
+    expect(m!.ring).toBe(x!.ring);
     expect(x!.microR).toBeLessThan(l!.microR);
     expect(l!.microR).toBeLessThan(n!.microR);
     expect(n!.microR).toBeLessThan(f!.microR);
@@ -95,6 +98,23 @@ describe('AC6・G2 おもさの 中身', () => {
     expect(x!.ring).toBe(l!.ring);
     expect(l!.ring.draw).toBeLessThan(n!.ring.draw);
     expect(n!.ring).toBe(f!.ring);
+  });
+});
+
+describe('PERF-DUO-1 いちばん かるい と ぬりかた・じどう', () => {
+  it('min: かげなし・microR 0・ring small・がめん 0.75・かんたん・じどう', () => {
+    const r = run('min');
+    expect(r.shadow).toEqual({ build: false, on: false });
+    expect([r.microR, r.res, r.paint, r.autoRes]).toEqual([0, 0.75, 1, true]);
+    expect(r.ring).toBe(RING_SMALL);
+  });
+  it('くわしくの 保存が 先。?paint= は さらに 先。?nosave=1 は ふつう・じどうなし', () => {
+    const saved = { [GFX_STORAGE_KEY]: '{"paint":2,"auto":true}' };
+    const r = run('fine', '', {}, saved);
+    expect([r.paint, r.autoRes]).toEqual([2, true]);
+    expect(run('fine', '?paint=1', {}, saved).paint).toBe(1);
+    const n = run('fine', '?nosave=1', {}, saved);
+    expect([n.paint, n.autoRes]).toEqual([0, false]);
   });
 });
 
@@ -186,5 +206,27 @@ describe('AC6・AC7 おもさの おぼえ方', () => {
   it('書くと 例外でも 止まらない・store が null でも 止まらない', () => {
     expect(() => saveWeight(fakeStore({}, { writeThrows: true }).store, 'normal')).not.toThrow();
     expect(() => saveWeight(null, 'normal')).not.toThrow();
+  });
+});
+
+describe('PERF-DUO-1 D1・D4 起動の ときの どこまで みえるか と 輪', () => {
+  const start = (search: string, weight: 'min' | 'light' | 'fine', saved?: string, env: { ring?: string } = {}) =>
+    decideWeightedStart({
+      search,
+      weight,
+      env,
+      shadowStore: { getItem: (k) => (k === GFX_STORAGE_KEY && saved ? saved : null), setItem: () => {} },
+    });
+  it('保存が 次の 起動で 使われる。URL が 勝つ', () => {
+    expect(start('', 'min').view).toBe(48);
+    expect(start('', 'light', '{"view":32}').view).toBe(32);
+    expect(start('?view=64', 'light', '{"view":32}').view).toBe(64);
+    expect(start('?nosave=1', 'fine', '{"view":32}').view).toBe(80);
+  });
+  it('96 は かるい おもさでも 輪が full。?ring=・環境変数の small は 勝つ', () => {
+    expect(start('', 'light', '{"view":96}').ring).toBe(RING_FULL);
+    expect(start('', 'light', '{"view":80}').ring).toBe(RING_SMALL);
+    expect(start('?ring=small', 'light', '{"view":96}').ring).toBe(RING_SMALL);
+    expect(start('', 'light', '{"view":96}', { ring: 'small' }).ring).toBe(RING_SMALL);
   });
 });

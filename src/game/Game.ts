@@ -4,6 +4,8 @@ import { stableOpaqueSort, stableTransparentSort } from '../world/render/drawOrd
 import { FrameStats } from '../debug/frameStats';
 import { createStepClock, MAX_STEPS_PER_FRAME } from './stepClock';
 import { liveViewSize } from '../duo/viewRects';
+import { decideResScale } from '../start/gfxPref';
+import { createResScaler, type ResScale } from './resScaler';
 
 /** ゲームの更新は 1/60 秒きざみ（固定）。テストで同じ結果を再現しやすくするため。 */
 export const FIXED_DT = 1 / 60;
@@ -71,6 +73,8 @@ export class Game {
   private worldStale = false;
   /** pixelRatio の 上限（ふだん 2。せっていの「がめんの こまかさ」で かわる） */
   private resMax = 2;
+  /** 画面の こまかさの 倍率（重い ときだけ 自動で 下げる。PERF-DUO-1 B） */
+  private readonly resScaler = createResScaler(decideResScale(window.location.search));
   private viewPass: { active(): boolean; render(): void } | null = null;
   /** 全面の 光の 道（worldPass）で 描いた コマの 数（COOP-1 4d-0 の 試験の 口 `duo.state().fullPass` が 引き算で 読む） */
   worldPassFrames = 0;
@@ -85,7 +89,7 @@ export class Game {
     // 描く順番を セクションの場所で決める（機械の速さで つなぎ目の 1 ピクセルが かわらないように）
     this.renderer.setOpaqueSort(stableOpaqueSort);
     this.renderer.setTransparentSort(stableTransparentSort);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.resMax));
+    this.applyPixelRatio();
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(this.renderer.domElement);
 
@@ -298,6 +302,14 @@ export class Game {
     const n = this.clock.advance(elapsed / 1000, scale);
     for (let i = 0; i < n; i++) this.update();
     this.frameSteps = 0;
+    // 世界が 動いて いる コマだけ 数える。変わったら 描く 前に 直す（setPixelRatio は 絵を 消すので 同じ コマで 描く）
+    if (scale > 0) {
+      const before = this.resScaler.scale;
+      if (this.resScaler.push(elapsed) !== before) {
+        this.applyPixelRatio();
+        this.worldStale = true; // 同じ コマで 本が 開いても、うしろの 世界を 描く
+      }
+    }
     this.render();
     this.frameStats.add(Math.max(elapsed, performance.now() - start));
   };
@@ -341,6 +353,7 @@ export class Game {
     }
     for (const fn of this.preRenders) fn();
     this.drawWorld();
+    this.worldStale = false;
   }
 
   /**
@@ -360,8 +373,31 @@ export class Game {
   /** がめんの こまかさ: pixelRatio の 上限を かえて、画面の 大きさの 作りなおしと 同じ 流れで 描きなおす（GFX-1） */
   setResolution(max: number): void {
     this.resMax = max;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, max));
+    this.applyPixelRatio();
     this.onResize();
+  }
+
+  /** 今の 画面の こまかさの 倍率（F3・テストの 窓口） */
+  get resScale(): ResScale {
+    return this.resScaler.scale;
+  }
+
+  /** こまかさの 倍率を 数えて よいかを 聞く 口（中身は 渡す 側が 決める） */
+  setResScaleGate(ready: () => boolean): void {
+    this.resScaler.setGate(ready);
+  }
+
+  /** こまかさの 自動の 上げ下げを 入れる・切る。倍率は 1 に もどして 数えなおす（おもさを 決める ときに 呼ぶ） */
+  setAutoRes(on: boolean): void {
+    const before = this.resScaler.scale;
+    this.resScaler.setEnabled(on);
+    if (this.resScaler.scale === before) return;
+    this.applyPixelRatio();
+    this.onResize();
+  }
+
+  private applyPixelRatio(): void {
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.resMax) * this.resScaler.scale);
   }
 
   private readonly onResize = () => {

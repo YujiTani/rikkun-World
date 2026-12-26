@@ -1,5 +1,9 @@
 /** 距離でチャンクを描く／描かない（M5 §4-7）: カメラから、そのチャンクのいちばん近い点までの水平の距離 */
 export const CHUNK_DRAW_DISTANCE = 88;
+/** 「どこまで みえるか」（ブロック）が 上より 遠い とき（96）は、LOD も そこまで 描く（PERF-DUO-1 D） */
+export const chunkDrawDistance = (viewDist: number): number => Math.max(CHUNK_DRAW_DISTANCE, viewDist);
+/** いま 効かせる「どこまで みえるか」（ブロック）。かすみ（Sky）と 描かない 判定（FarCull）の 両方が これを 読む */
+export const viewFarOf = (c: { viewDist: number; viewFloor: number }): number => Math.max(c.viewDist, c.viewFloor);
 
 /**
  * 面の明るさ（TEX-A、docs/art/DESIGN.md 3.1。マイクラ式）。世界のブロックの面は ぜんぶ この値

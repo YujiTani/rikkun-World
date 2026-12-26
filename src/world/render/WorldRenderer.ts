@@ -7,9 +7,9 @@ import { WorldLight } from '../light/WorldLight';
 import { columnKey, type ArrayVoxelWorld } from '../VoxelWorld';
 import type { StreamLight, StreamMesh } from '../stream/ChunkStream';
 import { setRipeMinBrightness } from './cropLight';
-import { dropLodOf, rebuildLodOf, updateLodOf, type LodCtx } from './lodDriver';
+import { LodLimit, dropLodOf, rebuildLodOf, updateLodOf, type LodCtx } from './lodDriver';
 import { sectionAllAir, sectionHasCross } from './rendererGeometry';
-import { createRenderMaterials, disposeRenderMaterials, type RenderMaterials } from './rendererMaterials';
+import { applyBoxLook, createRenderMaterials, disposeRenderMaterials, type RenderMaterials } from './rendererMaterials';
 import { chunkStats, meshCount, meshDigest, sectionInfoOf, sectionStats, triangleCount } from './rendererStats';
 import type {
   ChunkStats, MeshJobStats, MeshStats, RebuildLogEntry, RebuildStats, SectionInfo, SectionStats, WorldRenderConfig,
@@ -21,10 +21,12 @@ import {
 import { StreamDriver } from './streamDriver';
 import { SwayDriver } from './swayDriver';
 import { pickEvictions } from './voxel/geometryBudget';
-import { setAoCenter, setAoRadius } from './voxel/aoUniforms';
+import { setAoCenter } from './voxel/aoUniforms';
 import { updateGlow } from './voxel/glowUniforms';
 import { SectionMesher } from './voxel/sectionMesher';
 import { DEFAULT_MICRO_R, columnDistance, nextTier, normalizeMicroR } from './voxel/tier';
+import { activePaint } from './voxel/simpleVoxel';
+import type { Paint } from '../../start/gfxPref';
 
 export type {
   ChunkStats, MeshJobStats, MeshStats, NoneReason, RebuildLogEntry, RebuildStats, SectionInfo, SectionStats, SectionTier, WorldRenderConfig,
@@ -36,6 +38,9 @@ const FRAME_BUDGET_MS = 8;
 export const GEOMETRY_BYTES_LIMIT = 192 * 1024 * 1024;
 /** 捨てたあと、この割合より下になったら また作る */
 const REVIVE_RATIO = 0.75;
+
+/** ぬりかたの はじめの 値（起動の ときに wire/gfx.ts が 設定の 値を config に 入れる） */
+const DEFAULT_PAINT: Paint = 1;
 
 /**
  * 世界をセクション（16³）ごとのメッシュで描く（VOX-E。docs/design/VOX-plan.md §5・§6）。
@@ -49,7 +54,8 @@ const REVIVE_RATIO = 0.75;
 export class WorldRenderer {
   readonly group = new Group();
   /** F3 の設定などで書きかえる（毎コマ読む） */
-  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R };
+  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R, paint: DEFAULT_PAINT, viewDist: LodLimit.DEFAULT_VIEW, viewFloor: 0, skyDiscs: [] };
+  private readonly lodLimit = new LodLimit();
   /** セクションのジオメトリの合計の上限（バイト） */
   geometryBytesLimit = GEOMETRY_BYTES_LIMIT;
   private readonly cols = new Map<number, ColState>();
@@ -70,6 +76,7 @@ export class WorldRenderer {
   private attached = false;
   private viewer: { x: number; z: number } | null = null;
   private microR = DEFAULT_MICRO_R;
+  private paint: Paint = DEFAULT_PAINT;
   private readonly lodCtx: LodCtx;
   private crops: CropStageSource | undefined;
   private readonly queue = new Set<SecState>();
@@ -101,7 +108,7 @@ export class WorldRenderer {
     this.mesher = new SectionMesher(world, this.light);
     this.nSections = Math.ceil(world.size.y / 16);
     this.group.name = 'world';
-    this.mats = createRenderMaterials(this.microR);
+    this.mats = createRenderMaterials(this.microR, this.paint);
     this.store = new SectionMeshStore(this.group, this.mats, (cx, cz) => this.meshChanged(cx, cz));
     this.sway = new SwayDriver(world, this.light, this.group, this.mats.opaqueMaterial);
     this.lodCtx = {
@@ -111,6 +118,7 @@ export class WorldRenderer {
       world,
       light: this.light,
       changed: (cx, cz) => this.meshChanged(cx, cz),
+      limit: () => this.lodLimit.blocks,
       canBuild: (col) => this.attached && !this.stream.on && this.light.isColumnLit(col.cx, col.cz),
     };
     this.stream = new StreamDriver(this.cols, clock, this.store, this.light, {
@@ -127,6 +135,7 @@ export class WorldRenderer {
       build: (st, boxOnly, deadline) => this.build(st, boxOnly, deadline),
       rebuildLod: (col) => this.rebuildLod(col),
       updateLod: (col) => this.updateLod(col),
+      drawLimit: () => this.lodLimit.blocks,
       retier: () => this.retier(),
     });
     this.syncColumns();
@@ -234,7 +243,7 @@ export class WorldRenderer {
 
   /** window.__rikkun.render.chunks() 用 */
   chunkStats(): ChunkStats {
-    return chunkStats(this.cols);
+    return chunkStats(this.cols, this.lodLimit.blocks);
   }
 
   /**
@@ -293,11 +302,14 @@ export class WorldRenderer {
     this.store.frame++;
     if (viewer) this.setViewer(viewer.x, viewer.z);
     const r = normalizeMicroR(this.config.microRadius);
-    if (r !== this.microR) {
+    const retier = r !== this.microR;
+    if (retier || this.config.paint !== this.paint) {
       this.microR = r;
-      setAoRadius(r);
-      this.retier();
+      this.paint = this.config.paint;
+      applyBoxLook(this.mats.boxMaterial, r, this.paint);
+      if (retier) this.retier();
     }
+    if (this.lodLimit.set(this.config.viewDist)) this.retier(); // LOD の 出し入れを 決めなおす（PERF-DUO-1 D）
     this.light.update();
     if (!this.attached) return;
     this.syncColumns();
@@ -656,7 +668,7 @@ export class WorldRenderer {
    * 2 人の 画面は カメラごとに 呼ぶ（それぞれの 穴だけ 残す）。
    */
   applyView(cam: PerspectiveCamera): CaveStats {
-    return this.caves.apply(this.cols, this.world, cam, this.visEpoch);
+    return this.caves.apply(this.cols, this.world, cam, this.visEpoch, this.config);
   }
 
   /** applyView で かくした セクションも 一時 見せて fn を 呼ぶ（影の 地図・調べる用の 別の カメラ） */
@@ -682,6 +694,11 @@ export class WorldRenderer {
   }
 
   /** 小ブロックの半径（F3 表示用。sectionStats より軽い） */
+  /** 箱の段に 今 効いている 塗り方の 段（0 = 今の 塗り方。__rikkun.gfx） */
+  get paintNow(): Paint {
+    return activePaint(this.mats.boxMaterial);
+  }
+
   get microRadiusNow(): number {
     return this.microR;
   }

@@ -32,7 +32,8 @@ export function installUzu(d: UzuWire): UzuFx {
     blockVersion: () => version,
     foci: () => {
       foci.length = 0;
-      if (d.shared.gfx?.state().weight === 'xlight') return foci;
+      const weight = d.shared.gfx?.state().weight;
+      if (weight === 'min' || weight === 'xlight') return foci;
       foci.push(d.controller.state.position);
       const mate = d.shared.duoMate();
       if (mate) foci.push(mate.position);

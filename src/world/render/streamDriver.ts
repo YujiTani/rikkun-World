@@ -4,7 +4,6 @@ import type { StreamLight, StreamMesh } from '../stream/ChunkStream';
 import type { RingCenter } from '../stream/layout';
 import { DUO_TUNING } from '../../duo/tuning';
 import { getRing, type RingSpec } from '../stream/ring';
-import { CHUNK_DRAW_DISTANCE } from './config';
 import type { SectionMeshStore } from './sectionMeshStore';
 import type { ColState, SecState } from './sectionState';
 
@@ -34,6 +33,8 @@ interface StreamHost {
   build(st: SecState, boxOnly: boolean, deadline?: number): void;
   rebuildLod(col: ColState): void;
   updateLod(col: ColState): void;
+  /** LOD を 描く いちばん 遠い 距離（ブロック） */
+  drawLimit(): number;
   /** 全部の列の 段(小ブロック・箱・LOD)を 決めなおす */
   retier(): void;
 }
@@ -254,7 +255,7 @@ export class StreamDriver {
 
   /** この列の LOD を いま作る仕事があるか */
   private lodJob(col: ColState): boolean {
-    return col.lodStale && col.tier === 'lod' && col.dist <= CHUNK_DRAW_DISTANCE && col.inDraw && col.meshable;
+    return col.lodStale && col.tier === 'lod' && col.dist <= this.host.drawLimit() && col.inDraw && col.meshable;
   }
 
   lodJobCount(): number {
@@ -347,7 +348,7 @@ export class StreamDriver {
     const col = this.cols.get(columnKey(cx, cz));
     if (col === undefined || col.tier === null || !col.meshable) return 'none';
     if (col.tier === 'lod') {
-      if (col.dist > CHUNK_DRAW_DISTANCE) return 'true'; // 描くものが無い
+      if (col.dist > this.host.drawLimit()) return 'true'; // 描くものが無い
       // 作り直し待ち（まわりのマスが変わった）でも、前の LOD を見せている間は 'drawn'（一瞬 絵なしと数えない。#214）
       if (col.lodStale) return col.lodOpaque || col.lodWater ? 'drawn' : 'none';
       return 'true';

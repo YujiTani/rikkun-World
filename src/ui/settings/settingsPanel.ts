@@ -14,6 +14,8 @@ import { createPadScreen } from './padScreen';
 import { createGraphicsPanel } from './graphicsPanel';
 import { createKidPanel } from './kidPanel';
 import type { GfxPort } from '../../start/gfxController';
+import type { ScreenLock } from '../../input/screenLock/screenLock';
+import { createScreenLockRow } from './screenLockRow';
 import { helpFor } from './helpText';
 import { createUsePadPanel, useHelpKey, type UsePadPanel } from './usePadPanel';
 import './settingsPanel.css';
@@ -48,6 +50,8 @@ export function createSettingsPanel(
     onClosed?: () => void;
     /** 「がめん」タブの 窓口（GFX-1）。後の 段で 作る ので 呼ぶ ときに 読む */
     gfx?: () => GfxPort | null;
+    /** LOCK-1: 「がめんを こてい」 */
+    screenLock?: ScreenLock;
   },
   anchor?: HTMLElement,
 ): SettingsPanel {
@@ -114,6 +118,7 @@ export function createSettingsPanel(
   const screenPanel = general.querySelector<HTMLElement>('[data-testid="panel-screen"]')!;
   const tabScreen = general.querySelector<HTMLButtonElement>('[data-testid="tab-screen"]')!;
   const gfxPanel = createGraphicsPanel(() => opts.gfx?.() ?? null);
+  if (opts.screenLock) screenPanel.append(createScreenLockRow(opts.screenLock));
   screenPanel.append(gfxPanel.el);
   const movePanel = general.querySelector<HTMLElement>('[data-testid="panel-move"]')!;
   const tabMove = general.querySelector<HTMLButtonElement>('[data-testid="tab-move"]')!;

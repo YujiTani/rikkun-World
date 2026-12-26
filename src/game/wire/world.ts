@@ -32,6 +32,7 @@ import { ArrayVoxelWorld } from '../../world/VoxelWorld';
 import { GEN_CONFIG } from '../../world/gen/config';
 import { installMicroCountries } from '../../world/gen/microCountry';
 import { WorldRenderer } from '../../world/render/WorldRenderer';
+import { viewFarOf } from '../../world/render/config';
 import { decideFrameClock } from '../../world/frameClock';
 import { setKataTable } from '../../world/render/looks';
 import { decideKata } from '../../world/render/looks/kata';
@@ -42,6 +43,7 @@ import { decideStrength, strengthToSave } from '../../yokai/strengthPref';
 import { playWeapon } from '../../fx/weaponSounds';
 import { bootTown, wireTownSmoke } from './town';
 import { createShared } from './shared';
+import { wireScreenLock } from './screenLock';
 import { createWaterSystem } from '../../world/water/waterSystem';
 
 export async function wireBoot() {
@@ -97,6 +99,7 @@ export async function wireBoot() {
   // IndexedDB が 開かない・返事がないときも ゲームは始める（3 秒でやめて 保存なしで遊ぶ）
   const sleepNull = () => new Promise<null>((ok) => setTimeout(() => ok(null), SAVE_BOOT_TIMEOUT_MS));
   const idbOpening = store && compressionAvailable() ? Promise.race([openIdb(), sleepNull()]) : Promise.resolve(null);
+  const screenLock = wireScreenLock(); // LOCK-1
   const startBoot = createStartBoot();
   window.__rikkun = { start: startBoot.hook } as unknown as NonNullable<typeof window.__rikkun>; // メニューの あいだは 窓口 start だけ
   const startPlan = await startBoot.run({
@@ -143,7 +146,7 @@ export async function wireBoot() {
   bootTown(seed, restored, location.search, shafts); // TOWN-1 1B-1: 最初の 列を 作る 前に 街を きめる
   return {
     shafts, shared, hud, game, audioSettings, audioPersist, mixer, bgm, bgmScene, yakataScene, fxSound, titleSound, saveOptions,
-    store, startBoot, startPlan, world, water, seed, island, saveId, idb, restored,
+    store, startBoot, startPlan, world, water, seed, island, saveId, idb, restored, screenLock,
   };
 }
 
@@ -188,7 +191,9 @@ export function wireRender(deps: WiredBoot) {
   for (const m of renderer.materials()) lighting.register(m, 'block');
   const time = new TimeOfDayImpl();
   const timeSettings = time.settings;
-  const sky = new Sky({ scene: game.scene, time, timeSettings, lighting, light: renderer.light, focus: () => shared.controller.state.position });
+  const sky = new Sky({ scene: game.scene, time, timeSettings, lighting, light: renderer.light, focus: () => shared.controller.state.position, viewFar: () => viewFarOf(renderer.config) });
+  renderer.config.skyDiscs = [sky.sun, sky.moon]; // 重なる 所は 遠くても 描く（PERF-DUO-1 D）
+  game.onBeforeRender(() => sky.applyFog()); // せっていを 開いた まま 変えても すぐ 効く（PERF-DUO-1 D）
   return {
     weighted, strengthLevel, strengthToWrite, frameClock, renderer, lighting, time, timeSettings, sky,
   };
