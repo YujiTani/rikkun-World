@@ -26,8 +26,16 @@ export function padSourceOf(
   };
 }
 
-export function setPadSource(fn: PadSource): void {
+/** 今 キーボードの 持ち主が 2P か（#507） */
+let keyboard2: () => boolean = () => false;
+
+export function setPadSource(fn: PadSource, keyboardOwner: () => 1 | 2 = () => 1): void {
   source = fn;
+  keyboard2 = () => keyboardOwner() === 2;
+}
+
+export function keyboardOwnedBy2(): boolean {
+  return keyboard2();
 }
 
 export function padBindsFor(who: 1 | 2): Readonly<BindMap> | null {

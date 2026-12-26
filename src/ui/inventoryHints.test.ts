@@ -28,3 +28,17 @@ describe('もちもの画面の ヘルプ帯', () => {
     expect(words({ tansu: false, duo: true, pad: true, drop: false })).not.toContain('すてる');
   });
 });
+
+describe('2P が キーボードの とき（#507）', () => {
+  const words = (o: Parameters<typeof hintRows>[0]) => hintRows(o).map(([a, b]) => `${a.replace(/<[^>]*>/g, '')}:${b}`);
+
+  it('もちもの: 矢印・Enter・Q・Esc（パッドの 印と マウスは 出さない）', () => {
+    const o = { tansu: false, duo: true, pad: true, keyboard2: true };
+    expect(words(o)).toEqual(['↑↓←→:えらぶ', 'Enter:つかむ・おく', 'Q:1こ すてる', 'Shift＋Q:ぜんぶ すてる', 'Esc:とじる']);
+    expect(hintRows(o).map(([a]) => a).join('')).not.toMatch(/pad-badge|mouse/);
+  });
+
+  it('つくる の 中: ←→ ページ・Enter つくる・Esc もどる', () => {
+    expect(words({ tansu: false, duo: true, pad: true, keyboard2: true, kind: 'craft', where: 'detail' })).toEqual(['←→:ページ', 'Enter:つくる', 'Esc:もどる']);
+  });
+});
