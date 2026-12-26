@@ -3,7 +3,7 @@ import { createAtlasTexture, WATER_ALPHA } from '../blocks/textures';
 import { applyLightShader } from './lightShader';
 import { applyWaterFlow, applyWaterWave } from './waterWave';
 import { setAoRadius } from './voxel/aoUniforms';
-import { createVoxelMaterial, createVoxelShared, type VoxelShared } from './voxel/voxelMaterial';
+import { createVoxelMaterial, createVoxelShared, simpleVoxelLevel, type VoxelShared } from './voxel/voxelMaterial';
 
 /** WorldRenderer が使う絵の材料（WorldRenderer.ts から分けた。4-7） */
 export interface RenderMaterials {
@@ -22,7 +22,9 @@ export interface RenderMaterials {
 export function createRenderMaterials(microR: number): RenderMaterials {
   const atlas = createAtlasTexture();
   const voxelShared = createVoxelShared(atlas);
-  const boxMaterial = createVoxelMaterial(voxelShared, null);
+  // PERF-DUO-1 C（試作）: とても かるい（microR 0）の ときだけ `?simpleVoxel=1|2` が 効く
+  const simple = microR === 0 && typeof location !== 'undefined' ? simpleVoxelLevel(location.search) : 0;
+  const boxMaterial = createVoxelMaterial(voxelShared, null, simple);
   setAoRadius(microR);
   // alphaTest: 作物などの十字の板の すきとおる所を切りぬく
   const opaqueMaterial = new MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });

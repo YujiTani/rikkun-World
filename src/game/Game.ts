@@ -8,6 +8,14 @@ import { liveViewSize } from '../duo/viewRects';
 /** ゲームの更新は 1/60 秒きざみ（固定）。テストで同じ結果を再現しやすくするため。 */
 export const FIXED_DT = 1 / 60;
 
+/** PERF-DUO-1 B（試作）: URL `?resScale=` で えらべる 画面の こまかさの 段〔pixelRatio に かける 倍率〕 */
+const RES_SCALES = [1, 0.85, 0.75];
+
+function resScaleFrom(search: string): number {
+  const v = Number(new URLSearchParams(search).get('resScale'));
+  return RES_SCALES.includes(v) ? v : 1;
+}
+
 export interface RenderStats {
   fps: number;
   frameMsAvg: number;
@@ -71,6 +79,7 @@ export class Game {
   private worldStale = false;
   /** pixelRatio の 上限（ふだん 2。せっていの「がめんの こまかさ」で かわる） */
   private resMax = 2;
+  private readonly resScale = resScaleFrom(window.location.search);
   private viewPass: { active(): boolean; render(): void } | null = null;
   /** 全面の 光の 道（worldPass）で 描いた コマの 数（COOP-1 4d-0 の 試験の 口 `duo.state().fullPass` が 引き算で 読む） */
   worldPassFrames = 0;
@@ -85,7 +94,7 @@ export class Game {
     // 描く順番を セクションの場所で決める（機械の速さで つなぎ目の 1 ピクセルが かわらないように）
     this.renderer.setOpaqueSort(stableOpaqueSort);
     this.renderer.setTransparentSort(stableTransparentSort);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.resMax));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, this.resMax) * this.resScale);
     this.renderer.setSize(container.clientWidth, container.clientHeight);
     container.appendChild(this.renderer.domElement);
 
@@ -360,7 +369,7 @@ export class Game {
   /** がめんの こまかさ: pixelRatio の 上限を かえて、画面の 大きさの 作りなおしと 同じ 流れで 描きなおす（GFX-1） */
   setResolution(max: number): void {
     this.resMax = max;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, max));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, max) * this.resScale);
     this.onResize();
   }
 
