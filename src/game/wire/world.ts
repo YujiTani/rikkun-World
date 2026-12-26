@@ -188,7 +188,8 @@ export function wireRender(deps: WiredBoot) {
   for (const m of renderer.materials()) lighting.register(m, 'block');
   const time = new TimeOfDayImpl();
   const timeSettings = time.settings;
-  const sky = new Sky({ scene: game.scene, time, timeSettings, lighting, light: renderer.light, focus: () => shared.controller.state.position });
+  const sky = new Sky({ scene: game.scene, time, timeSettings, lighting, light: renderer.light, focus: () => shared.controller.state.position, viewFar: () => renderer.config.viewDist });
+  game.onBeforeRender(() => sky.applyFog()); // せっていを 開いた まま 変えても すぐ 効く（PERF-DUO-1 D）
   return {
     weighted, strengthLevel, strengthToWrite, frameClock, renderer, lighting, time, timeSettings, sky,
   };

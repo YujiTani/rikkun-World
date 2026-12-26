@@ -22,12 +22,12 @@ interface StatsWorld {
 }
 
 /** window.__rikkun.render.chunks() 用 */
-export function chunkStats(cols: Cols): ChunkStats {
+export function chunkStats(cols: Cols, limit: number = CHUNK_DRAW_DISTANCE): ChunkStats {
   const drawnIndices: number[] = [];
   let inRange = 0;
   let lodDrawn = 0;
   for (const col of cols.values()) {
-    if (col.dist > CHUNK_DRAW_DISTANCE) continue;
+    if (col.dist > limit) continue;
     inRange++;
     const lodOn = !!(col.lodOpaque?.visible || col.lodWater?.visible);
     const any = lodOn || col.secs.some((st) => st.voxel || st.extras || st.water);
@@ -41,7 +41,7 @@ export function chunkStats(cols: Cols): ChunkStats {
     drawn: drawnIndices.length,
     lodDrawn,
     inRange,
-    maxDistance: CHUNK_DRAW_DISTANCE,
+    maxDistance: limit,
     drawnIndices,
   };
 }

@@ -1,5 +1,7 @@
 /** 距離でチャンクを描く／描かない（M5 §4-7）: カメラから、そのチャンクのいちばん近い点までの水平の距離 */
 export const CHUNK_DRAW_DISTANCE = 88;
+/** 「どこまで みえるか」（ブロック）が 上より 遠い とき（96）は、LOD も そこまで 描く（PERF-DUO-1 D） */
+export const chunkDrawDistance = (viewDist: number): number => Math.max(CHUNK_DRAW_DISTANCE, viewDist);
 
 /**
  * 面の明るさ（TEX-A、docs/art/DESIGN.md 3.1。マイクラ式）。世界のブロックの面は ぜんぶ この値

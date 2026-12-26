@@ -71,6 +71,8 @@ export interface WorldRenderConfig {
   microRadius: number;
   /** ブロックの ぬりかた（0 = ふつう、1 = かんたん、2 = もっと かんたん。半径 0・かげなしの ときだけ 効く） */
   paint: Paint;
+  /** どこまで みえるか（ブロック。かすみの far。今の 輪で とどく 値。PERF-DUO-1 D） */
+  viewDist: number;
   /** 小ブロックの 1 セクションを 途中で止められる仕事に分けて作るか（既定 true。?meshSlice=off で false。見くらべと perf 用。PERF-2） */
   meshSlice?: boolean;
 }

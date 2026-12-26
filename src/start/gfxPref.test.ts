@@ -1,7 +1,7 @@
 // GFX-1 G1・G2・G4: おもさの 表・くわしくの 保存の 読み書き・がめんの こまかさの 決め方。
 import { describe, expect, it } from 'vitest';
 import { MICRO_RADII } from '../world/render/voxel/tier';
-import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, decideAutoRes, decidePaint, decideRes, decideResScale, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
+import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, decideAutoRes, decidePaint, decideRes, decideResScale, decideView, effectiveView, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
 
 function store(initial: Record<string, string> = {}, throws = false): GfxStore & { data: Map<string, string> } {
   const data = new Map(Object.entries(initial));
@@ -22,11 +22,11 @@ function store(initial: Record<string, string> = {}, throws = false): GfxStore &
 describe('G2 おもさの 表', () => {
   it('GFX-1 §1 の とおり', () => {
     expect(WEIGHT_SPEC).toEqual({
-      min: { microR: 0, ring: 'small', shadow: false, res: 0.75, autoRes: true, paint: 1 },
-      xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true, paint: 1 },
-      light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true, paint: 1 },
-      normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0 },
-      fine: { microR: 28, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0 },
+      min: { microR: 0, ring: 'small', shadow: false, res: 0.75, autoRes: true, paint: 1, view: 48 },
+      xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true, paint: 1, view: 80 },
+      light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true, paint: 1, view: 80 },
+      normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0, view: 80 },
+      fine: { microR: 28, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0, view: 80 },
     });
   });
   it('ちかくの こまかさの えらびは なし(0) / 8 / 12 / 16 / 24 / 28。おもさの microR は ぜんぶ その 中', () => {
@@ -117,5 +117,33 @@ describe('PERF-DUO-1 B・C の 仕上げ: ぬりかた・じどう・こまか�
     expect(decideRes('?res=0.5', {}, 'fine')).toBe(0.5);
     expect(decideRes('?res=0.75', { res: 2 }, 'fine')).toBe(0.75);
     expect(decideRes('', {}, 'min')).toBe(0.75);
+  });
+});
+
+describe('PERF-DUO-1 D1・D4 どこまで みえるか', () => {
+  it('5 つの 値を 保存して 読める。ほかの 値は 無視', () => {
+    for (const v of [32, 48, 64, 80, 96] as const) {
+      const s = store();
+      saveGfxPart(s, { view: v });
+      expect(readGfxSaved(s)).toEqual({ view: v });
+    }
+    expect(readGfxSaved(store({ [GFX_STORAGE_KEY]: '{"view":50}' }))).toEqual({});
+  });
+  it('URL ?view= ＞ 保存 ＞ おもさ', () => {
+    expect(decideView('', {}, 'min')).toBe(48);
+    expect(decideView('', {}, 'fine')).toBe(80);
+    expect(decideView('', { view: 32 }, 'fine')).toBe(32);
+    expect(decideView('?view=96', { view: 32 }, 'light')).toBe(96);
+    expect(decideView('?view=999', { view: 32 }, 'light')).toBe(32);
+  });
+  it('96 は 輪が full の ときだけ。small では 80 まで', () => {
+    expect(effectiveView(96, 'small')).toBe(80);
+    expect(effectiveView(96, 'full')).toBe(96);
+    expect(effectiveView(48, 'small')).toBe(48);
+  });
+  it('お知らせは 96 と small の 組でも 出る', () => {
+    expect(ringNoteNeeded('small', 'light', 96)).toBe(true);
+    expect(ringNoteNeeded('full', 'light', 96)).toBe(false);
+    expect(ringNoteNeeded('small', 'light', 64)).toBe(false);
   });
 });

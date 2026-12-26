@@ -1,5 +1,6 @@
-import { PerspectiveCamera, Scene } from 'three';
-import { describe, expect, it } from 'vitest';
+import { PerspectiveCamera, Scene, type Mesh } from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { CaveSearch } from './caveCull';
 import { ArrayVoxelWorld } from '../VoxelWorld';
 import { WorldRenderer } from './WorldRenderer';
 
@@ -65,5 +66,100 @@ describe('地下の メッシュを かくす', () => {
     const closed = r.sectionMeshVisible(0, 0, 0);
     expect(closed === null || closed === false, '穴を ふさいだら ほらあなは 見えない').toBe(true);
     expect(r.sectionMeshVisible(0, 1, 0), 'ふさいても 地面').toBe(true);
+  });
+});
+
+describe('PERF-DUO-1 D3 遠くを 描かない', () => {
+  /** z に のびる 平らな 地面（16×16×160） */
+  function flat(): { w: ArrayVoxelWorld; r: WorldRenderer; scene: Scene; cam: PerspectiveCamera } {
+    const w = new ArrayVoxelWorld({ x: 16, y: 16, z: 160 });
+    w.fill(0, 0, 0, 15, 3, 159, 'stone');
+    const r = new WorldRenderer(w, 0);
+    r.setViewer(8, 8);
+    const scene = new Scene();
+    r.attach(scene);
+    settle(r);
+    const cam = new PerspectiveCamera(70, 16 / 9, 0.1, 500);
+    cam.position.set(8, 6, 0);
+    cam.lookAt(8, 6, 100);
+    return { w, r, scene, cam };
+  }
+  /** この カメラ（layer 0）が 描く メッシュの 数 */
+  function drawn(scene: Scene): number {
+    let n = 0;
+    scene.traverseVisible((o) => {
+      if ((o as Mesh).isMesh && o.layers.isEnabled(0)) n++;
+    });
+    return n;
+  }
+  /** 列 (0,cz) の セクション・LOD を 描くか（メッシュが なければ null） */
+  const lodMeshes = (scene: Scene, cam: PerspectiveCamera): { depth: number; on: boolean }[] => {
+    const out: { depth: number; on: boolean }[] = [];
+    scene.traverse((o) => {
+      const m = o as Mesh;
+      if (!m.isMesh || !m.visible) return;
+      m.geometry.computeBoundingBox();
+      // 箱は 列・セクションの 16 の ます目に そろえて、いちばん 近い 面の 奥行き（カメラは +Z を 向く）
+      const z = Math.floor((m.geometry.boundingBox!.min.z + m.position.z + 0.5) / 16) * 16;
+      out.push({ depth: z - cam.position.z, on: m.layers.isEnabled(0) });
+    });
+    return out;
+  };
+
+  it('奥行きが far より 先の セクション・LOD だけ かくす。80 以上は 全部（今と 同じ）', () => {
+    const { r, scene, cam } = flat();
+    r.applyView(cam);
+    const all = drawn(scene);
+    const shown = r.caveStats().shown;
+    for (const far of [32, 48, 64]) {
+      r.config.viewDist = far;
+      r.update();
+      r.applyView(cam); // カメラも 中身も 同じ（探しなおさない 道）でも 効く
+      const list = lodMeshes(scene, cam);
+      expect(list.some((m) => m.depth > far), 'far より 先の 物が ある').toBe(true);
+      for (const m of list) expect(m.on, `depth ${m.depth} far ${far}`).toBe(m.depth <= far);
+      expect(drawn(scene)).toBeLessThan(all);
+      // セクションは 奥行き 48 まで しか ない（その先は LOD）。32 では 数も へる
+      if (far < 48) expect(r.caveStats().shown).toBeLessThan(shown);
+    }
+    for (const far of [80, 96]) {
+      r.config.viewDist = far;
+      r.update();
+      r.applyView(cam);
+      expect(drawn(scene), `far ${far}`).toBe(all);
+      expect(r.caveStats().shown).toBe(shown);
+    }
+  });
+  it('カメラが 動くと もどる。影の 地図（withAll）は 全部 見る', () => {
+    const { r, scene, cam } = flat();
+    r.applyView(cam);
+    const all = drawn(scene);
+    r.config.viewDist = 32;
+    r.update();
+    r.applyView(cam);
+    const near = drawn(scene);
+    expect(near).toBeLessThan(all);
+    expect(r.withAllSections(() => drawn(scene))).toBe(all);
+    expect(drawn(scene)).toBe(near);
+    cam.position.z = 40;
+    r.applyView(cam);
+    // 前の 場所の きょりで かくしたままに しない: 今の カメラから 32 までは 全部 見える
+    const moved = lodMeshes(scene, cam);
+    expect(moved.some((m) => m.depth > 0 && m.on && m.depth + 40 > 32), 'かくれて いた 物が もどる').toBe(true);
+    for (const m of moved) expect(m.on, `depth ${m.depth}`).toBe(m.depth <= 32);
+  });
+  it('さがしが とちゅう（complete でない）でも 効く。作り直した LOD にも 効く', () => {
+    const { w, r, scene, cam } = flat();
+    r.config.viewDist = 32;
+    r.update();
+    const spy = vi.spyOn(CaveSearch.prototype, 'stats');
+    spy.mockReturnValue({ shown: 0, hidden: 0, complete: false } as never);
+    r.applyView(cam);
+    spy.mockRestore();
+    for (const m of lodMeshes(scene, cam)) expect(m.on).toBe(m.depth <= 32);
+    w.setBlock(8, 3, 150, 'air');
+    settle(r);
+    r.applyView(cam);
+    for (const m of lodMeshes(scene, cam)) expect(m.on).toBe(m.depth <= 32);
   });
 });

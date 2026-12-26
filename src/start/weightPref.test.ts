@@ -208,3 +208,25 @@ describe('AC6・AC7 おもさの おぼえ方', () => {
     expect(() => saveWeight(null, 'normal')).not.toThrow();
   });
 });
+
+describe('PERF-DUO-1 D1・D4 起動の ときの どこまで みえるか と 輪', () => {
+  const start = (search: string, weight: 'min' | 'light' | 'fine', saved?: string, env: { ring?: string } = {}) =>
+    decideWeightedStart({
+      search,
+      weight,
+      env,
+      shadowStore: { getItem: (k) => (k === GFX_STORAGE_KEY && saved ? saved : null), setItem: () => {} },
+    });
+  it('保存が 次の 起動で 使われる。URL が 勝つ', () => {
+    expect(start('', 'min').view).toBe(48);
+    expect(start('', 'light', '{"view":32}').view).toBe(32);
+    expect(start('?view=64', 'light', '{"view":32}').view).toBe(64);
+    expect(start('?nosave=1', 'fine', '{"view":32}').view).toBe(80);
+  });
+  it('96 は かるい おもさでも 輪が full。?ring=・環境変数の small は 勝つ', () => {
+    expect(start('', 'light', '{"view":96}').ring).toBe(RING_FULL);
+    expect(start('', 'light', '{"view":80}').ring).toBe(RING_SMALL);
+    expect(start('?ring=small', 'light', '{"view":96}').ring).toBe(RING_SMALL);
+    expect(start('', 'light', '{"view":96}', { ring: 'small' }).ring).toBe(RING_SMALL);
+  });
+});

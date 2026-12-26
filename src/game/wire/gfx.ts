@@ -5,7 +5,7 @@ import type { WorldRenderer } from '../../world/render/WorldRenderer';
 import { createGfx, type GfxPort } from '../../start/gfxController';
 import { normalizeMicroR } from '../../world/render/voxel/tier';
 import { RING_SMALL } from '../../world/stream/ring';
-import { autoResAllowed, type GfxStore, type Weight } from '../../start/gfxPref';
+import { autoResAllowed, effectiveView, type GfxStore, type Weight } from '../../start/gfxPref';
 import type { FrameClock } from '../../world/frameClock';
 import type { WeightedStart } from '../../start/weightPref';
 
@@ -23,6 +23,8 @@ export function wireGfx(d: {
 }): GfxPort {
   d.game.setResolution(d.weighted.res); // はじめの がめんの こまかさ（起動の とき 1 回）
   d.renderer.config.paint = d.weighted.paint;
+  const ring = d.weighted.ring === RING_SMALL ? 'small' : 'full';
+  d.renderer.config.viewDist = effectiveView(d.weighted.view, ring);
   const autoRes = (on: boolean): void => d.game.setAutoRes(on && autoResAllowed(d.search, d.clock));
   autoRes(d.weighted.autoRes);
   return createGfx({
@@ -31,7 +33,8 @@ export function wireGfx(d: {
     res: d.weighted.res,
     paint: d.weighted.paint,
     auto: d.weighted.autoRes,
-    ring: d.weighted.ring === RING_SMALL ? 'small' : 'full',
+    view: d.weighted.view,
+    ring,
     shadowAllowed: d.weighted.shadowAllowed,
     live: { micro: () => normalizeMicroR(d.renderer.config.microRadius), shadow: d.shadowOn },
     apply: {
@@ -41,6 +44,9 @@ export function wireGfx(d: {
       res: (r) => d.game.setResolution(r),
       paint: (p) => {
         d.renderer.config.paint = p;
+      },
+      view: (v) => {
+        d.renderer.config.viewDist = v; // かすみ（Sky）と 描かない 判定（caveApply）が 読む
       },
       autoRes,
       shadow: (on, persist) => d.setShadow(on, persist),

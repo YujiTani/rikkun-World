@@ -1,6 +1,6 @@
 // GFX-1: せっていの「がめん」が 呼ぶ 窓口。おもさ・くわしくを かえて、保存して、すぐ 効かせる。
 // 効かせる 先（renderer・Game・ShadowSystem）は apply で 受ける（three に 依らない ので ユニットテストできる）。
-import { clearGfxDetail, ringNoteNeeded, saveGfxPart, WEIGHT_SPEC, type GfxStore, type Paint, type Res, type RingKind, type Weight } from './gfxPref';
+import { clearGfxDetail, effectiveView, ringNext, ringNoteNeeded, saveGfxPart, WEIGHT_SPEC, type GfxStore, type Paint, type Res, type RingKind, type ViewDist, type Weight } from './gfxPref';
 import { SHADOW_STORAGE_KEY } from '../world/render/shadow/shadowPref';
 import { saveWeight } from './weightPref';
 
@@ -18,9 +18,11 @@ export interface GfxState {
   paint: Paint;
   /** おもい ときに じどうで さげる（オン = true） */
   auto: boolean;
+  /** どこまで みえるか（えらんだ 値。96 は 輪が full に なるまで 80 で 効く） */
+  view: ViewDist;
   /** 今の 輪（起動の とき 決まった） */
   ring: RingKind;
-  /** つぎに あそぶ ときの 輪（今の おもさの 輪） */
+  /** つぎに あそぶ ときの 輪（今の おもさ・どこまで みえるか の 輪） */
   ringNext: RingKind;
   /** 「とおくの ひろさは つぎに あそぶ ときから」の お知らせを 出すか */
   ringNote: boolean;
@@ -34,6 +36,7 @@ export interface GfxPort {
   setMicro(r: number): void;
   setPaint(p: Paint): void;
   setAuto(on: boolean): void;
+  setView(v: ViewDist): void;
 }
 
 export function createGfx(d: {
@@ -42,6 +45,7 @@ export function createGfx(d: {
   res: Res;
   paint: Paint;
   auto: boolean;
+  view: ViewDist;
   ring: RingKind;
   shadowAllowed: boolean;
   live: { micro(): number; shadow(): boolean };
@@ -49,6 +53,8 @@ export function createGfx(d: {
     micro(r: number): void;
     res(r: Res): void;
     paint(p: Paint): void;
+    /** 今の 輪で とどく 値を 渡す */
+    view(v: ViewDist): void;
     /** こまかさの 自動の オン・オフ。画面の こまかさの 倍率は 1 に もどして 数えなおす（PERF-DUO-1 B） */
     autoRes(on: boolean): void;
     /** persist = false は おもさで そろえる とき（かげの 保存は おもさの ほうで 消す） */
@@ -59,7 +65,8 @@ export function createGfx(d: {
   let res = d.res;
   let paint = d.paint;
   let auto = d.auto;
-  /** 遊びの 途中で おもさを 押した（押すまでは お知らせを 出さない） */
+  let view = d.view;
+  /** 遊びの 途中で おもさか どこまで みえるか を 押した（押すまでは お知らせを 出さない） */
   let pressed = false;
   return {
     state: () => ({
@@ -70,9 +77,10 @@ export function createGfx(d: {
       microR: d.live.micro(),
       paint,
       auto,
+      view,
       ring: d.ring,
-      ringNext: WEIGHT_SPEC[weight].ring,
-      ringNote: pressed && ringNoteNeeded(d.ring, weight),
+      ringNext: ringNext(weight, view),
+      ringNote: pressed && ringNoteNeeded(d.ring, weight, view),
     }),
     setWeight(w) {
       weight = w;
@@ -83,8 +91,10 @@ export function createGfx(d: {
       res = spec.res;
       paint = spec.paint;
       auto = spec.autoRes;
+      view = spec.view;
       d.apply.micro(spec.microR);
       d.apply.paint(spec.paint);
+      d.apply.view(effectiveView(view, d.ring));
       d.apply.autoRes(spec.autoRes);
       d.apply.res(spec.res);
       if (d.shadowAllowed) d.apply.shadow(spec.shadow, false);
@@ -110,6 +120,12 @@ export function createGfx(d: {
       auto = on;
       saveGfxPart(d.store, { auto: on });
       d.apply.autoRes(on);
+    },
+    setView(v) {
+      view = v;
+      pressed = true;
+      saveGfxPart(d.store, { view: v });
+      d.apply.view(effectiveView(v, d.ring));
     },
   };
 }

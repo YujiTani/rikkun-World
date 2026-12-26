@@ -20,6 +20,7 @@ function setup(o: { weight?: 'min' | 'xlight' | 'light' | 'normal' | 'fine'; rin
     res: 1.5,
     paint: 1,
     auto: true,
+    view: 80,
     ring: o.ring ?? 'small',
     shadowAllowed: o.allowed ?? true,
     live: { micro: () => live.micro, shadow: () => live.shadow },
@@ -30,6 +31,7 @@ function setup(o: { weight?: 'min' | 'xlight' | 'light' | 'normal' | 'fine'; rin
       },
       res: (r) => calls.push(`res${r}`),
       paint: (v) => calls.push(`paint${v}`),
+      view: (v) => calls.push(`view${v}`),
       autoRes: (on) => calls.push(`auto:${on}`),
       shadow: (on, persist) => {
         live.shadow = on;
@@ -45,7 +47,7 @@ describe('G3 おもさを 押すと すぐ そろい、保存される', () => {
   it('きれい: 28・かげ オン・がめん 2 が すぐ 効き、おもさが 保存される', () => {
     const t = setup();
     t.gfx.setWeight('fine');
-    expect(t.calls).toEqual(['micro28', 'paint0', 'auto:false', 'res2', 'shadowOn-nosave']);
+    expect(t.calls).toEqual(['micro28', 'paint0', 'view80', 'auto:false', 'res2', 'shadowOn-nosave']);
     expect(t.data.get(WEIGHT_STORAGE_KEY)).toBe('fine');
     expect(t.gfx.state()).toMatchObject({ weight: 'fine', microR: 28, res: 2, shadow: true, paint: 0, auto: false });
   });
@@ -138,5 +140,38 @@ describe('G6 輪の お知らせは ちがう ときだけ', () => {
     t.gfx.setWeight('fine');
     t.gfx.setMicro(8);
     expect(t.gfx.state().ringNote).toBe(true);
+  });
+});
+
+describe('PERF-DUO-1 D1・D4 どこまで みえるか', () => {
+  it('えらぶと すぐ 効いて 保存され、おもさを 押すと その 段の 値に そろう', () => {
+    const t = setup();
+    for (const v of [32, 48, 64, 80] as const) {
+      t.gfx.setView(v);
+      expect(t.gfx.state().view).toBe(v);
+      expect(readGfxSaved(t.store).view).toBe(v);
+      expect(t.calls.at(-1)).toBe(`view${v}`);
+    }
+    t.gfx.setWeight('min');
+    expect(t.gfx.state().view).toBe(48);
+    expect(t.calls).toContain('view48');
+    expect(t.data.has(GFX_STORAGE_KEY)).toBe(false);
+    t.gfx.setWeight('light');
+    expect(t.gfx.state().view).toBe(80);
+  });
+  it('small で 96: 保存し、今は 80 まで。お知らせが 出て ringNext は full。80 に もどすと きえる', () => {
+    const t = setup({ ring: 'small' });
+    t.gfx.setView(96);
+    expect(t.calls.at(-1)).toBe('view80');
+    expect(readGfxSaved(t.store).view).toBe(96);
+    expect(t.gfx.state()).toMatchObject({ view: 96, ringNext: 'full', ringNote: true });
+    t.gfx.setView(80);
+    expect(t.gfx.state()).toMatchObject({ ringNext: 'small', ringNote: false });
+  });
+  it('full で 96: すぐ 96。お知らせは 出ない', () => {
+    const t = setup({ weight: 'fine', ring: 'full' });
+    t.gfx.setView(96);
+    expect(t.calls.at(-1)).toBe('view96');
+    expect(t.gfx.state().ringNote).toBe(false);
   });
 });

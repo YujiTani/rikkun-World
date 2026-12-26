@@ -7,7 +7,7 @@ import { WorldLight } from '../light/WorldLight';
 import { columnKey, type ArrayVoxelWorld } from '../VoxelWorld';
 import type { StreamLight, StreamMesh } from '../stream/ChunkStream';
 import { setRipeMinBrightness } from './cropLight';
-import { dropLodOf, rebuildLodOf, updateLodOf, type LodCtx } from './lodDriver';
+import { LodLimit, dropLodOf, rebuildLodOf, updateLodOf, type LodCtx } from './lodDriver';
 import { sectionAllAir, sectionHasCross } from './rendererGeometry';
 import { applyBoxLook, createRenderMaterials, disposeRenderMaterials, type RenderMaterials } from './rendererMaterials';
 import { chunkStats, meshCount, meshDigest, sectionInfoOf, sectionStats, triangleCount } from './rendererStats';
@@ -54,7 +54,8 @@ const DEFAULT_PAINT: Paint = 1;
 export class WorldRenderer {
   readonly group = new Group();
   /** F3 の設定などで書きかえる（毎コマ読む） */
-  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R, paint: DEFAULT_PAINT };
+  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R, paint: DEFAULT_PAINT, viewDist: LodLimit.DEFAULT_VIEW };
+  private readonly lodLimit = new LodLimit();
   /** セクションのジオメトリの合計の上限（バイト） */
   geometryBytesLimit = GEOMETRY_BYTES_LIMIT;
   private readonly cols = new Map<number, ColState>();
@@ -117,6 +118,7 @@ export class WorldRenderer {
       world,
       light: this.light,
       changed: (cx, cz) => this.meshChanged(cx, cz),
+      limit: () => this.lodLimit.blocks,
       canBuild: (col) => this.attached && !this.stream.on && this.light.isColumnLit(col.cx, col.cz),
     };
     this.stream = new StreamDriver(this.cols, clock, this.store, this.light, {
@@ -133,6 +135,7 @@ export class WorldRenderer {
       build: (st, boxOnly, deadline) => this.build(st, boxOnly, deadline),
       rebuildLod: (col) => this.rebuildLod(col),
       updateLod: (col) => this.updateLod(col),
+      drawLimit: () => this.lodLimit.blocks,
       retier: () => this.retier(),
     });
     this.syncColumns();
@@ -240,7 +243,7 @@ export class WorldRenderer {
 
   /** window.__rikkun.render.chunks() 用 */
   chunkStats(): ChunkStats {
-    return chunkStats(this.cols);
+    return chunkStats(this.cols, this.lodLimit.blocks);
   }
 
   /**
@@ -306,6 +309,7 @@ export class WorldRenderer {
       applyBoxLook(this.mats.boxMaterial, r, this.paint);
       if (retier) this.retier();
     }
+    if (this.lodLimit.set(this.config.viewDist)) this.retier(); // LOD の 出し入れを 決めなおす（PERF-DUO-1 D）
     this.light.update();
     if (!this.attached) return;
     this.syncColumns();
@@ -664,7 +668,7 @@ export class WorldRenderer {
    * 2 人の 画面は カメラごとに 呼ぶ（それぞれの 穴だけ 残す）。
    */
   applyView(cam: PerspectiveCamera): CaveStats {
-    return this.caves.apply(this.cols, this.world, cam, this.visEpoch);
+    return this.caves.apply(this.cols, this.world, cam, this.visEpoch, this.config.viewDist);
   }
 
   /** applyView で かくした セクションも 一時 見せて fn を 呼ぶ（影の 地図・調べる用の 別の カメラ） */

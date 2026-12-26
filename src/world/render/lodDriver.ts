@@ -1,12 +1,26 @@
 import type { Group } from 'three';
 import { lodSortKey } from './drawOrder';
-import { CHUNK_DRAW_DISTANCE, RENDER_CONFIG } from './config';
+import { SCENERY_CONFIG } from '../../game/config';
+import { RENDER_CONFIG, chunkDrawDistance } from './config';
 import { meshChunkLod } from './lodMesh';
 import type { RenderMaterials } from './rendererMaterials';
 import type { SectionMeshStore } from './sectionMeshStore';
 import type { ColState } from './sectionState';
 import type { WorldLight } from '../light/WorldLight';
 import type { ArrayVoxelWorld } from '../VoxelWorld';
+
+/** LOD を 描く いちばん 遠い 距離（ブロック）。どこまで みえるか が 96 の ときは そこまで（PERF-DUO-1 D） */
+export class LodLimit {
+  static readonly DEFAULT_VIEW: number = SCENERY_CONFIG.fogFar;
+  blocks = chunkDrawDistance(LodLimit.DEFAULT_VIEW);
+  /** どこまで みえるか を 入れる。距離が かわったら true */
+  set(viewDist: number): boolean {
+    const next = chunkDrawDistance(viewDist);
+    if (next === this.blocks) return false;
+    this.blocks = next;
+    return true;
+  }
+}
 
 /** 列ごとの LOD(遠くの かんたんメッシュ)を 見せる・作る・捨てる。WorldRenderer.ts から 分けた */
 export interface LodCtx {
@@ -19,6 +33,8 @@ export interface LodCtx {
   changed(cx: number, cz: number): void;
   /** いま その列の LOD を 作ってよいか（貼りつけ ずみ・ストリーミングでない・光ずみ） */
   canBuild(col: ColState): boolean;
+  /** LOD を 描く いちばん 遠い 距離（ブロック） */
+  limit(): number;
 }
 
 export function dropLodOf(group: Group, col: ColState): void {
@@ -42,7 +58,7 @@ export function rebuildLodOf(c: LodCtx, col: ColState): void {
 }
 
 export function updateLodOf(c: LodCtx, col: ColState): void {
-  const want = (col.tier === 'lod' && col.dist <= CHUNK_DRAW_DISTANCE) || col.lodHold;
+  const want = (col.tier === 'lod' && col.dist <= c.limit()) || col.lodHold;
   if (want && col.lodStale && c.canBuild(col)) rebuildLodOf(c, col);
   const on = want && !!col.lodOpaque;
   if (col.lodOpaque && col.lodOpaque.visible !== want) c.changed(col.cx, col.cz);

@@ -195,6 +195,32 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     expect(await pressed(page, 'gfx-auto-off')).toBe(true);
   });
 
+  test('PERF-DUO-1 D1: どこまで みえるか を えらべて 保存され、次の 起動で 使われる。おもさで そろい、?view= が 勝つ', async ({ page }) => {
+    const view = () => page.evaluate(() => (window as any).__rikkun.gfx.state()) as Promise<{ view: number; viewNow: number }>;
+    await openScreenTab(page);
+    await page.getByTestId('gfx-more').click();
+    for (const v of [32, 48, 64, 80, 96]) {
+      await page.getByTestId(`gfx-view-${v}`).click();
+      expect((await view()).view).toBe(v);
+      expect(await pressed(page, `gfx-view-${v}`)).toBe(true);
+    }
+    // E2E の 輪は small なので 96 は 80 まで
+    expect((await view()).viewNow).toBe(80);
+    await page.getByTestId('gfx-view-48').click();
+    expect(JSON.parse((await ls(page, KEY_GFX))!)).toEqual({ view: 48 });
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__rikkun?.ready === true, null, { timeout: 60_000 });
+    expect(await view()).toMatchObject({ view: 48, viewNow: 48 });
+    await page.getByTestId('settings-open').click();
+    await page.getByTestId('tab-screen').click();
+    await page.getByTestId('gfx-weight-min').click();
+    expect((await view()).view).toBe(48);
+    await page.getByTestId('gfx-weight-light').click();
+    expect((await view()).view).toBe(80);
+    await openScreenTab(page, '?view=32');
+    expect(await view()).toMatchObject({ view: 32, viewNow: 32 });
+  });
+
   test('G5: かるいで 始めて かげを オンに すると、その場で 影の しくみが 作られて 効く', async ({ page }) => {
     await openScreenTab(page);
     let s = await gfx(page);
