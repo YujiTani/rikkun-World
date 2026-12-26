@@ -133,6 +133,7 @@ export function wireDuo(deps: WiredLoop) {
     },
     dev,
   });
+  deps.book.ownerWho = () => shared.modalOwner.get() ?? 1; // 本の コントローラー表示は 開いた 人に 合わせる
   shared.duoSetWait = (who, on) => notices.setWait(who, on);
   shared.duoGadgetNote = (_who, text) => notices.showGadgetNote(text); // COOP-1 5e: 2P が 使った 「よる に ねようね」（1P の 文は #sleep-notice）
   // COOP-1 5e: ふとんの 待ち。「ねたがっているよ」の 札と 待ち中の 暗さ（変わった ときだけ 書く）
@@ -423,7 +424,9 @@ export function wireDuo(deps: WiredLoop) {
       const cmd = invPadCommand(a);
       if (cmd === null) continue;
       order.submit(2, () => {
-        if (cmd === 'close') inv2?.setOpen(false);
+        if (cmd === 'close') {
+          if (!screen.padBack()) inv2?.setOpen(false); // せつめいの 中からは えらんでいた マスへ もどるだけ
+        }
         // そうびの マスで 決める → 2P の そうび（p2.armor）へ。ほかは ふつうの 決める（COOP-1 4b）
         else if (cmd === 'press') {
           if (!pressEquip(screen.focusKey(), p2.armor)) screen.padPress();

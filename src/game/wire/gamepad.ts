@@ -4,6 +4,7 @@ import type { LockController, MouseLook } from '../../input';
 import { AlwaysLook, CombinedLook, DuoPadRouter, PlayerInputSlots } from '../../input/gamepad';
 import type { ActionState } from '../../input/actions';
 import { activeMenuRoot, clickFocused, handleMenuDir, SliderRepeat } from '../../ui/menu/focusNav';
+import { padSourceOf, setPadSource } from '../../ui/padSource';
 
 export function wireGamepad(opts: {
   game: Game;
@@ -26,6 +27,7 @@ export function wireGamepad(opts: {
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
   const router = new DuoPadRouter({ p1: slots.get(0), p2: slots.get(1), look1: padLook, look2: padLook2, storage, choiceStorage: storage });
   const reader = router.reader1;
+  setPadSource(padSourceOf(reader, router.reader2)); // 画面の 操作の 名前（コントローラーなら PS）
   router.bootstrap();
   opts.lock.setPadActive(reader.hasPad());
 

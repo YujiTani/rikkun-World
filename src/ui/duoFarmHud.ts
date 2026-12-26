@@ -14,7 +14,7 @@ export class DuoFarmHud {
   private readonly aim: FarmAimHud;
 
   constructor(parent: HTMLElement) {
-    this.hint = new FarmHint(parent, '-p2');
+    this.hint = new FarmHint(parent, '-p2', 2);
     this.hint.el.setAttribute('data-testid', 'duo-farm-hint-p2');
     this.aim = new FarmAimHud(parent, '-p2');
     this.aim.el.setAttribute('data-testid', 'duo-farm-aim-p2');

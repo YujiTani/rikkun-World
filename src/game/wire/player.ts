@@ -29,6 +29,7 @@ import { createGameModal } from './modalTick';
 import { createBookInput } from './modalOwner';
 import { LockController, WheelAccumulator, MouseLook, bindPointerLock } from '../../input';
 import { PlayerController } from '../../player/PlayerController';
+import { padBindsFor } from '../../ui/padSource';
 import { PlayOverlay } from '../../ui/playOverlay';
 import { BlobShadow, BLOB } from '../../fx/blobShadow';
 import { START_PITCH_DEG } from '../../player/config';
@@ -136,7 +137,10 @@ export function wireInput(deps: WiredRender) {
     playOverlay.el,
   );
   settingsGate.open = () => settingsUi.isOpen();
-  gamepadApi.setPump((active, dt) => settingsUi.pump(active, dt));
+  gamepadApi.setPump((active, dt) => {
+    playOverlay.setPad(padBindsFor(1) !== null); // 持ちかえたら 案内の ボタンの 絵も かわる
+    return settingsUi.pump(active, dt);
+  });
   playOverlay.addButton(`タイトル${ruby('画面', 'がめん')}にもどる`, 'return-title', () => returnDialog.open());
   bindPauseMenu({
     actions: game.input,

@@ -4,7 +4,9 @@
  * パッドの 一覧・光る・＋ の 確認は DuoPadRouter.getPads と 同じ 所から 読む。
  */
 import type { DuoPadRouter } from '../../input/gamepad/duoPads';
+import { badgeHtml, TEXT } from './padBadge';
 import { PadPicker, type PadButtonView, type PickCancel, type PickNotice } from './padPicker';
+import './padScreen.css'; // .pad-badge
 import './usePadPanel.css';
 
 export interface UsePadPanel {
@@ -28,8 +30,8 @@ export function useHelpKey(notice: PickNotice | null, none: boolean): string {
 }
 
 const WHO = [1, 2] as const;
-const PLUS_SVG =
-  '<svg class="up-plus" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z" fill="currentColor"/></svg>';
+/** ゲームを はじめる ボタン（PS の OPTIONS）の 印 */
+const START_BADGE = badgeHtml(['start']);
 
 function setAttr(el: Element, name: string, value: string | null): void {
   if (value === null) {
@@ -138,7 +140,7 @@ export function createUsePadPanel(router: DuoPadRouter, onChange: () => void): U
       noteKey = key;
       if (pend) {
         const name = picker.buttons(pend.who).find((v) => v.index === pend.index)?.name ?? '';
-        noteEl.innerHTML = `${PLUS_SVG}<span>${name} の ＋を おしてね</span>`;
+        noteEl.innerHTML = `${START_BADGE}<span>${name} の ${TEXT.start} を おしてね</span>`;
         noteEl.dataset.who = String(pend.who);
       } else {
         noteEl.textContent = NOTE_IDLE;

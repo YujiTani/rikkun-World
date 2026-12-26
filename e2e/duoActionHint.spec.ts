@@ -77,8 +77,8 @@ test('AC174・AC175・AC176: 2 人で それぞれ ねらうと、各半分の �
   }
   expect(await visibleBox(page, '#crosshair'), '画面の まん中（分割の 線の 上）に ＋は 残らない').toBeNull();
   const text2 = await page.locator(tid('duo-action-hint-p2')).innerText();
-  expect(text2, '2P の 札に パッドの 面の 名前（はじめの 割り当て）').toContain('ZR');
-  expect(text2).toContain('ZL');
+  expect(text2, '2P の 札に パッドの 面の 名前（はじめの 割り当て）').toContain('R2');
+  expect(text2).toContain('L2');
   await expect(page.locator(`${tid('duo-action-hint-p2')} .action-hint__mouse`), '2P の 札に マウスの 絵は 出さない').toHaveCount(0);
 
   // ---- 人ごと: 2P の ねらいを かえても 1P の ヒントは かわらない ----

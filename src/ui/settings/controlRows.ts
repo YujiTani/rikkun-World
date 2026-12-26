@@ -1,5 +1,6 @@
 import type { Action } from '../../input/actions';
 import { DEFAULT_KEY_BINDINGS, DEFAULT_MOUSE_BINDINGS, MODIFIER_KEY_BINDINGS } from '../../input/actions';
+import { TEXT } from './padBadge';
 
 export interface ControlRow {
   category: string;
@@ -67,8 +68,8 @@ export const CONTROL_ROWS: readonly ControlRow[] = [
   { category: 'メニュー', label: 'できごと', action: 'openLog', rebind: true },
   { category: 'メニュー', label: 'すてる', action: 'drop', rebind: true },
   { category: 'メニュー', label: 'まとめて すてる', action: 'dropStack', rebind: true },
-  { category: 'メニュー', label: 'メニューで きめる', action: null, rebind: false, fixedPad: 'したの B', keysExtra: 'Enter' },
-  { category: 'メニュー', label: 'メニューで もどる', action: null, rebind: false, fixedPad: 'みぎの A', keysExtra: 'Esc' },
+  { category: 'メニュー', label: 'メニューで きめる', action: null, rebind: false, fixedPad: `したの ${TEXT.faceBottom}`, keysExtra: 'Enter' },
+  { category: 'メニュー', label: 'メニューで もどる', action: null, rebind: false, fixedPad: `みぎの ${TEXT.faceRight}`, keysExtra: 'Esc' },
   { category: 'メニュー', label: 'かまえ', action: 'stanceNext', rebind: false, fixedPad: 'なし' },
 ];
 

@@ -23,6 +23,8 @@ import {
 import { fingerUrl } from './craftPanel.art';
 import { makeTile, paintTile, type TileEls } from './craftPanel.tiles';
 import { el, fly, rectOf, shake, type Rect } from './craftPanel.fx';
+import type { BindMap } from '../input/gamepad/binds';
+import { padInfo } from './padText';
 import { renderDetail, renderDetailEmpty, createDetailEls, EMPTY_TEXT, type DetailEls } from './craftPanel.detail';
 import { drawPixels, itemIconPixels, itemIconUrl } from './itemIcon';
 import { createTab, setTabState } from './theme';
@@ -96,8 +98,12 @@ export interface CraftPanelDeps {
   cursorHeld?(): boolean;
   /** M6: そのレシピを つくった・やいた ことがあるか（実績の記録） */
   isMade?(kind: 'craft' | 'bake', recipe: string): boolean;
+  /** 説明を コントローラーの 表示に する ときの 割り当て（キー・マウスなら null） */
+  padBinds?(): Readonly<BindMap> | null;
   /** M6: マスを えらんだ（音「ポン」） */
   onSelect?(id: string): void;
+  /** コントローラーで「つくる」ボタンへ えらびを 移す 口（2P。無ければ DOM の フォーカス） */
+  toPress?(): void;
   /** CRAFT-2: たんす の素材（あれば `count` は たんす もふくむ合計。つなぎ込みが つなぐ） */
   materials?: PanelMaterials;
 }
@@ -168,6 +174,8 @@ export class CraftPanel {
   /** さいごに スクロールで 見せた カード（えらびが 見えない 段に 入ったら 見える まで スクロールする） */
   private scrolledTo: string | null = null;
   private detailKey = '';
+  /** せつめいを 書いた ときの コントローラーの 割り当て（キー・マウスなら null） */
+  private padShown: Readonly<BindMap> | null = null;
   private readonly off: () => void;
 
   constructor(parent: HTMLElement, deps: CraftPanelDeps) {
@@ -259,7 +267,8 @@ export class CraftPanel {
     const e = makeTile(r, {
       hover: (id) => this.hover(id),
       leave: (id) => { if (this.hovered_ === id) this.hover(null); },
-      click: (id) => this.tileClick(id),
+      focus: (id) => this.focusTile(id),
+      click: (id, direct) => this.tileClick(id, direct),
     });
     this.tileEls.set(r.id, e);
     return e.root;
@@ -360,6 +369,13 @@ export class CraftPanel {
       this.dirty = true;
     }
     if (!open) return;
+    const binds = this.d.padBinds?.() ?? null;
+    if (binds !== this.padShown) {
+      this.padShown = binds; // 持ちかえた: せつめいと ページ分けを 作りなおす
+      this.descPlans.clear();
+      this.detailKey = '';
+      this.dirty = true;
+    }
     if (this.d.materials) {
       const v = this.d.materials.version();
       if (v !== this.matVer) {
@@ -499,7 +515,7 @@ export class CraftPanel {
     const d = buildDetail({
       shown,
       selected: sel,
-      info: this.info_.info(shown.output.item),
+      info: this.detailInfo(shown.output.item),
       bake: tab === 'bake',
       fuelCounts: tab === 'bake' ? fuelCounts : null,
       fuelNext: this.currentFuel(),
@@ -511,7 +527,13 @@ export class CraftPanel {
     });
     // HOUSE-2C: 案の ある カードは 案の ボタンと、えらんで いる 案の 作り方（recipe・ページの 作り方）
     const rec = (r: string): string => this.looks.recipeOf(r);
-    return { ...d, looks: this.looks.view(shown.id), recipe: rec(d.recipe), pages: d.pages.map((p) => (p.recipe ? { ...p, recipe: rec(p.recipe) } : p)) };
+    // コントローラーでは「クリック で えらぶ」を 出さない（十字で えらびが うごく）
+    return { ...d, hint: this.padShown ? null : d.hint, pad: this.padShown, looks: this.looks.view(shown.id), recipe: rec(d.recipe), pages: d.pages.map((p) => (p.recipe ? { ...p, recipe: rec(p.recipe) } : p)) };
+  }
+
+  /** 説明の 文。コントローラーの 表示の ときは ボタンの 名前に 言いかえる */
+  private detailInfo(item: ItemId): ReturnType<ItemInfoSource['info']> {
+    return padInfo(this.info_.info(item), this.padShown);
   }
 
   /** 案の ボタンを 押した（今 出て いる カードの 案の 1 つ。作らない）。今 出て いる カードの 案で なければ false */
@@ -530,7 +552,7 @@ export class CraftPanel {
   private pageFor(id: string, variants: readonly CardView[]): { index: number; recipe: string } {
     if (this.pageSel?.id === id) return this.pageSel;
     const ids = variants.map((v) => v.id);
-    const info = this.info_.info(variants[0]?.output.item ?? ('log' as ItemId));
+    const info = this.detailInfo(variants[0]?.output.item ?? ('log' as ItemId));
     const pages = buildPageDefs({ recipes: ids, statCount: info.stats.length, use: info.use, how: info.how, desc: this.descPlans.get(this.descKey(info.item)) });
     this.pageSel = { id, ...pageStart(pages, variants) };
     return this.pageSel;
@@ -607,7 +629,7 @@ export class CraftPanel {
     const item = d.item;
     const key = this.descKey(item);
     if (this.descPlans.has(key)) return false;
-    const info = this.info_.info(item);
+    const info = this.detailInfo(item);
     const body = this.detailEls.body;
     const dummy = { kind: 'desc' as const, name: 'せつめい' };
     const fits = (p: DescPage): boolean => {
@@ -630,15 +652,32 @@ export class CraftPanel {
     if (this.d.isOpen()) this.paintDetail();
   }
 
+  /** 十字で マスに 来た: せつめいだけでなく「えらび」（白い ふち・ゆび・つくる ボタンで 作る 物）も いっしょに 動く。見えている 物と 作る 物を そろえる */
+  focusTile(id: string): void {
+    const station = this.stationOf(id);
+    if (!station || !this.d.isOpen()) return;
+    this.hovered_ = id;
+    if (this.selected_[station] === id) return this.paintDetail();
+    this.selected_[station] = id;
+    this.dirty = true;
+    this.sync();
+  }
+
   // ---- 押す
 
-  /** マスを 1 回 クリックしたのと同じ（えらんでいなければ えらぶ、えらんでいれば つくる／やく） */
-  tileClick(id: string): TileClickResult {
+  /** えらんでいる マスの DOM（コントローラーの「もどる」の 行き先） */
+  selectedTileEl(): HTMLElement | null {
+    const id = this.selectedId();
+    return id ? (this.tileEls.get(id)?.root ?? null) : null;
+  }
+
+  /** マスを 1 回 クリックしたのと同じ（えらんでいなければ えらぶ、えらんでいれば つくる／やく）。direct = コントローラーの きめる: 作らずに「つくる」ボタンへ 移る */
+  tileClick(id: string, direct = false): TileClickResult {
     const station = this.stationOf(id);
     if (!this.d.isOpen()) return { action: 'select', ok: false, reason: 'closed' };
     if (!station) return { action: 'select', ok: false, reason: 'unknown' };
     if (!visibleCards(this.views()[station]).some((c) => c.id === id)) return { action: 'select', ok: false, reason: 'hidden' };
-    if (this.selected_[station] !== id || this.chosen_[station] !== id) {
+    if (direct || this.selected_[station] !== id || this.chosen_[station] !== id) {
       // 開いた とき 自動で えらばれた カードでも、はじめての クリックは「えらぶ」だけ（作らない）
       this.selected_[station] = id;
       this.chosen_[station] = id;
@@ -646,7 +685,9 @@ export class CraftPanel {
       this.d.onSelect?.(id);
       this.dirty = true;
       this.sync();
-      this.tileEls.get(id)?.root.focus({ preventScroll: true }); // 十字は えらんだ マスから つづけて 動く
+      if (!direct) this.tileEls.get(id)?.root.focus({ preventScroll: true }); // 十字は えらんだ マスから つづけて 動く
+      else if (this.d.toPress) this.d.toPress();
+      else this.detailEls.button.focus({ preventScroll: true });
       return { action: 'select', ok: true, reason: null };
     }
     const r = this.click(this.currentRecipe(id));

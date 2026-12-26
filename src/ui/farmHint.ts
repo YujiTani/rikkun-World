@@ -3,6 +3,9 @@ import { heartPixels } from './heartsModel';
 import { drawPixels, extraIconUrl, itemIconUrl } from './itemIcon';
 import { FARM_HINT_VIEW, FarmHintModel } from './farmHintModel';
 import { createChip } from './theme';
+import { padBindsFor } from './padSource';
+import { textFor } from './padText';
+import type { BindMap } from '../input/gamepad/binds';
 import './farmHint.css';
 
 /**
@@ -13,9 +16,14 @@ export class FarmHint {
   readonly el: HTMLDivElement;
   readonly model = new FarmHintModel();
   private shownKind: string | null = null;
+  private shownBinds: Readonly<BindMap> | null = null;
 
   /** idSuffix: 2P の 半分の 分は '-p2'（`#farm-hint-p2`。COOP-1 5a） */
-  constructor(parent: HTMLElement, idSuffix = '') {
+  constructor(
+    parent: HTMLElement,
+    idSuffix = '',
+    private readonly who: 1 | 2 = 1,
+  ) {
     this.el = document.createElement('div');
     this.el.id = `farm-hint${idSuffix}`;
     this.el.setAttribute('role', 'status');
@@ -36,13 +44,15 @@ export class FarmHint {
   private sync(): void {
     const k = this.model.current();
     this.el.hidden = k === null;
-    if (k === this.shownKind) return;
+    const binds = k === null ? null : padBindsFor(this.who); // 持ちかえたら 出ている 合図も 書きなおす
+    if (k === this.shownKind && binds === this.shownBinds) return;
     this.shownKind = k;
+    this.shownBinds = binds;
     this.el.replaceChildren();
     if (k === null) return;
     this.el.dataset.hint = k;
     const view = FARM_HINT_VIEW[k];
-    const chip = createChip({ html: view.html, tone: 'info', head: true });
+    const chip = createChip({ html: textFor(view.html, binds), tone: 'info', head: true });
     const text = chip.querySelector('.rk-chip__text')!;
     for (const a of view.art) {
       const img = document.createElement('img');

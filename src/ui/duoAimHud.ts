@@ -87,7 +87,7 @@ function hintFaces(binds: BindMap): { left: PadFace | null; right: PadFace | nul
   return { left: facesForAction(binds, 'primary')[0] ?? null, right: facesForAction(binds, 'secondary')[0] ?? null };
 }
 
-/** 左の 札・右の 札の 面の 名前（ZR／ZL／L／R／A／B／X／Y ...）。はじめの 割り当ては ZR／ZL。ついて いなければ null */
+/** 左の 札・右の 札の 面の 名前（R2／L2／L1／R1／○／×／△／□ ...）。はじめの 割り当ては R2／L2。ついて いなければ null */
 export function hintFaceLabels(binds: BindMap): { left: string | null; right: string | null } {
   const f = hintFaces(binds);
   return { left: f.left ? (TEXT[f.left] ?? null) : null, right: f.right ? (TEXT[f.right] ?? null) : null };

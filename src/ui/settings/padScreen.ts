@@ -71,7 +71,7 @@ export function createPadScreen(opts: {
     `<button type="button" class="set-tab" role="tab" data-testid="pad-tab-menu" data-help="ui:tabMenu" data-menu-item aria-selected="false">もちもの・クラフト</button>` +
     `</div>` +
     `<div data-help-slot></div>` +
-    `<p class="pad-warn" data-testid="pad-unknown" hidden>この コントローラーは ボタンの ならびが わからないよ。この えは Switch の ならび。おした ボタンを、ここで きめられるよ。</p>` +
+    `<p class="pad-warn" data-testid="pad-unknown" hidden>この コントローラーは ボタンの ならびが わからないよ。この えは PS の ボタンの なまえ。おした ボタンを、ここで きめられるよ。</p>` +
     `<div class="pad-capture" data-testid="bind-capture" hidden>` +
     `<span>ボタンを おしてね</span>` +
     `<button type="button" class="set-text-btn" data-testid="bind-cancel" data-help="ui:cancel" data-menu-item>やめる</button>` +

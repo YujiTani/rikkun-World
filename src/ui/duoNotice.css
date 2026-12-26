@@ -36,10 +36,7 @@
 }
 .duo-join-hint-icon {
   flex: none;
-  display: block;
-  width: calc(var(--rk-fs-head) * 1.6);
-  height: calc(var(--rk-fs-head) * 1.6);
-  color: var(--rk-rarity-3);
+  display: flex;
 }
 .duo-wait {
   left: 75%;

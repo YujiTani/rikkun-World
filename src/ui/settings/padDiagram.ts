@@ -1,16 +1,19 @@
 /**
- * オリジナルの Switch 風コントローラー。
- * 本体は 1 つの持ち手。ボタンの位置だけ Switch（B 下・A 右・Y 左・X 上）。
+ * オリジナルの コントローラーの 絵。
+ * 本体は 1 つの持ち手。ボタンの 字は PS（× 下・○ 右・□ 左・△ 上。字の 表は padBadge.ts の TEXT）。
  * ボタンのまとまりは細い四角でかこむ（線は padScreen がその四角から引く）。
  * 他社のロゴ・写真・配置図の写しは使わない。
  */
+import { faceShape, TEXT } from './padBadge';
 import { PAD_CENTER, PAD_GROUPS, PAD_VIEW_H } from './padGroups';
 
-/** 面ボタンの色。白い字で 4.5 以上の比になる濃さ（Y だけ黒い字） */
-const FACE_COLORS = { faceTop: '#1f5fbf', faceLeft: '#e0b545', faceRight: '#1b7f3a', faceBottom: '#c62828' } as const;
+/** 面ボタンの色（×青・○赤・□ピンク・△みどり）。白い字で 4.5 以上の比になる濃さ */
+const FACE_COLORS = { faceTop: '#1b7f3a', faceLeft: '#b0246e', faceRight: '#c62828', faceBottom: '#1f5fbf' } as const;
 
-function text(x: number, y: number, s: string, size: number): string {
-  return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="${size}">${s}</text>`;
+/** fit: 長い 字を この はば（図の 座標）に おさめる */
+function text(x: number, y: number, s: string, size: number, fit?: number): string {
+  const len = fit ? ` textLength="${fit}" lengthAdjust="spacingAndGlyphs"` : '';
+  return `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" font-size="${size}"${len}>${s}</text>`;
 }
 
 /** 図。data-pad-face は論理ボタン、data-pad-box はまとまりの四角 */
@@ -38,18 +41,18 @@ export function padSvg(): string {
     `C560 438 618 392 630 330 C642 260 620 214 580 196 C565 162 530 142 470 150 ` +
     `C420 132 300 132 250 150 Z"/>` +
     `<ellipse cx="360" cy="168" rx="150" ry="28" fill="#ffffff" opacity="0.28"/></g>` +
-    `<g class="pad-part" data-pad-face="l2">${pill(150, C.shoulder - 45, 130, 34, 'ZL', 26)}</g>` +
-    `<g class="pad-part" data-pad-face="l1">${pill(166, C.shoulder + 11, 110, 32, 'L', 26)}</g>` +
-    `<g class="pad-part" data-pad-face="r2">${pill(440, C.shoulder - 45, 130, 34, 'ZR', 26)}</g>` +
-    `<g class="pad-part" data-pad-face="r1">${pill(444, C.shoulder + 11, 110, 32, 'R', 26)}</g>` +
-    `<g class="pad-part" data-pad-face="select">${pill(304, C.mid - 14, 48, 28, '−', 28)}</g>` +
-    `<g class="pad-part" data-pad-face="start">${pill(368, C.mid - 14, 48, 28, '＋', 28)}</g>` +
+    `<g class="pad-part" data-pad-face="l2">${pill(150, C.shoulder - 45, 130, 34, TEXT.l2!, 26)}</g>` +
+    `<g class="pad-part" data-pad-face="l1">${pill(166, C.shoulder + 11, 110, 32, TEXT.l1!, 26)}</g>` +
+    `<g class="pad-part" data-pad-face="r2">${pill(440, C.shoulder - 45, 130, 34, TEXT.r2!, 26)}</g>` +
+    `<g class="pad-part" data-pad-face="r1">${pill(444, C.shoulder + 11, 110, 32, TEXT.r1!, 26)}</g>` +
+    `<g class="pad-part" data-pad-face="select">${pill(301, C.mid - 14, 54, 28, TEXT.select!, 14, 46)}</g>` +
+    `<g class="pad-part" data-pad-face="start">${pill(365, C.mid - 14, 54, 28, TEXT.start!, 14, 46)}</g>` +
     stick('stickL', 'l3', 200, C.stickL, 38) +
     dpad(200, C.dpad) +
-    face('faceTop', 520, C.abxy - 44, 'X') +
-    face('faceLeft', 476, C.abxy, 'Y') +
-    face('faceRight', 564, C.abxy, 'A') +
-    face('faceBottom', 520, C.abxy + 44, 'B') +
+    face('faceTop', 520, C.abxy - 44) +
+    face('faceLeft', 476, C.abxy) +
+    face('faceRight', 564, C.abxy) +
+    face('faceBottom', 520, C.abxy + 44) +
     stick('stickR', 'r3', 520, C.stickR, 38) +
     boxes +
     `</svg>`
@@ -58,8 +61,8 @@ export function padSvg(): string {
 
 const C = PAD_CENTER;
 
-function pill(x: number, y: number, w: number, h: number, label: string, size: number): string {
-  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#2c3344"/>${text(x + w / 2, y + h / 2 + 1, label, size)}`;
+function pill(x: number, y: number, w: number, h: number, label: string, size: number, fit?: number): string {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="#2c3344"/>${text(x + w / 2, y + h / 2 + 1, label, size, fit)}`;
 }
 
 /** スティック。押しこみ（l3・r3）もこの絵の上 */
@@ -72,12 +75,13 @@ function stick(id: string, press: string, cx: number, cy: number, r: number): st
   );
 }
 
-function face(id: keyof typeof FACE_COLORS, cx: number, cy: number, letter: string): string {
-  const ink = id === 'faceLeft' ? '#141414' : '#fff';
+function face(id: keyof typeof FACE_COLORS, cx: number, cy: number): string {
   return (
     `<g class="pad-part" data-pad-face="${id}">` +
     `<circle cx="${cx}" cy="${cy}" r="22" fill="${FACE_COLORS[id]}"/>` +
-    `<text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="26" fill="${ink}">${letter}</text>` +
+    `<svg x="${cx - 16}" y="${cy - 16}" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">${faceShape(id)}</svg>` +
+    // 見える 形は 上の 絵（札と 同じ）。字は 読み上げ用
+    `<text x="${cx}" y="${cy}" opacity="0">${TEXT[id]}</text>` +
     `</g>`
   );
 }

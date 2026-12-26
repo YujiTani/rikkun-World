@@ -4,6 +4,9 @@ import { ANIMAL_HINT_VIEW, AnimalHintModel } from './animalHintModel';
 import { heartPixels } from './heartsModel';
 import { drawPixels, itemIconUrl } from './itemIcon';
 import { createChip } from './theme';
+import { padBindsFor } from './padSource';
+import { textFor } from './padText';
+import type { BindMap } from '../input/gamepad/binds';
 import './animalHint.css';
 
 /**
@@ -14,6 +17,7 @@ export class AnimalHint {
   readonly el: HTMLDivElement;
   readonly model = new AnimalHintModel();
   private shownKind: string | null = null;
+  private shownBinds: Readonly<BindMap> | null = null;
 
   /** idSuffix: 2P の 半分の 分は '-p2'（`#animal-hint-p2`）。`who` = どちらの 人の 合図を 拾うか（COOP-1 5c。出来事の `by`） */
   constructor(
@@ -47,13 +51,15 @@ export class AnimalHint {
   private sync(): void {
     const k = this.model.current();
     this.el.hidden = k === null;
-    if (k === this.shownKind) return;
+    const binds = k === null ? null : padBindsFor(this.who); // 持ちかえたら 出ている 合図も 書きなおす
+    if (k === this.shownKind && binds === this.shownBinds) return;
     this.shownKind = k;
+    this.shownBinds = binds;
     this.el.replaceChildren();
     if (k === null) return;
     this.el.dataset.hint = k;
     const view = ANIMAL_HINT_VIEW[k];
-    const chip = createChip({ html: view.html, tone: 'info', head: true });
+    const chip = createChip({ html: textFor(view.html, binds), tone: 'info', head: true });
     const text = chip.querySelector('.rk-chip__text')!;
     for (const a of view.art) {
       const img = document.createElement('img');

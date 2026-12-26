@@ -198,10 +198,41 @@
   }
 }
 
-/* 2P の えらび（十字）: 1 人の ときの フォーカスの わくと 同じ 見え方 */
-.inv-root [data-pad-focus='true'] {
-  outline: 4px solid var(--rk-accent, #ffc83d);
-  outline-offset: 3px;
+/*
+ * いま えらんで いる 所（2P = data-pad-focus、1P = DOM の フォーカス）。つくれる 物の わくが 黄色なので、黄色では 見わけられない。
+ * 白い 太わく ＋ 黒い すきま ＋ その 人の 色（1P ライム・2P むらさき）の 太わくで 出し、外の わくだけ ゆっくり 光る。
+ */
+:is(#inventory-screen, .inv-root)[data-layout='duo'] :is([data-pad-focus='true'], :focus) {
+  --duo-focus-ring: 0 0 0 3px var(--rk-bg-900), 0 0 0 8px var(--duo-inv-color);
+  position: relative;
+  z-index: 3;
+  outline: 4px solid var(--rk-text);
+  outline-offset: -4px;
+  box-shadow: var(--duo-focus-ring);
+  animation: duo-focus-pulse 1s ease-in-out infinite alternate;
+}
+@keyframes duo-focus-pulse {
+  from {
+    box-shadow: var(--duo-focus-ring), 0 0 8px 8px transparent;
+  }
+  to {
+    box-shadow: var(--duo-focus-ring), 0 0 16px 12px var(--duo-inv-color);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :is(#inventory-screen, .inv-root)[data-layout='duo'] :is([data-pad-focus='true'], :focus) {
+    animation: none;
+  }
+}
+/* レシピの マスは 絵も 大きく する（マスの 大きさは かえない: 十字の 行き先の はかりが 安定する） */
+.inv-root[data-layout='duo'] .cp-tile:is([data-pad-focus='true'], :focus) .rk-slot__art {
+  width: 100%;
+  height: 100%;
+}
+/* わくの 太さ（8px）が 一覧の はしで 切れない ように（左右の 合計は まえと 同じ） */
+.inv-root[data-layout='duo'] .cp-grid {
+  padding: 8px calc(var(--rk-sp-1) + 8px) 8px 8px;
+  scroll-padding: 8px;
 }
 
 /* 開いている 人の ホットバー・ハート・レベルの 棒・時計は かくす（1.17: 時計は 各半分に ある。もう 1 人の 半分の 時計は duoHalves.css が のこす）。もう 1 人の HUD・メーター・お知らせは そのまま */

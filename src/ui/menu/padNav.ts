@@ -1,4 +1,5 @@
 import { InvFocus } from '../../duo/invFocus';
+import { padPage } from '../craftPadFlow';
 import { boxOf, menuItems, type FocusBox, type FocusDir } from './focusNav';
 import { scrollFocusIntoView } from './scrollFocus';
 
@@ -56,8 +57,18 @@ export class PadNav {
   /** 十字 1 回。見える 位置は スクロールで かわる ので、押した ときに 一覧を 作りなおす */
   move(dir: FocusDir): void {
     this.collect();
+    if (padPage(this.currentEl(), dir)) return;
     this.focus.move(this.boxes, dir);
     this.paint();
+  }
+
+  /** 名前の 物へ えらびを 移す。見えて いなければ 動かさず false */
+  select(name: string): boolean {
+    this.collect();
+    if (!this.els.has(name)) return false;
+    this.focus.reset(this.boxes, name);
+    this.paint();
+    return true;
   }
 
   /** `confirm`: えらんでいる 物を 押す（1 人の ときの クリックと 同じ）。えらびが 見えなく なっていたら はじめの 物を えらぶだけ */

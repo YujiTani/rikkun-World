@@ -21,6 +21,8 @@ import { applyUiAlpha } from '../ui/theme';
 import { isBowItem, LEGEND4_ID } from '../content/items/ids';
 import { type FarmStepContext, type ItemId, cropKindOfBlock, VEG_ITEM } from '../contracts';
 import { FARM_HINT_VIEW } from '../ui/farmHintModel';
+import { padBindsFor } from '../ui/padSource';
+import { textFor } from '../ui/padText';
 import { feedPourFx } from '../fx/farmPourFx';
 import { actionHintLines } from '../ui/actionHintModel';
 import { padOf, faceArts, type HintPad } from '../ui/duoAimHud';
@@ -479,7 +481,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
         log.edge(`farm:${kind}`, k === kind, () => {
           const v = FARM_HINT_VIEW[kind];
           const art = v.art.find((a) => a !== 'heart');
-          log.farmHint(plainReading(v.html), (art ?? null) as ItemId | null);
+          log.farmHint(plainReading(textFor(v.html, padBindsFor(1))), (art ?? null) as ItemId | null);
         });
       }
     }

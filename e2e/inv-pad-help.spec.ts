@@ -104,7 +104,7 @@ test('1: 2 人用の つくる ページにも パッドの 帯が 出る', asyn
   const hints = page.getByTestId('duo-inv-p2').locator('.inv-hints');
   await expect(hints).toBeVisible();
   await expect(hints.locator('.pad-badge').first()).toBeVisible();
-  await expect(hints).toContainText('つくる');
+  await expect(hints).toContainText('きめる');
   await expect(hints).toContainText('とじる');
 });
 

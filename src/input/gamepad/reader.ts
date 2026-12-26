@@ -71,6 +71,10 @@ export class GamepadReader {
   getBinds(): BindMap {
     return { ...this.binds };
   }
+  /** 写しを 作らずに 読む（表示の 毎ステップ 用）。割り当てを かえると 別の 物に なる */
+  peekBinds(): Readonly<BindMap> {
+    return this.binds;
+  }
   setBind(face: PadFace, action: Action | null): void {
     this.binds = { ...this.binds, [face]: action };
   }

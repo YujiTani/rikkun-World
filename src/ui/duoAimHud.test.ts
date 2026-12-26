@@ -33,7 +33,7 @@ import { actionHintView, aimPartAt, crosshairSpots, hintFaceLabels, type AimPart
  *       lastInput: 'keyboard' | 'mouse' | 'gamepad';  // GamepadReader.getLastInput()（1P の パッドか マウスかを 決める のに 使う。2P は 見ない）
  *     }
  *     actionHintView(i: DuoHintInput): ActionHintView | null    … 条件が そろえば `actionHintLines(i.right, i.left, i.ctx)` の 答え ＋ pad。出す 物が 何も なければ null
- *     hintFaceLabels(binds: BindMap): { left: string | null; right: string | null }  … 左の 札＝ primary、右の 札＝ secondary の 最初の 面の 名前（facesForAction。ZR／ZL／L／R／A／B／X／Y ...）。ついて いなければ null
+ *     hintFaceLabels(binds: BindMap): { left: string | null; right: string | null }  … 左の 札＝ primary、右の 札＝ secondary の 最初の 面の 名前（facesForAction。R2／L2／L1／R1／○／×／△／□ ...）。ついて いなければ null
  *     type AimPart = 'cross' | 'hint' | 'notice' | 'stance' | 'techLock'
  *     crosshairSpots(rects: ViewRects): { who: 1 | 2; x: number; y: number }[]   … ＋マークの 中心（CSS px）。1 人の 全面なら 1 つ（画面の まん中）、左右なら 2 つ（各半分の まん中）
  *     aimPartAt(rects: ViewRects, by: 1 | 2 | undefined, part: AimPart): { x: number; y: number } | null  … その人（by なし＝1P）の 半分の ＋に 対する その 部品の 基準の 点。2P が いなくて by=2 なら null
@@ -162,19 +162,19 @@ describe('AC175: ボタンの 絵（pad の 種類・面の 名前）', () => {
     }
   });
 
-  it('はじめの 割り当て: 左の 札＝ ZR（primary）・右の 札＝ ZL（secondary）。札は 入れかえない', () => {
-    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS })).toEqual({ left: 'ZR', right: 'ZL' });
+  it('はじめの 割り当て: 左の 札＝ R2（primary）・右の 札＝ L2（secondary）。札は 入れかえない', () => {
+    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS })).toEqual({ left: 'R2', right: 'L2' });
   });
   it('付けかえた あとは 付けかえた 面（固定で 書かない）', () => {
-    // faceBottom（B）を primary に、r1（R）を secondary に。r2・l2 にも のこるので、PAD_FACES の 先に ある 面が 最初の 1 つ
+    // faceBottom（×）を primary に、r1（R1）を secondary に。r2・l2 にも のこるので、PAD_FACES の 先に ある 面が 最初の 1 つ
     let b: BindMap = { ...DEFAULT_PLAY_BINDS };
     b = assignFaceToAction(b, 'faceBottom', 'primary').next;
     b = assignFaceToAction(b, 'r1', 'secondary').next;
-    expect(hintFaceLabels(b)).toEqual({ left: 'B', right: 'R' });
+    expect(hintFaceLabels(b)).toEqual({ left: '×', right: 'R1' });
   });
   it('ついて いない 札は null（絵だけ 出して 面の 名前は 空）', () => {
-    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS, r2: null })).toEqual({ left: null, right: 'ZL' });
-    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS, l2: null })).toEqual({ left: 'ZR', right: null });
+    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS, r2: null })).toEqual({ left: null, right: 'L2' });
+    expect(hintFaceLabels({ ...DEFAULT_PLAY_BINDS, l2: null })).toEqual({ left: 'R2', right: null });
   });
 });
 

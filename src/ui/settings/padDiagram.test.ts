@@ -10,17 +10,17 @@ function letter(svg: string, face: string): string | undefined {
 describe('ゲームパッドの図', () => {
   const svg = padSvg();
 
-  it('Switch の位置（B 下・A 右・Y 左・X 上）', () => {
-    expect(letter(svg, 'faceBottom')).toBe('B');
-    expect(letter(svg, 'faceRight')).toBe('A');
-    expect(letter(svg, 'faceLeft')).toBe('Y');
-    expect(letter(svg, 'faceTop')).toBe('X');
-    expect(letter(svg, 'l1')).toBe('L');
-    expect(letter(svg, 'r1')).toBe('R');
-    expect(letter(svg, 'l2')).toBe('ZL');
-    expect(letter(svg, 'r2')).toBe('ZR');
-    expect(letter(svg, 'start')).toBe('＋');
-    expect(letter(svg, 'select')).toBe('−');
+  it('字は PS（× 下・○ 右・□ 左・△ 上）', () => {
+    expect(letter(svg, 'faceBottom')).toBe('×');
+    expect(letter(svg, 'faceRight')).toBe('○');
+    expect(letter(svg, 'faceLeft')).toBe('□');
+    expect(letter(svg, 'faceTop')).toBe('△');
+    expect(letter(svg, 'l1')).toBe('L1');
+    expect(letter(svg, 'r1')).toBe('R1');
+    expect(letter(svg, 'l2')).toBe('L2');
+    expect(letter(svg, 'r2')).toBe('R2');
+    expect(letter(svg, 'start')).toBe('OPTIONS');
+    expect(letter(svg, 'select')).toBe('SHARE');
   });
 
   it('まとまりごとに四角があり、四角どうしが重ならない', () => {
