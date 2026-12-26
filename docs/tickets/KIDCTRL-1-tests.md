@@ -21,7 +21,7 @@
 | `p2CameraPose`（`duo/p2Pose.ts`） | 8 つ目の 引数 `firstPerson = false` |
 | `padChoice.ts` | `p1`・`p2` に `'keyboard'` も（`number \| 'keyboard' \| null`）。`decidePadChoice(cur, who, 'keyboard', connected)`、当てられない ときは `refused: true`（choice は そのまま）。`keyboardOwner(choice, joined): 1 \| 2`（joined かつ `p2 === 'keyboard'` の ときだけ 2）。読む ときは 両方 keyboard・`p1: null` ＋ `p2: 'keyboard'` は こわれた 値 |
 | `DuoPadRouter` | `setChoice` が `'keyboard'` を 受ける / `keyboardOwner()` / 2P が キーボードの ときは 2P の パッドを さがさない（`padIndex(2)` null・`padLost` false） / `reader1`・`reader2` の みる はやさは 別々に 保存 |
-| `PadPicker` | `start(who, 'keyboard')`（＋ なしで すぐ 決まる）/ `keyboard(who): { chosen: boolean }` / `PadPickerHost.join?(): void`（2P を 決めた とき・もう 決まって いる 2P の 物を おした とき）/ notice `'needPad'` |
+| `PadPicker` | `start(who, 'keyboard')`（＋ なしで すぐ 決まる）/ `keyboard(who): { chosen: boolean }`（chosen = キーボードの 持ち主: `p2 === 'keyboard'` なら 2P、ほかは 1P。1P の 行は パッドと いっしょに 光って よい） / `PadPickerHost.join?(): void`（2P を 決めた とき・もう 決まって いる 2P の 物を おした とき）/ notice `'needPad'` |
 | `UI_HELP`（`helpText.ts`） | `tabMove`・`kidWho`・`kidAlwaysRun`・`kidDigNoRepress`・`kidAutoJump`・`kidInvertX`・`kidInvertY`・`kidMouseSpeed`・`kidBowFirstPerson`・`useKeyboard`・`useNeedPad`。`useRowP1`・`useRowP2`（どちらも「キーボード」に ふれる。「いつも 1P」は 言わない）。`use-note` の ふだんの 文も 直す |
 | `window.__rikkun` | `controls.get(who)`・`controls.set(who, partial)`（型は `testHook.ts` に `controls?` で 足した。つないだら 必須に して `TestHookGroups` にも）/ `gamepad.settings(who?)` |
 

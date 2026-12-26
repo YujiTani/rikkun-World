@@ -44,6 +44,11 @@ describe('CC1: 両方の 行に キーボードの えらび', () => {
     expect(m.picker.keyboard(2).chosen).toBe(true);
     expect(m.picker.buttons(1).map((b) => b.index), 'パッドの ボタンは 今のまま').toEqual([0, 1]);
   });
+  it('2P が パッドの あいだは、キーボードは 1P の 物（1P が パッドを 使って いても chosen）', () => {
+    const m = make({ p1: 0, p2: 1 });
+    expect(m.picker.keyboard(1).chosen).toBe(true);
+    expect(m.picker.keyboard(2).chosen).toBe(false);
+  });
 });
 
 describe('CC3・CC4: キーボードを 当てる', () => {
@@ -57,7 +62,7 @@ describe('CC3・CC4: キーボードを 当てる', () => {
   it('1P: 決まるが 参加は 頼まない', () => {
     const m = make();
     m.picker.start(1, 'keyboard');
-    expect(m.commits).toEqual([{ p1: 'keyboard', p2: 0 }]);
+    expect(m.commits, '2P の パッドは 重ならないので そのまま').toEqual([{ p1: 'keyboard', p2: 1 }]);
     expect(m.joins()).toBe(0);
   });
   it('パッドが 0 本: 2P に 当てられず needPad を 知らせる', () => {
