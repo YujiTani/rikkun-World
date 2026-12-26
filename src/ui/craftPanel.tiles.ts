@@ -22,7 +22,10 @@ export interface TileHandlers {
   hover(id: string | null): void;
   /** マウスが はなれた とき（今 せつめいに 出ている のが この マスの ときだけ 消す） */
   leave(id: string): void;
-  click(id: string): void;
+  /** コントローラーの 十字で 来た（マウスで 押した ときの フォーカスも） */
+  focus(id: string): void;
+  /** direct: コントローラーの きめる（el.click()）。マウスの クリックは false */
+  click(id: string, direct: boolean): void;
 }
 
 /** 絵・色分けを アイテムに 合わせる（色分け §3.5 (7): 背景 ＝ カテゴリーの色、ふち ＝ めずらしさ） */
@@ -55,10 +58,10 @@ export function makeTile(r: Recipe, on: TileHandlers): TileEls {
   root.addEventListener('mouseenter', () => on.hover(r.id));
   root.addEventListener('mouseleave', () => on.leave(r.id)); // 十字で 別の マスに 来たあとの 古い mouseleave で 消さない
   // 十字で マスに フォーカスが 来たら、マウスを 合わせたのと おなじに せつめいを 切りかえる。blur では 消さない（せつめい パネルへ 十字で 移っても 直前の マスの せつめいの まま）
-  root.addEventListener('focus', () => on.hover(r.id));
+  root.addEventListener('focus', () => on.focus(r.id));
   root.addEventListener('click', (ev) => {
     ev.stopPropagation();
-    on.click(r.id);
+    on.click(r.id, ev.detail === 0);
   });
   const e: TileEls = { root, art: slot.art, count: slot.count, queue, barFill, recipe: r, item: r.output.item };
   paintItem(e, r.output.item);

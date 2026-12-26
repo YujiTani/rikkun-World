@@ -259,7 +259,8 @@ export class CraftPanel {
     const e = makeTile(r, {
       hover: (id) => this.hover(id),
       leave: (id) => { if (this.hovered_ === id) this.hover(null); },
-      click: (id) => this.tileClick(id),
+      focus: (id) => this.focusTile(id),
+      click: (id, direct) => this.tileClick(id, direct),
     });
     this.tileEls.set(r.id, e);
     return e.root;
@@ -630,11 +631,23 @@ export class CraftPanel {
     if (this.d.isOpen()) this.paintDetail();
   }
 
+  /** 十字で マスに 来た: せつめいだけでなく「えらび」（白い ふち・ゆび・つくる ボタンで 作る 物）も いっしょに 動く。見えている 物と 作る 物を そろえる */
+  focusTile(id: string): void {
+    const station = this.stationOf(id);
+    if (!station || !this.d.isOpen()) return;
+    this.hovered_ = id;
+    if (this.selected_[station] === id) return this.paintDetail();
+    this.selected_[station] = id;
+    this.dirty = true;
+    this.sync();
+  }
+
   // ---- 押す
 
   /** マスを 1 回 クリックしたのと同じ（えらんでいなければ えらぶ、えらんでいれば つくる／やく） */
-  tileClick(id: string): TileClickResult {
+  tileClick(id: string, direct = false): TileClickResult {
     const station = this.stationOf(id);
+    if (direct && station && this.selected_[station] === id) this.chosen_[station] = id; // コントローラーは 十字で もう えらんで いる → きめる 1 回で つくる
     if (!this.d.isOpen()) return { action: 'select', ok: false, reason: 'closed' };
     if (!station) return { action: 'select', ok: false, reason: 'unknown' };
     if (!visibleCards(this.views()[station]).some((c) => c.id === id)) return { action: 'select', ok: false, reason: 'hidden' };
