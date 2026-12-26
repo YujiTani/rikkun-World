@@ -1,0 +1,43 @@
+# LOCK-1: がめんを こてい（画面とタブを固定する設定）
+
+| 項目 | 内容 |
+|---|---|
+| マイルストーン | — |
+| 状態 | テスト準備中 |
+| 周回数（全ループ合計） | 0 / 10 |
+
+## 目的（オーナーの言葉で）
+Mac のブラウザで遊んでいるとき、オプションで ON にしたら別のタブに切り替わったり、別画面に移動したりしなくなる、画面とタブを固定する機能。Esc などで解除でき、ON/OFF のショートカットがほしい。Esc の長押しは 3 秒（yuzu 2026-12-26）。
+
+## 仕様（yuzu OK 2026-12-26、決定 `docs/decisions/2026-12-26-screen-lock.md`）
+1. 設定の「画面（がめん）」タブのいちばん上に「がめんを こてい」の ON/OFF の行を足す。説明（data-help）: 「ONに すると ぜんがめんに なって、ほかの タブに うつりにくく なるよ。Esc を 3びょう ながおしすると とけるよ」。行は **新しいファイル** `src/ui/settings/screenLockRow.ts` に作り、`settingsPanel.ts` からは差しこむだけ（`graphicsPanel.ts` は PR #505 が大きく変えているのでさわらない）。
+2. ショートカット **Ctrl+Shift+F**（`e.code === 'KeyF'` かつ ctrl と shift）で ON/OFF。設定画面が開いていなくても効く。文字入力欄では効かない。
+3. ON のあいだ:
+   - `document.documentElement.requestFullscreen()` で全画面にし、`navigator.keyboard?.lock()` でキーを受け取る（ない・失敗したときは何もしない。エラーを出さない）。
+   - `beforeunload` で「とじますか？」の確認を出す（`e.preventDefault()` と `returnValue = ''`）。
+   - 全画面がブラウザ側でとけた（Chrome の Esc 2 秒長押しなど）ときも、固定は ON のまま。次のクリック（pointerdown）でもう一度全画面と keyboard lock をかける。
+4. 解除: **Esc を 3 秒（3000 ms）押しつづけた**ら OFF（全画面をぬける・keyboard.unlock・beforeunload を外す）。押している間は画面の上に小さな案内「Esc を おしつづけると こていが とけるよ」を出す（data-testid="screen-lock-hint"）。3 秒より前にはなしたら何もしない。短い Esc は今までどおりメニューを閉じる（Action の closeMenu はそのまま）。keydown のくりかえし（e.repeat）で時間をのばしなおさない。
+5. OFF のあいだ: 何もしない（全画面・keyboard lock・beforeunload をかけない）。
+6. ON/OFF は localStorage（キー `rikkun.screenLock`、'1' / '0'）に保存。開いたときに ON なら、最初のクリックで全画面に入る（ブラウザのきまりで、操作なしでは全画面にできないため）。
+7. 状態が変わったら、設定の行の表示もいっしょに変わる（ショートカットで変えたときも）。
+8. 数（3000 ms、キー）は 1 か所の表（`src/input/screenLock/config.ts` など）に単位つきの日本語コメントで書く。
+9. テストのために `window.__rikkun` から状態を読めるようにする（例: `__rikkun.screenLock.isOn()`）。
+
+## 受け入れ基準
+- AC1 設定の「画面」タブに「がめんを こてい」の行があり、押すと ON/OFF がかわる。
+- AC2 Ctrl+Shift+F で ON/OFF がかわる。設定の行の表示も同じになる。
+- AC3 ON にすると全画面を求める（requestFullscreen が呼ばれる）。OFF にすると全画面をぬける。
+- AC4 ON のとき Esc を 3 秒押しつづけると OFF になる。2.9 秒ではなしたら ON のまま。
+- AC5 ON のとき Esc を短く押すと、開いているメニューは今までどおり閉じ、固定は ON のまま。
+- AC6 ON のあいだだけ beforeunload で確認を出す。
+- AC7 ON/OFF は再読みこみ後も残る。
+- AC8 ブラウザ側で全画面がとけても固定は ON のまま、次のクリックで全画面をもう一度求める。
+
+## 関連
+- 指摘台帳: `docs/loop-ledger/LOCK-1.md`
+- 止められない物: Cmd+Tab・トラックパッドのスワイプ・Mission Control・Cmd+Q（Mac の設定でオフにする案を yuzu に伝えた）。Cmd+W などが keyboard lock で取れるかは Mac 実機で確かめる。
+
+## 経過（PO が追記）
+| 日付 | ループ | 結果 | メモ |
+|---|---|---|---|
+| 2026-12-26 | 仕様 | yuzu OK | Esc 長押しは 3 秒 |
