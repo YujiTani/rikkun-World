@@ -152,7 +152,7 @@ test('パッド疑似: もちもの → つくる で 十字で レシピを え
   });
   // つくる前に、このレシピが 本当に つくれる状態か
   expect(await page.evaluate((id) => (window.__rikkun! as any).craft.sources(id).ok, before.id)).toBe(true);
-  await tap(0); // B 1 回目（きめる）= えらぶ。せつめいが そのマスに かわる
+  await tap(0); // B 1 回目（きめる）= えらぶ。せつめいが そのマスに かわり、えらびは「つくる」へ
   await expect(page.locator('.cp-detail')).toBeVisible();
   expect(await page.evaluate(() => (document.querySelector('.cp-tile[data-selected="true"]') as HTMLElement | null)?.dataset.id)).toBe(before.id);
   expect(await page.evaluate(() => document.querySelector('.cp-detail .cp-name')?.textContent?.length)).toBeGreaterThan(0);
@@ -164,23 +164,14 @@ test('パッド疑似: もちもの → つくる で 十字で レシピを え
   expect(after.n).toBeGreaterThan(before.n);
   if (before.input !== before.out) expect(after.m).toBeLessThan(before.m);
 
-  // (b) 十字で せつめいパネルの 中に 入り、下で 「つくる」へ。B で つくれる
-  const active = () => page.evaluate(() => {
-    const a = document.activeElement as HTMLElement | null;
-    return { inDetail: !!a?.closest('.cp-detail'), press: a?.classList.contains('cp-press') ?? false };
-  });
-  let inDetail = false;
-  for (let i = 0; i < 8 && !inDetail; i++) {
-    await tap(15); // 右
-    inDetail = (await active()).inDetail;
-  }
-  expect(inDetail).toBe(true);
-  let onPress = false;
-  for (let i = 0; i < 8 && !onPress; i++) {
-    await tap(13); // 下
-    onPress = (await active()).press;
-  }
-  expect(onPress).toBe(true);
+  // (b) 作った あとも えらびは「つくる」の 上。十字の 右は ページ送りで、えらびは 動かない。もう 1 回 B で また つくれる（yuzu 2026-12-26）
+  const onPress = () => page.evaluate(() => document.activeElement?.classList.contains('cp-press') ?? false);
+  const pageIndex = () => page.evaluate(() => (window.__rikkun! as any).craft.page().index as number);
+  expect(await onPress()).toBe(true);
+  expect(await pageIndex()).toBe(0);
+  await tap(15); // 右
+  expect(await pageIndex()).toBe(1);
+  expect(await onPress()).toBe(true);
   const before2 = await page.evaluate((out) => (window.__rikkun! as any).inventory.count(out) as number, before.out);
   await tap(0);
   const after2 = await page.evaluate((out) => (window.__rikkun! as any).inventory.count(out) as number, before.out);

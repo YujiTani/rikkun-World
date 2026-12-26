@@ -105,7 +105,8 @@ test('AC75・AC76: 2P は パッドだけで 開いて つくる。そのあい�
   await padSteer(page, 'tile:wood_pickaxe');
   await expect(p2.locator('.cp-detail')).toHaveAttribute('data-id', 'wood_pickaxe'); // 2P の せつめいが その レシピに なる
   expect(await p2.locator('[data-pad-focus="true"]').count(), '2P の えらびの わくは ちょうど 1 つ').toBe(1);
-  await padSteer(page, 'craft');
+  await tapPad(page, 1, PAD.confirm); // マスの 1 回目は 作らずに「つくる」へ 移るだけ（十字で 通った マスに えらびが うつるので、十字では 行かない）
+  expect((await invOf(page, 2)).focus).toBe('craft');
   expect(await count(page, 2, recipe.output.item)).toBe(0);
   await tapPad(page, 1, PAD.confirm);
   expect(await count(page, 2, recipe.output.item), 'できた 物が 2P の もちものに 入る').toBe(recipe.output.count);
