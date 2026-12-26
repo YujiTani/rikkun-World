@@ -79,6 +79,13 @@ export class DuoViews {
   /** 画面に つかう 2P の カメラ（止め・ゆれ 入り。毎ステップ 同じ 入れものに 書く） */
   private readonly view2: P2CamView = { x: 0, y: 0, z: 0, yawDeg: 0, pitchDeg: 0, shakeYaw: 0, shakePitch: 0, shakeRoll: 0 };
   private cam2Yaw = 0;
+
+  /** 2P の ＋の 線が 通る 肩の 点を out に 入れる（直前の update の もの） */
+  shoulder2(out: DuoVec3): void {
+    out.x = this.pose.sx ?? 0;
+    out.y = this.pose.sy ?? 0;
+    out.z = this.pose.sz ?? 0;
+  }
   private cam2Cam: DuoVec3 = { x: 0, y: 0, z: 0 };
   private readonly v = new THREE.Vector3();
   private readonly inv = new THREE.Matrix4();

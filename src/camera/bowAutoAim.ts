@@ -4,6 +4,7 @@
  * どちらも 向きの 決まりは PlayerController と 同じ（yaw 0 = 北 -Z・90 = +X。pitch + は 上）。
  */
 import type { Vec3 } from '../contracts';
+import { MUZZLE } from '../tools/bow/BowSystem';
 
 const BOW_AUTO_AIM = {
   /** えらぶ 角（単位: 度。視線から 水平に 左右。上下は 見ない） */
@@ -16,6 +17,12 @@ const BOW_AUTO_AIM = {
   alignSteps: 25,
   /** 合い終わった あと、1 ステップに 差の この 割合を 追う（0〜1） */
   followRate: 0.35,
+  /** 追う 段で 1 ステップに 回る 上限（単位: 度） */
+  followMaxDeg: 12,
+  /** 相手が 目から 水平に これより 近ければ 目から 向きを 計算（単位: マス。肩は yaw と いっしょに 回るので、近いと 合う 向きが ない） */
+  nearEyeDist: 1.2,
+  /** ここから 先は ＋の 線の 出どころから 計算（単位: マス。間は なめらかに 混ぜる） */
+  farOriginDist: 2,
   /** 1 回の 引きの 自分の 視点操作が この 合計を こえたら 止まる（単位: 度） */
   manualStopDeg: 1,
   /** 先読みに 使う 妖怪の 速さの 上限（単位: マス/秒。こえたら 瞬間移動と みて 0） */
@@ -24,8 +31,6 @@ const BOW_AUTO_AIM = {
 
 /** 固定ステップ（単位: 秒） */
 const DT = 1 / 60;
-/** 矢の 出る 位置は 出どころから 向きの 先へ（単位: マス。BowSystem の MUZZLE と 同じ） */
-const MUZZLE = 0.3;
 /** 矢の 向きを 求めなおす 回数 */
 const SOLVE_ROUNDS = 8;
 const DEG = Math.PI / 180;
@@ -77,6 +82,8 @@ export class BowAutoAim {
   private k = 0;
   private hidden = 0;
   private manual = 0;
+  /** pick の 中の fits が 入れる 相手までの きょり（マス） */
+  private dist = 0;
   private readonly center = { x: 0, y: 0, z: 0 };
   private readonly prev = { x: 0, y: 0, z: 0 };
   private readonly vel = { x: 0, y: 0, z: 0 };
@@ -127,15 +134,22 @@ export class BowAutoAim {
       const done = smooth((this.k - 1) / n);
       rate = (smooth(this.k / n) - done) / (1 - done);
     }
-    const dx = c.x - input.origin.x;
-    const dy = c.y - input.origin.y;
-    const dz = c.z - input.origin.z;
+    // 近い 相手は 目から（1.2〜2.0 マスで 目から 出どころへ なめらかに 混ぜる）
+    const eye = input.eye;
+    const near = BOW_AUTO_AIM.nearEyeDist;
+    const w = smooth(Math.min(1, Math.max(0, (Math.hypot(c.x - eye.x, c.z - eye.z) - near) / (BOW_AUTO_AIM.farOriginDist - near))));
+    const dx = c.x - (eye.x + (input.origin.x - eye.x) * w);
+    const dy = c.y - (eye.y + (input.origin.y - eye.y) * w);
+    const dz = c.z - (eye.z + (input.origin.z - eye.z) * w);
     const flat = Math.hypot(dx, dz);
     // 真上・真下は 左右の 向きが 決まらないので yaw は そのまま
     const yaw = flat < OVERHEAD ? look.yawDeg : Math.atan2(dx, -dz) / DEG;
     const pitch = Math.atan2(dy, flat) / DEG;
-    look.yawDeg = (((look.yawDeg + wrap(yaw - look.yawDeg) * rate) % 360) + 360) % 360;
-    look.pitchDeg += (pitch - look.pitchDeg) * rate;
+    const max = this.k <= n ? Infinity : BOW_AUTO_AIM.followMaxDeg;
+    const turnYaw = Math.min(max, Math.max(-max, wrap(yaw - look.yawDeg) * rate));
+    const turnPitch = Math.min(max, Math.max(-max, (pitch - look.pitchDeg) * rate));
+    look.yawDeg = (((look.yawDeg + turnYaw) % 360) + 360) % 360;
+    look.pitchDeg += turnPitch;
   }
 
   /** えらんだ 相手を 見なおして center を 今の 箱に。たおれた・遠い・かくれ続けたら はなす */
@@ -164,42 +178,33 @@ export class BowAutoAim {
   /** いちばん 近い 体を えらび、その 体の 視線に いちばん 近い 箱を 追う */
   private pick(eye: Vec3, range: number, look: BowAimLook): boolean {
     const boxes = this.targets.boxes();
+    let best: number | null = null;
+    let bestDist = Infinity;
+    for (const b of boxes) {
+      // きょりを 先に 比べて、近い ものだけ 光線を 飛ばす
+      if (this.inCone(b, eye, range, look) && this.dist < bestDist && this.visible(b.id, eye)) {
+        best = b.id;
+        bestDist = this.dist;
+      }
+    }
+    if (best === null) return false;
     const yaw = look.yawDeg * DEG;
     const pitch = look.pitchDeg * DEG;
     const fx = Math.sin(yaw) * Math.cos(pitch);
     const fy = Math.sin(pitch);
     const fz = -Math.cos(yaw) * Math.cos(pitch);
     const p = this.probe;
-    /** 条件に 合う 箱なら [きょり, 視線との cos] を dist・cos に 入れる */
-    let dist = 0;
-    let cos = 0;
-    const fits = (b: BowAimBox): boolean => {
-      this.centerOf(b, p);
-      dist = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
-      if (dist > range || dist < 1e-6) return false;
-      const dx = p.x - eye.x;
-      const dz = p.z - eye.z;
-      if (Math.hypot(dx, dz) >= OVERHEAD && Math.abs(wrap(Math.atan2(dx, -dz) / DEG - look.yawDeg)) > BOW_AUTO_AIM.pickHalfYawDeg) return false;
-      cos = ((p.x - eye.x) * fx + (p.y - eye.y) * fy + (p.z - eye.z) * fz) / dist;
-      return this.targets.alive(b.id) && !this.targets.blocked(eye, p);
-    };
-    let best: number | null = null;
-    let bestDist = Infinity;
-    for (const b of boxes) {
-      if (fits(b) && dist < bestDist) {
-        best = b.id;
-        bestDist = dist;
-      }
-    }
-    if (best === null) return false;
     let no = 0;
     let bestCos = -Infinity;
     for (const b of boxes) {
       if (b.id !== best) continue;
-      if (fits(b) && cos > bestCos) {
-        bestCos = cos;
-        this.boxNo = no;
-        this.centerOf(b, this.center);
+      if (this.inCone(b, eye, range, look)) {
+        const cos = ((p.x - eye.x) * fx + (p.y - eye.y) * fy + (p.z - eye.z) * fz) / this.dist;
+        if (cos > bestCos && this.visible(b.id, eye)) {
+          bestCos = cos;
+          this.boxNo = no;
+          this.centerOf(b, this.center);
+        }
       }
       no++;
     }
@@ -207,6 +212,22 @@ export class BowAutoAim {
     this.k = 0;
     this.hidden = 0;
     return true;
+  }
+
+  /** 箱の 中心を probe に、目からの きょりを dist に 入れる。射程内で 左右の はんいの 中なら true */
+  private inCone(b: BowAimBox, eye: Vec3, range: number, look: BowAimLook): boolean {
+    const p = this.probe;
+    this.centerOf(b, p);
+    this.dist = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
+    if (this.dist > range || this.dist < 1e-6) return false;
+    const dx = p.x - eye.x;
+    const dz = p.z - eye.z;
+    return Math.hypot(dx, dz) < OVERHEAD || Math.abs(wrap(Math.atan2(dx, -dz) / DEG - look.yawDeg)) <= BOW_AUTO_AIM.pickHalfYawDeg;
+  }
+
+  /** 生きて いて、目から probe まで 固い ブロックが ない */
+  private visible(id: number, eye: Vec3): boolean {
+    return this.targets.alive(id) && !this.targets.blocked(eye, this.probe);
   }
 
   /**

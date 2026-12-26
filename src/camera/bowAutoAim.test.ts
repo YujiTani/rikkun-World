@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createW2Settings, type BlockId, type Vec3, type VoxelWorld, type YokaiWorld } from '../contracts';
 import { P2Camera } from '../duo/p2Camera';
+import { p2CameraPose, type P2Pose } from '../duo/p2Pose';
 import { ActionState } from '../input/actions';
 import { KID_CONTROLS_KEY, KidControlsStore } from '../input/kidControls';
 import { PlayerController } from '../player/PlayerController';
@@ -188,6 +189,72 @@ describe('EC2: 25 ステップで なめらかに 合う', () => {
     t.step(30);
     expect(errorDeg(t.look, center(head))).toBeLessThanOrEqual(1);
   });
+});
+
+describe('肩の 出どころは yaw と いっしょに まわる（近い 相手でも まわりつづけない）', () => {
+  for (const flat of [0.3, 0.5, 0.69, 0.9, 1.2, 1.5, 2, 2.5]) {
+    it(`水平 ${flat} マス`, () => {
+      for (const up of [-0.5, 0, 0.5]) {
+        const b = side(1, 20, flat, up);
+        const t = setup([b]);
+        const origin = { x: 0, y: 0, z: 0 };
+        t.input.origin = origin;
+        let turned = 0;
+        for (let i = 0; i < 200; i++) {
+          // CameraRig の 肩と 同じ 式（目より 少し 下・右へ 0.7 × cos(pitch)）
+          const s = 0.7 * Math.cos(t.look.pitchDeg * DEG);
+          origin.x = EYE.x + Math.cos(t.look.yawDeg * DEG) * s;
+          origin.y = EYE.y - 0.22;
+          origin.z = EYE.z + Math.sin(t.look.yawDeg * DEG) * s;
+          const y = t.look.yawDeg;
+          t.step(1);
+          if (i >= 100) turned += Math.abs(((t.look.yawDeg - y + 540) % 360) - 180);
+        }
+        expect(turned, `高さの差 ${up}`).toBeLessThanOrEqual(2);
+      }
+    });
+  }
+  it('追う 段で 1 ステップに 回るのは 12° まで', () => {
+    const b = at(1, 8);
+    const t = setup([b]);
+    t.step(30);
+    move(b, 8, 8); // 正面から 右 90°へ とぶ
+    const y = t.look.yawDeg;
+    t.step(1);
+    expect(t.look.yawDeg - y).toBeCloseTo(12, 6);
+  });
+});
+
+describe('2P: 本物の p2CameraPose の 肩の 点を 出どころに する', () => {
+  const air = () => false;
+  const feet = { x: EYE.x, y: EYE.y - 1.62, z: EYE.z };
+  for (const flat of [1.5, 3, 6]) {
+    it(`${flat} マス・右 60° の 相手に 25 ステップで 合う`, () => {
+      const b = side(1, 60, flat);
+      const t = setup([b]);
+      const pose: P2Pose = { x: 0, y: 0, z: 0, yawDeg: 0, pitchDeg: 0 };
+      const origin = { x: 0, y: 0, z: 0 };
+      t.input.origin = origin;
+      const shoulder = () => {
+        p2CameraPose(feet, t.look.yawDeg, t.look.pitchDeg, 4, air, pose);
+        origin.x = pose.sx!;
+        origin.y = pose.sy!;
+        origin.z = pose.sz!;
+      };
+      for (let i = 0; i < 25; i++) {
+        shoulder(); // 前の ステップの 向きの 肩（本物と 同じ 1 ステップ おくれ）
+        t.step(1);
+      }
+      shoulder();
+      // 水平 1.2〜2.0 マスは 目から 肩へ 混ぜた 点から ねらう
+      const w = Math.min(1, Math.max(0, (flat - 1.2) / 0.8));
+      const k = w * w * (3 - 2 * w);
+      const from = { x: EYE.x + (origin.x - EYE.x) * k, z: EYE.z + (origin.z - EYE.z) * k };
+      const c = center(b);
+      const want = Math.atan2(c.x - from.x, -(c.z - from.z)) / DEG;
+      expect(Math.abs(((want - t.look.yawDeg + 540) % 360) - 180)).toBeLessThanOrEqual(2);
+    });
+  }
 });
 
 describe('EC3: 動く 妖怪に 付いて いく', () => {

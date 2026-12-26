@@ -350,6 +350,7 @@ export function wireDuo(deps: WiredLoop) {
     invOpen: panelOpen,
     padPresent: () => !router.padLost(),
     camera2: () => views.camera2(),
+    shoulder2: (out) => views.shoulder2(out),
     preloadParry: () => body.preloadParry(),
     joinSpot,
     dev,

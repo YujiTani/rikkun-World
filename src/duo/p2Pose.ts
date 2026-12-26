@@ -17,6 +17,10 @@ export interface P2Pose {
   z: number;
   yawDeg: number;
   pitchDeg: number;
+  /** ＋の 線が 通る 肩の 点 S（寄りを 入れた 後）。p2CameraPose が 書く */
+  sx?: number;
+  sy?: number;
+  sz?: number;
 }
 
 /**
@@ -52,6 +56,9 @@ export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, di
     const d = allowed * (1 - firstPerson);
     allowed = d > 1e-6 ? clearDistance(isSolid, S.x, S.y, S.z, -dx, -dy, -dz, d) : 0;
   }
+  out.sx = S.x;
+  out.sy = S.y;
+  out.sz = S.z;
   out.x = S.x - dx * allowed;
   out.y = S.y - dy * allowed;
   out.z = S.z - dz * allowed;

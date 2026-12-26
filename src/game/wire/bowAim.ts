@@ -43,7 +43,8 @@ export function wireBowAutoAim(d: BowAimWire): void {
   d.ctl.aimHook = (look, manualDeg) => {
     const p = d.ctl.state.position;
     input.enabled = d.controls.bowAutoAim;
-    input.drawing = d.tools.bow().state().drawing;
+    // state() は 毎回 新しい 物を 作るので 設定 ON の ときだけ 読む
+    input.drawing = input.enabled && d.tools.bow().state().drawing;
     input.manualDeg = manualDeg;
     input.eye.x = p.x;
     input.eye.y = p.y + d.ctl.settings.eyeHeight;
@@ -59,7 +60,7 @@ export function wireBowAutoAim(d: BowAimWire): void {
   d.tools.step = (primary, eye, dir, active) => {
     let use = dir;
     if (!primary && d.controls.bowAutoAim) {
-      const stage = d.tools.bow().state().stage;
+      const stage = d.tools.bow().pose().stage;
       const gravity = straightRange(d.held()) !== undefined ? 0 : d.settings.arrowGravity;
       if (stage > 0 && aim.arrowDir(eye, d.settings.bowSpeed[stage - 1]!, gravity, out)) use = out;
     }

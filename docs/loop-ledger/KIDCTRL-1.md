@@ -13,3 +13,9 @@
 | 2 | dev | code-reviewer | 【軽微】inventoryHints.ts 2P の キーボードの 帯の「Esc とじる」は ポインタロック中に 1P の 一時停止に なる | Esc は ブラウザが 使う | | 直した（E でも とじる・表示を E に） |
 | 2 | dev | code-reviewer | 【軽微】CameraRig.ts paneDoll は 箱の 体の とき 頭と 胴が 出ない（板は OK） | | | 既定は 板なので 今回は 直さない |
 | 2 | dev | code-reviewer | 【軽微】duoPads.ts 2P が キーボードで 1P の パッドだけ ぬけると 1P が 動けない | 全部 ぬけた ときしか 考えて いない | | 直した（のこりの パッドを 1P に まわす） |
+| 3 | dev | code-reviewer | 【重大】bowAutoAim.ts step: 肩（体の軸から 0.7 マス右・yaw と いっしょに 回る）から 向きを 計算するので、水平 約 0.7 マス未満の 相手で 回りつづける | 出どころが 答えの yaw に よって 動く ことを 考えて いない（テストは 止まった 出どころだけ） | | 直した（水平 1.2 マス未満は 目から・2.0 まで 混ぜる・追う 段は 1 ステップ 12° まで。yaw と いっしょに 動く 出どころの テストを 追加） |
+| 3 | dev | code-reviewer | 【軽微】duoPlay.ts 2P の オートエイムの 出どころが カメラの 位置（4 マス うしろ）で、近い 相手に 合うのが おくれる | カメラと 肩の 点の 取りちがい（1P は 肩） | | 直した（p2CameraPose の 肩の 点 sx/sy/sz を 使う） |
+| 3 | dev | code-reviewer | 【軽微】bowAim.ts の bow().state() が 毎ステップ new・bowAutoAim.ts の pick が 関数を 毎回 作る・きょりより 先に 光線 | 毎フレーム 作らない きまりの 見落とし | | 直した（ON の ときだけ state()・pose() で 見る・関数は メソッドに・きょりを 先に） |
+| 3 | dev | code-reviewer | 【軽微】MUZZLE = 0.3 が BowSystem.ts と bowAutoAim.ts の 2 か所 | 数の 写し | | 直した（BowSystem.ts から import） |
+| 3 | dev | code-reviewer | 【軽微】設定 OFF でも 体に 1.2 マス未満まで 寄った カメラの 体の 見え方が かわる（壁ぎわ。2P の 区画・相手の 区画） | タスク票に 書いて いない | | タスク票の 段 D1 に 書いた |
+| 3 | dev | code-reviewer | 【軽微】がしゃどくろ（ボス）は オートエイムの 相手に ならない | 仕様に ない | | タスク票の 段 D2 に 書いた（yuzu に 確認中） |
