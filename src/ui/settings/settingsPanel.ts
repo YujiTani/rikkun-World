@@ -42,6 +42,8 @@ export function createSettingsPanel(
     dialogs: DialogStack;
     /** 「つかう コントローラー」タブ(いつも（作業 3d・AC65）)。ルーターの getPads と 同じ 所から 読む */
     router?: DuoPadRouter;
+    /** KIDCTRL-1: 「つかう コントローラー」で 2P を 決めた ときに 参加させる */
+    join?: () => void;
     /** 開いて いた せっていを 閉じた とき 1 回（閉じる ボタン・scrim・Esc の どれでも）。COOP-1 5f-2 */
     onClosed?: () => void;
     /** 「がめん」タブの 窓口（GFX-1）。後の 段で 作る ので 呼ぶ ときに 読む */
@@ -231,7 +233,7 @@ export function createSettingsPanel(
     onMode: () => showHelp(null),
   });
   padHost.append(pad.el);
-  const use: UsePadPanel | null = useOn ? createUsePadPanel(opts.router!, () => showHelp(null)) : null;
+  const use: UsePadPanel | null = useOn ? createUsePadPanel(opts.router!, () => showHelp(null), opts.join) : null;
   if (use) keysPanel.after(use.el);
 
   const scrim = document.createElement('div');

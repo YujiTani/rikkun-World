@@ -12,7 +12,7 @@ export function bindPointerLock(
   element: Element,
   lock: LockController,
   look: MouseLook,
-  actions: ActionState,
+  actions: Pick<ActionState, 'releaseAll'>,
 ): { request(): void; release(): void; dispose(): void } {
   // かけ直しの保険タイマー。成功したら・次の request のときに取り消す（古いタイマーが新しい待ちを早く終えないように）
   let relockTimer: number | undefined;

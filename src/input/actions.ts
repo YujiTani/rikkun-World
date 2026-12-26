@@ -181,7 +181,7 @@ function isTextField(t: EventTarget | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true);
 }
 
-export function bindKeyboardAndMouse(target: Window, state: ActionState, wheel?: WheelAccumulator, opts: KeyboardBindOptions = {}): () => void {
+export function bindKeyboardAndMouse(target: Window, state: Pick<ActionState, 'press' | 'release' | 'releaseAll'>, wheel?: WheelAccumulator, opts: KeyboardBindOptions = {}): () => void {
   // 押しているキー → 押したときに決めた Action（Shift を先にはなしても、同じ Action をはなす）
   const downKeys = new Map<string, Action[]>();
   const onKeyDown = (e: KeyboardEvent) => {

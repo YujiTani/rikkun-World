@@ -36,6 +36,8 @@ export async function closeSettings(page: Page): Promise<void> {
   await page.getByTestId('settings-close').click();
   await page.evaluate(() => {
     const h = (window as any).__rikkun;
+    // スタートメニューは ロックが「いま 掛かった」ときに しまわれる。いちど はずして から 掛ける
+    h.lock.simulate(false);
     h.lock.simulate(true);
     h.step(2);
   });
