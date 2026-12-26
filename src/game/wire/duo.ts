@@ -43,8 +43,6 @@ const wrapDeg = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
 const INV_PAD_ACTIONS = ['focusUp', 'focusDown', 'focusLeft', 'focusRight', 'confirm', 'closeMenu'] as const;
 /** `duo.inv(who)` の とじている 値 */
 const CLOSED_INV = { open: false, page: null, focus: null } as const;
-/** ホットバーの 数字ボタン（毎ステップ 文字を 作らない） */
-const HOTBAR_KEYS = ['hotbar1', 'hotbar2', 'hotbar3', 'hotbar4', 'hotbar5', 'hotbar6', 'hotbar7', 'hotbar8', 'hotbar9'] as const;
 /** 2P が 出る 所の 順（1P の 向きから 見て）: 右・左・うしろ・前。それぞれ 何マス 先か は DUO_TUNING.joinOffsetTiles */
 const JOIN_SIDES = [
   { f: 0, r: 1 },
@@ -226,7 +224,7 @@ export function wireDuo(deps: WiredLoop) {
   // COOP-1 4d-2: わざの うすい 光（出した 人の 半分だけ。全面の 光の かわり）。毎ステップ 使いまわす 入力
   const flash = createDuoFlash({ reducedMotion: () => deps.reducedMotionMq?.matches ?? false });
   const flashIn = { 1: { thunder: false, rainbow: false }, 2: { thunder: false, rainbow: false } };
-  /** 2P の シャイニング中の 手の 物の 固定（1P は createStep の selLock。2P の 持ちかえの あとで 呼ぶ） */
+  /** 2P の シャイニング中の 手の 物の 固定（1P は createStep の selLock。1P と 同じく dig.update の 前に 呼ぶ） */
   const selLock2 = createSelectLock();
 
   const views = new DuoViews({
@@ -460,13 +458,8 @@ export function wireDuo(deps: WiredLoop) {
       const dropEvents = drop2?.drainEvents();
       if (dropEvents && dropEvents.length > 0) deps.achievements.feedStorage(dropEvents); // 実績は 2 人で 共有
       order.flush(); // 預かった パネルの 操作を 1P → 2P の 順に（FurnaceWorld・たんすの update の 前。1 ステップに 1 回）
-      if (!inv2.isOpen() && !down2) {
-        const inv = p2.inventory;
-        if (p2Actions.wasPressed('hotbarNext')) inv.selectNext(1);
-        if (p2Actions.wasPressed('hotbarPrev')) inv.selectNext(-1);
-        for (let i = 0; i < HOTBAR_KEYS.length; i++) if (p2Actions.wasPressed(HOTBAR_KEYS[i]!)) inv.select(i);
-      }
-      // 4d-2: シャイニング中は 手の 物を かえさせない（ホットバー操作の あとで 1 回。先に 呼ぶと その ステップの かえが 通る）
+      // ホットバーの えらびは ここでは 動かさない（1P と 同じく、あとの play.step の 中の dig.update が 動かす。ここでも 動かすと 1 回で 2 マス 進む）
+      // 4d-2: シャイニング中は 手の 物を かえさせない（dig.update の 前に 1 回。前の ステップの かえを もどす。1P の step.ts と 同じ 順）
       selLock2.step(play.legendLocked(), p2.inventory);
       inv2.step();
     } else order.flush(); // 2P が いなく なった ステップに のこった 1P の 操作
