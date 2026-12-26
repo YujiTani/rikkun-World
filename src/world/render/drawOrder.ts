@@ -35,9 +35,6 @@ function opaqueTier(key: number | undefined): 0 | 1 | 2 {
   return key < LOD_SORT_BASE ? 0 : 1;
 }
 
-/** 近さ（小さいほど 近い）。中心が カメラの うしろの 物（足もとの セクションなど）は z が 1 を こえる: いちばん 近い ことに する */
-const nearness = (z: number): number => (z > 1 ? -2 : z);
-
 /**
  * 不透明の列の並べかた: グループ → renderOrder → 組（セクション → LOD → 鍵なし）。
  * 鍵のある組の中は 近い順 → 鍵の順。鍵なしは three の ふつうの順
@@ -51,9 +48,7 @@ export function stableOpaqueSort(a: SortItem, b: SortItem): number {
   const tb = opaqueTier(kb);
   if (ta !== tb) return ta - tb;
   if (ka !== undefined && kb !== undefined) {
-    const za = nearness(a.z);
-    const zb = nearness(b.z);
-    if (za !== zb) return za - zb;
+    if (a.z !== b.z) return a.z - b.z;
     if (ka !== kb) return ka - kb;
   }
   if (a.material.id !== b.material.id) return a.material.id - b.material.id;
