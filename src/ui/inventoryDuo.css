@@ -231,8 +231,8 @@
 }
 /* わくの 太さ（8px）が 一覧の はしで 切れない ように（左右の 合計は まえと 同じ） */
 .inv-root[data-layout='duo'] .cp-grid {
-  padding: 10px calc(var(--rk-sp-1) + 8px) 10px 8px;
-  scroll-padding: 12px;
+  padding: 8px calc(var(--rk-sp-1) + 8px) 8px 8px;
+  scroll-padding: 8px;
 }
 
 /* 開いている 人の ホットバー・ハート・レベルの 棒・時計は かくす（1.17: 時計は 各半分に ある。もう 1 人の 半分の 時計は duoHalves.css が のこす）。もう 1 人の HUD・メーター・お知らせは そのまま */

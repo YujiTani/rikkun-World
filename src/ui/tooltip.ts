@@ -88,6 +88,7 @@ export class Tooltip {
     this.wordEl = document.createElement('div');
     this.wordEl.className = 'tip-word';
     this.wordText = document.createElement('span');
+    this.wordText.className = 'tip-word-text';
     this.wordEl.append(this.wordText);
     this.descEl = document.createElement('div');
     this.descEl.className = 'tip-desc rk-tooltip__desc';
