@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openBal } from './helpers/bal';
 import { installFakePads } from './helpers/duoUi';
 import { tapE } from './helpers/duoInv';
+import { ACHIEVE_DAMA } from '../src/dama/achieveDama';
 import { DAMA } from '../src/dama/damaTuning';
 
 /**
@@ -17,18 +18,21 @@ import { DAMA } from '../src/dama/damaTuning';
  * 時間（ms）では 合否を 決めない（#255）。進めるのは step の 数。
  */
 
+/** 実績の id → ようかいダマの 数（実装の 表 ACHIEVE_DAMA から 作る。1.7） */
+const ACH_DAMA: Record<string, number> = Object.fromEntries(ACHIEVE_DAMA.flatMap((t) => t.ids.map((id) => [id, t.dama])));
+
 const stepN = (page: Page, n: number) => page.evaluate((n) => (window as any).__rikkun.step(n), n);
 const dama = (page: Page, p: 1 | 2): Promise<number | null> => page.evaluate((p) => (window as any).__rikkun.dama.count(p) as number | null, p);
 const hud = (page: Page, p: 1 | 2) =>
   page.evaluate((p) => (window as any).__rikkun.dama.hud(p) as { shown: boolean; total: number; text: string; plus: number | null; plusText: string | null; left: number } | null, p);
 
-/** 前に 呼んでから とれた 実績（しずかでない 物）の ようかいダマの 合計（表 DAMA.medal から）。呼ぶと 出来事が 空に なる */
+/** 前に 呼んでから とれた 実績（しずかでない 物）の ようかいダマの 合計（表 ACHIEVE_DAMA から）。呼ぶと 出来事が 空に なる */
 const achDama = (page: Page): Promise<number> =>
-  page.evaluate((medal) => {
+  page.evaluate((table) => {
     const h = (window as any).__rikkun;
     const ids = h.achievements.events().filter((e: any) => e.type === 'unlock' && !e.silent).map((e: any) => e.id as string);
-    return h.achievements.list().filter((a: any) => ids.includes(a.id)).reduce((s: number, a: any) => s + ((medal as Record<string, number>)[a.medal] as number), 0);
-  }, DAMA.medal);
+    return ids.reduce((s: number, id: string) => s + table[id]!, 0);
+  }, ACH_DAMA);
 
 /** 地面の 落とし物の うち ようかいダマの 数（口 drops.list。まだ 無ければ 分かりやすく 落とす） */
 async function groundOrbs(page: Page): Promise<number> {
