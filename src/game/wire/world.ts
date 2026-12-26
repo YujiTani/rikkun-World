@@ -26,6 +26,7 @@ import { createWorldInfo } from '../../world/gen/worldInfo';
 import { bindFarmShafts } from '../../world/gen/farmPlacement';
 import { setShaftsOn, shaftWorldFor, type ShaftWorld } from '../../world/gen/mineShafts';
 import { Game } from '../../game/Game';
+import { wireCaveView } from './caveView';
 import { buildScenery } from '../../game/scenery';
 import { ArrayVoxelWorld } from '../../world/VoxelWorld';
 import { GEN_CONFIG } from '../../world/gen/config';
@@ -178,8 +179,7 @@ export function wireRender(deps: WiredBoot) {
   renderer.enableStreaming();
   renderer.setViewer(island.spawn().x, island.spawn().z);
   renderer.attach(game.scene);
-  // 地上から 見えない 地下は 描かない（#405）。かくすのは 画面の ためだけ（影の 地図は かくした 分も 描く）
-  game.onBeforeRender(() => renderer.applyView(game.camera));
+  wireCaveView(game, renderer); // #405: 地上から 見えない 地下は 描かない
   wireTownSmoke(game); // TOWN-1 1B-2: かじやの けむり
   const lighting = new Lighting();
   const sceneBefore = new Set(game.scene.children);
