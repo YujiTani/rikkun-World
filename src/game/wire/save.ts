@@ -335,6 +335,7 @@ export function wireFrame(deps: WiredSave) {
     lines: () => {
       const m = renderer.meshStats();
       return [
+        `res x${game.resScale}`,
         `micro r=${renderer.microRadiusNow} (F4)  mesh ${m.meshCount}  wait ${m.pending}  geo ${(m.geometryBytes / 1048576).toFixed(1)}MB`,
         ...(shared.shadowSystem ? [shared.shadowSystem.line()] : []),
       ];
@@ -568,7 +569,7 @@ export function wireLoop(deps: WiredFrame) {
     sprite: () => rig.doll.group.getObjectByName('charSprite'),
   });
   // GFX-1: せっていの「がめん」の 窓口（おもさ・かげ・がめんの こまかさ・ちかくの こまかさ）
-  shared.gfx = wireGfx({ game, renderer, store, weighted, weight: startPlan.weight, setShadow, shadowOn: isOn });
+  shared.gfx = wireGfx({ game, renderer, store, weighted, weight: startPlan.weight, search: location.search, clock: frameClock, setShadow, shadowOn: isOn });
   return {
     cameraHook, toolHook, craftHook, logHook, craftUiHook, storageHook, achievementsHook, facingTmp,
     hudHook, lockHook, combatHook, setShadow,

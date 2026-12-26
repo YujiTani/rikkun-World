@@ -40,6 +40,8 @@ export function createGfx(d: {
   apply: {
     micro(r: number): void;
     res(r: Res): void;
+    /** おもさを 押した: 画面の こまかさの 倍率を 1 に もどして 数えなおす（PERF-DUO-1 B） */
+    autoRes(w: Weight): void;
     /** persist = false は おもさで そろえる とき（かげの 保存は おもさの ほうで 消す） */
     shadow(on: boolean, persist: boolean): void;
   };
@@ -67,6 +69,7 @@ export function createGfx(d: {
       const spec = WEIGHT_SPEC[w];
       res = spec.res;
       d.apply.micro(spec.microR);
+      d.apply.autoRes(w);
       d.apply.res(spec.res);
       if (d.shadowAllowed) d.apply.shadow(spec.shadow, false);
     },

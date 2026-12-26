@@ -1,7 +1,7 @@
 // GFX-1 G1・G2・G4: おもさの 表・くわしくの 保存の 読み書き・がめんの こまかさの 決め方。
 import { describe, expect, it } from 'vitest';
 import { MICRO_RADII } from '../world/render/voxel/tier';
-import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, decideRes, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
+import { GFX_STORAGE_KEY, MICRO_CHOICES, WEIGHT_SPEC, clearGfxDetail, decideAutoRes, decideRes, decideResScale, readGfxSaved, ringNoteNeeded, saveGfxPart, type GfxStore } from './gfxPref';
 
 function store(initial: Record<string, string> = {}, throws = false): GfxStore & { data: Map<string, string> } {
   const data = new Map(Object.entries(initial));
@@ -22,10 +22,10 @@ function store(initial: Record<string, string> = {}, throws = false): GfxStore &
 describe('G2 おもさの 表', () => {
   it('GFX-1 §1 の とおり', () => {
     expect(WEIGHT_SPEC).toEqual({
-      xlight: { microR: 0, ring: 'small', shadow: false, res: 1 },
-      light: { microR: 12, ring: 'small', shadow: false, res: 1.5 },
-      normal: { microR: 24, ring: 'full', shadow: true, res: 2 },
-      fine: { microR: 28, ring: 'full', shadow: true, res: 2 },
+      xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true },
+      light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true },
+      normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false },
+      fine: { microR: 28, ring: 'full', shadow: true, res: 2, autoRes: false },
     });
   });
   it('ちかくの こまかさの えらびは なし(0) / 8 / 12 / 16 / 24 / 28。おもさの microR は ぜんぶ その 中', () => {
@@ -69,5 +69,23 @@ describe('decideRes・ringNoteNeeded', () => {
     expect(ringNoteNeeded('small', 'light')).toBe(false);
     expect(ringNoteNeeded('full', 'xlight')).toBe(true);
     expect(ringNoteNeeded('full', 'normal')).toBe(false);
+  });
+});
+
+describe('PERF-DUO-1 B 画面の こまかさの 倍率（#498）', () => {
+  it('?resScale= は 1・0.85・0.75 だけ 固定。ほかは なし', () => {
+    expect(decideResScale('?resScale=0.85')).toBe(0.85);
+    expect(decideResScale('?resScale=1')).toBe(1);
+    expect(decideResScale('?resScale=0.5')).toBeNull();
+    expect(decideResScale('?resScale=')).toBeNull();
+    expect(decideResScale('')).toBeNull();
+  });
+  it('自動は とても かるい・かるい だけ。?nosave=1・count の 時計では しない', () => {
+    expect(decideAutoRes('', 'time', 'xlight')).toBe(true);
+    expect(decideAutoRes('', 'time', 'light')).toBe(true);
+    expect(decideAutoRes('', 'time', 'normal')).toBe(false);
+    expect(decideAutoRes('', 'time', 'fine')).toBe(false);
+    expect(decideAutoRes('?nosave=1', 'time', 'xlight')).toBe(false);
+    expect(decideAutoRes('', 'count', 'xlight')).toBe(false);
   });
 });

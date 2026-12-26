@@ -1,5 +1,7 @@
 // GFX-1（docs/tickets/GFX-1.md）: おもさ（4 だん）の 表と、くわしく（かげ・がめんの こまかさ・ちかくの こまかさ）の おぼえ方。
 // three にも DOM にも 依らない 純粋な 決め方。おもさ自体の 保存は weightPref.ts（rikkun.weight.v1）、かげの 保存は shadowPref.ts（rikkun.shadow.v1）。
+import { RES_SCALER, type ResScale } from '../game/resScaler';
+import type { FrameClock } from '../world/frameClock';
 import { DEFAULT_MICRO_R, MICRO_RADII } from '../world/render/voxel/tier';
 
 /** おもさ（保存の 値）。とても かるい ＜ かるい ＜ ふつう ＜ きれい */
@@ -25,14 +27,16 @@ export interface WeightSpec {
   shadow: boolean;
   /** がめんの こまかさの 上限（devicePixelRatio の 上限。1 = 画面の 点 1 つに 1 ドット） */
   res: Res;
+  /** 重い ときだけ こまかさを 自動で 下げるか（game/resScaler.ts。PERF-DUO-1 B） */
+  autoRes: boolean;
 }
 
 /** おもさの 表（GFX-1 §1）。数は ここだけに 書く */
 export const WEIGHT_SPEC = {
-  xlight: { microR: 0, ring: 'small', shadow: false, res: 1 },
-  light: { microR: 12, ring: 'small', shadow: false, res: 1.5 },
-  normal: { microR: 24, ring: 'full', shadow: true, res: 2 },
-  fine: { microR: DEFAULT_MICRO_R, ring: 'full', shadow: true, res: 2 },
+  xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true },
+  light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true },
+  normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false },
+  fine: { microR: DEFAULT_MICRO_R, ring: 'full', shadow: true, res: 2, autoRes: false },
 } as const satisfies Record<Weight, WeightSpec>;
 
 export const isWeight = (v: unknown): v is Weight => typeof v === 'string' && (WEIGHTS as readonly string[]).includes(v);
@@ -93,6 +97,18 @@ export function decideRes(search: string, saved: GfxSaved, weight: Weight): Res 
     if (isRes(n)) return n;
   }
   return saved.res ?? WEIGHT_SPEC[weight].res;
+}
+
+/** 画面の こまかさの 倍率の 固定（試し・見くらべ用）: URL `?resScale=1|0.85|0.75`。ほかは null（固定 しない） */
+export function decideResScale(search: string): ResScale | null {
+  const n = Number(new URLSearchParams(search).get('resScale'));
+  return RES_SCALER.steps.find((s) => s === n) ?? null;
+}
+
+/** 倍率を 自動で 上げ下げ するか。?nosave=1（perf の 前提）・count の 時計（E2E）では しない（PERF-DUO-1 B） */
+export function decideAutoRes(search: string, clock: FrameClock, weight: Weight): boolean {
+  if (new URLSearchParams(search).get('nosave') === '1' || clock === 'count') return false;
+  return WEIGHT_SPEC[weight].autoRes;
 }
 
 /** 輪の お知らせを 出すか: 今の 輪と、この おもさの 輪が ちがう ときだけ */

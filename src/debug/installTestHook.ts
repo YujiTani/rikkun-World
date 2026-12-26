@@ -75,7 +75,7 @@ export function installGameHook(deps: WiredVendors): void {
       springCount: () => water.springCount(),
       springLink: (x, y, z) => water.springLink(x, y, z),
     },
-    gfx: { state: () => ({ ...shared.gfx!.state(), pixelRatio: game.renderer.getPixelRatio(), shadowBuilt: shared.shadowSystem !== null }) },
+    gfx: { state: () => ({ ...shared.gfx!.state(), pixelRatio: game.renderer.getPixelRatio(), resScale: game.resScale, shadowBuilt: shared.shadowSystem !== null }) },
     char: charCtl,
     shadow: createShadowHook({
       system: () => shared.shadowSystem,

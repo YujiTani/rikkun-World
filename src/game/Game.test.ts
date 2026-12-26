@@ -38,6 +38,7 @@ beforeEach(() => {
   now = 0;
   vi.stubGlobal('window', {
     devicePixelRatio: 1,
+    location: { search: '' },
     innerWidth: 800,
     innerHeight: 600,
     addEventListener: (type: string, fn: () => void) => {

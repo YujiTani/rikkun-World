@@ -27,6 +27,7 @@ function setup(o: { weight?: 'xlight' | 'light' | 'normal' | 'fine'; ring?: 'sma
         calls.push(`micro${r}`);
       },
       res: (r) => calls.push(`res${r}`),
+      autoRes: (w) => calls.push(`auto:${w}`),
       shadow: (on, persist) => {
         live.shadow = on;
         calls.push(`shadow${on ? 'On' : 'Off'}${persist ? '' : '-nosave'}`);
@@ -41,7 +42,7 @@ describe('G3 おもさを 押すと すぐ そろい、保存される', () => {
   it('きれい: 28・かげ オン・がめん 2 が すぐ 効き、おもさが 保存される', () => {
     const t = setup();
     t.gfx.setWeight('fine');
-    expect(t.calls).toEqual(['micro28', 'res2', 'shadowOn-nosave']);
+    expect(t.calls).toEqual(['micro28', 'auto:fine', 'res2', 'shadowOn-nosave']);
     expect(t.data.get(WEIGHT_STORAGE_KEY)).toBe('fine');
     expect(t.gfx.state()).toMatchObject({ weight: 'fine', microR: 28, res: 2, shadow: true });
   });

@@ -41,7 +41,7 @@ type VendorHook = import('../game/wire/vendors').WiredVendors['vendorHook'];
 
 type CameraHook = ReturnType<typeof createCameraHook>;
 /** `__rikkun.gfx.state()`: GfxState（start/gfxController.ts）に、いまの pixelRatio と 影の しくみの 有無を 足した もの */
-type GfxHookState = GfxState & { /** renderer の 今の pixelRatio（min(devicePixelRatio, res)） */ pixelRatio: number; /** 影の しくみを 作ってあるか */ shadowBuilt: boolean };
+type GfxHookState = GfxState & { /** renderer の 今の pixelRatio（min(devicePixelRatio, res)） */ pixelRatio: number; /** 画面の こまかさの 倍率（PERF-DUO-1 B。count の 時計では 1） */ resScale: number; /** 影の しくみを 作ってあるか */ shadowBuilt: boolean };
 type PlayerHook = {
   get(): unknown;
   set(v: { position?: object; velocity?: object; yaw?: number; pitch?: number }): void;
