@@ -3,7 +3,8 @@ import { createAtlasTexture, WATER_ALPHA } from '../blocks/textures';
 import { applyLightShader } from './lightShader';
 import { applyWaterFlow, applyWaterWave } from './waterWave';
 import { setAoRadius } from './voxel/aoUniforms';
-import { createVoxelMaterial, createVoxelShared, simpleVoxelLevel, type VoxelShared } from './voxel/voxelMaterial';
+import { createVoxelMaterial, createVoxelShared, type VoxelShared } from './voxel/voxelMaterial';
+import { setSimpleVoxel } from './voxel/simpleVoxel';
 
 /** WorldRenderer が使う絵の材料（WorldRenderer.ts から分けた。4-7） */
 export interface RenderMaterials {
@@ -18,14 +19,18 @@ export interface RenderMaterials {
   lodWaterMaterial: MeshBasicMaterial;
 }
 
+/** 小ブロックの半径を 材料に 伝える（はじめと、遊び中に 変わった とき）。0 = 箱の段だけ → 箱の段の材料は 軽い 塗り方（PERF-DUO-1 C） */
+export function applyMicroR(boxMaterial: MeshBasicMaterial, microR: number): void {
+  setAoRadius(microR);
+  setSimpleVoxel(boxMaterial, microR === 0);
+}
+
 /** 材料を作る。microR: はじめの小ブロックの半径（角の暗がりの半径にも渡す） */
 export function createRenderMaterials(microR: number): RenderMaterials {
   const atlas = createAtlasTexture();
   const voxelShared = createVoxelShared(atlas);
-  // PERF-DUO-1 C（試作）: とても かるい（microR 0）の ときだけ `?simpleVoxel=1|2` が 効く
-  const simple = microR === 0 && typeof location !== 'undefined' ? simpleVoxelLevel(location.search) : 0;
-  const boxMaterial = createVoxelMaterial(voxelShared, null, simple);
-  setAoRadius(microR);
+  const boxMaterial = createVoxelMaterial(voxelShared, null);
+  applyMicroR(boxMaterial, microR);
   // alphaTest: 作物などの十字の板の すきとおる所を切りぬく
   const opaqueMaterial = new MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
   const waterMaterial = new MeshBasicMaterial({

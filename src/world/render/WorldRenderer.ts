@@ -9,7 +9,7 @@ import type { StreamLight, StreamMesh } from '../stream/ChunkStream';
 import { setRipeMinBrightness } from './cropLight';
 import { dropLodOf, rebuildLodOf, updateLodOf, type LodCtx } from './lodDriver';
 import { sectionAllAir, sectionHasCross } from './rendererGeometry';
-import { createRenderMaterials, disposeRenderMaterials, type RenderMaterials } from './rendererMaterials';
+import { applyMicroR, createRenderMaterials, disposeRenderMaterials, type RenderMaterials } from './rendererMaterials';
 import { chunkStats, meshCount, meshDigest, sectionInfoOf, sectionStats, triangleCount } from './rendererStats';
 import type {
   ChunkStats, MeshJobStats, MeshStats, RebuildLogEntry, RebuildStats, SectionInfo, SectionStats, WorldRenderConfig,
@@ -21,7 +21,7 @@ import {
 import { StreamDriver } from './streamDriver';
 import { SwayDriver } from './swayDriver';
 import { pickEvictions } from './voxel/geometryBudget';
-import { setAoCenter, setAoRadius } from './voxel/aoUniforms';
+import { setAoCenter } from './voxel/aoUniforms';
 import { updateGlow } from './voxel/glowUniforms';
 import { SectionMesher } from './voxel/sectionMesher';
 import { DEFAULT_MICRO_R, columnDistance, nextTier, normalizeMicroR } from './voxel/tier';
@@ -295,7 +295,7 @@ export class WorldRenderer {
     const r = normalizeMicroR(this.config.microRadius);
     if (r !== this.microR) {
       this.microR = r;
-      setAoRadius(r);
+      applyMicroR(this.mats.boxMaterial, r);
       this.retier();
     }
     this.light.update();

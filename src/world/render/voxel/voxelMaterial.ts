@@ -13,6 +13,7 @@ import { FADE_FAR, FADE_NEAR, GRAIN_BODY_TILE, GRAIN_NEAR, KINDS, srgbToLinear, 
 import { MAX_GRAINS, grainList } from '../looks';
 import { SWIRL_FPS, SWIRL_FRAMES } from '../../blocks/waterfallTextures';
 import { seamAxisGlsl } from './seamGrow';
+import { SIMPLE_FRAG_BODY, SIMPLE_FRAG_DECL, isSimpleVoxel, simpleVertBody, simpleVertDecl } from './simpleVoxel';
 
 /**
  * 小ブロック・箱のメッシュ用の材料（TEX-A）。色 = 16×16 の絵（atlas）の画素 × 面の明るさ × 角の暗がり（AO）× 光。
@@ -229,74 +230,6 @@ const FRAG_BODY = `
   diffuseColor.rgb *= lit;
 }`;
 
-/**
- * PERF-DUO-1 C（試作）: 「とても かるい」の 箱の 段だけの 軽い 塗り方。URL `?simpleVoxel=1`（2 = もっと 簡単）。
- * 箱の 段には つぶ・AO・地形の 横の 行が ないので、フラグメントは「絵の 画素を 1 回 引く → 平均色へ よせる → 明るさを かける」だけ。
- * 面の 向き・絵の 番号・わきどころの コマ・距離・面の 明るさ × 光は 頂点で 決める。
- */
-export type SimpleVoxelLevel = 0 | 1 | 2;
-
-export function simpleVoxelLevel(search: string): SimpleVoxelLevel {
-  const v = new URLSearchParams(search).get('simpleVoxel');
-  return v === '1' ? 1 : v === '2' ? 2 : 0;
-}
-
-/** 絵を 平均色へ よせる 距離〔ブロック〕: [はじめ, 終わり]。2 は 終わりから 先で 絵を 引かない */
-const SIMPLE_FADE: Record<1 | 2, readonly [number, number]> = { 1: [FADE_NEAR, FADE_FAR], 2: [16, 24] };
-
-const SIMPLE_VARYINGS = `
-varying vec3 vCol;
-varying vec2 vVoxUv;
-varying float vFar;
-flat varying ivec2 vTex;
-flat varying vec3 vAvg;`;
-
-const SIMPLE_VERT_DECL = `${VERT_HEAD}
-uniform float uGlowTime;
-uniform float uGlowAmp;
-${SIMPLE_VARYINGS}
-vec3 vLit;
-vec3 vWorld;`;
-
-const simpleVertBody = ([near, far]: readonly [number, number]): string => `
-{
-${VERT_SEAM}
-  vAvg = tileTab(${KINDS} + int(tile + 0.5)).rgb;
-  // わきどころの 渦の コマ（アトラスに 連番）
-  if ((kind == ${BLOCK_INDEX.wakimizu} || kind == ${BLOCK_INDEX.magma_wakimizu}) && uGlowAmp > 0.0) tile += floor(mod(uGlowTime * ${SWIRL_FPS}.0, ${SWIRL_FRAMES}.0));
-  int t = int(tile + 0.5);
-  vTex = ivec2((t % ${ATLAS_COLS}) * 16, (t / ${ATLAS_COLS}) * 16 + 15);
-  vWorld = (modelMatrix * vec4(position, 1.0)).xyz;
-  // 絵の 中の 位置〔画素〕。下の 16 の あまりを 取る（projection.ts pixelInTile と 同じ 向き）
-  vVoxUv = 16.0 * vec2(
-    f == 2 ? -vWorld.z : (f == 3 ? vWorld.z : (f == 5 ? -vWorld.x : vWorld.x)),
-    f == 0 ? vWorld.z : (f == 1 ? -vWorld.z : -vWorld.y));
-  vFar = (length(vWorld.xz - cameraPosition.xz) - ${near.toFixed(1)}) / ${(far - near).toFixed(1)};
-  float skyIn = aLight.x;
-  float blkIn = aLight.y;
-  ${LIGHT_GLSL_LIT}
-  vCol = vLit * SHADE[f];
-}`;
-
-const SIMPLE_FRAG_DECL = `${SIMPLE_VARYINGS}
-uniform sampler2D uAtlas;`;
-
-const simpleFragBody = (level: 1 | 2): string => `
-{
-#define SIMPLE_VOXEL ${level}
-#if SIMPLE_VOXEL == 2
-  vec3 c = vAvg; // 遠くは 絵を 引かない
-  if (vFar < 1.0) {
-    ivec2 p = ivec2(floor(vVoxUv)) & 15;
-    c = mix(texelFetch(uAtlas, ivec2(vTex.x + p.x, vTex.y - p.y), 0).rgb, vAvg, clamp(vFar, 0.0, 1.0));
-  }
-#else
-  ivec2 p = ivec2(floor(vVoxUv)) & 15;
-  vec3 c = mix(texelFetch(uAtlas, ivec2(vTex.x + p.x, vTex.y - p.y), 0).rgb, vAvg, clamp(vFar, 0.0, 1.0));
-#endif
-  diffuseColor.rgb *= c * vCol;
-}`;
-
 /** 全部の材料で 共有する 値 */
 export interface VoxelShared {
   atlas: Texture;
@@ -337,11 +270,12 @@ function tables(): { tab: DataTexture; grain: Vector4[] } {
 /**
  * 材料を 1 つ作る。ao = そのセクションの うまりのテクスチャ（無ければ AO なし）。
  * どの材料も 同じ プログラム（customProgramCacheKey）を 使う。セクションごとに 1 つ作る（テクスチャが ちがうため）。
+ * 箱の段の材料だけは、setSimpleVoxel(材料, true) の あいだ 軽い 塗り方の プログラムに なる（simpleVoxel.ts。影ありの ときは 今の まま）。
  */
-export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | null, simple: SimpleVoxelLevel = 0): MeshBasicMaterial {
-  // 影ありの ときは 影の 差し込み先が いる ので 今の 材料の まま
-  const simpleNow = (): SimpleVoxelLevel => (shadowPatch.active ? 0 : simple);
+export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | null): MeshBasicMaterial {
   const m = new MeshBasicMaterial({});
+  // 影ありの ときは 影の 差し込み先が いる ので 今の 材料の まま
+  const simpleNow = (): boolean => !shadowPatch.active && isSimpleVoxel(m);
   m.userData.noDim = true; // sky/Lighting では暗くしない（ここで明るさを決める）
   const t = tables();
   m.onBeforeRender = (renderer) => syncSeamViewport(renderer as WebGLRenderer);
@@ -363,16 +297,16 @@ export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | nul
     shader.uniforms.uAoOn = aoUniforms.on;
     shader.uniforms.uAoFade = aoUniforms.fade;
     shader.uniforms.uAoCenter = aoUniforms.center;
-    const level = simpleNow();
+    const simple = simpleNow();
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${level ? SIMPLE_VERT_DECL : VERT_DECL}`)
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${level ? simpleVertBody(SIMPLE_FADE[level]) : VERT_BODY}`)
+      .replace('#include <common>', `#include <common>\n${simple ? simpleVertDecl(VERT_HEAD) : VERT_DECL}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${simple ? simpleVertBody(VERT_SEAM) : VERT_BODY}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += voxGrow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${level ? SIMPLE_FRAG_DECL : FRAG_DECL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${level ? simpleFragBody(level) : FRAG_BODY}`);
+      .replace('#include <common>', `#include <common>\n${simple ? SIMPLE_FRAG_DECL : FRAG_DECL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${simple ? SIMPLE_FRAG_BODY : FRAG_BODY}`);
     if (shadowPatch.active) patchVoxelShader(shader); // SHADOW-1: 光に影をかける（作らないときは今のまま）
   };
-  m.customProgramCacheKey = () => `rikkun-voxel-tex${simpleNow() ? `-s${simpleNow()}` : ''}${shadowCacheKey()}`;
+  m.customProgramCacheKey = () => `rikkun-voxel-tex${simpleNow() ? '-simple' : ''}${shadowCacheKey()}`;
   return m;
 }
