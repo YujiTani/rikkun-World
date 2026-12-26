@@ -41,7 +41,12 @@ function setup(saved: string | null = null, broken = false) {
     win.dispatchEvent(e);
     return e.defaultPrevented;
   };
-  return { win, doc, root, keyboard, data, screenLock, key, shortcut, asks };
+  /** クリック 1 回（全画面の 入りなおしは クリックの 処理の あとに 回るので、タイマーも すすめる） */
+  const click = () => {
+    win.dispatchEvent(new Event('click'));
+    vi.advanceTimersByTime(0);
+  };
+  return { win, doc, root, keyboard, data, screenLock, key, shortcut, asks, click };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -51,7 +56,7 @@ describe('がめんを こてい', () => {
   it('はじめは OFF で 何も しない', () => {
     const t = setup();
     expect(t.screenLock.isOn()).toBe(false);
-    t.win.dispatchEvent(new Event('pointerdown'));
+    t.click();
     expect(t.root.requestFullscreen).not.toHaveBeenCalled();
     expect(t.keyboard.lock).not.toHaveBeenCalled();
     expect(t.asks()).toBe(false);
@@ -128,16 +133,43 @@ describe('がめんを こてい', () => {
     expect(t.screenLock.isOn()).toBe(true);
     expect(t.asks()).toBe(true);
     expect(t.root.requestFullscreen).not.toHaveBeenCalled();
-    t.win.dispatchEvent(new Event('pointerdown'));
+    t.click();
     expect(t.root.requestFullscreen).toHaveBeenCalledTimes(1);
-    t.win.dispatchEvent(new Event('pointerdown'));
+    t.click();
     expect(t.root.requestFullscreen).toHaveBeenCalledTimes(1);
     t.doc.fullscreenElement = null;
     t.doc.dispatchEvent(new Event('fullscreenchange'));
     expect(t.screenLock.isOn()).toBe(true);
-    t.win.dispatchEvent(new Event('pointerdown'));
+    t.click();
     expect(t.root.requestFullscreen).toHaveBeenCalledTimes(2);
     expect(t.keyboard.lock).toHaveBeenCalledTimes(2);
+  });
+
+  it('入りなおしは クリックの 処理が ぜんぶ おわった あとに 1 回。pointerdown では 呼ばない', () => {
+    const t = setup('1');
+    const order: string[] = [];
+    t.root.requestFullscreen.mockImplementation(() => {
+      order.push('fullscreen');
+      return Promise.resolve();
+    });
+    // あとから 足した 聞き手 = 「あそぼう」の requestPointerLock の 役（全画面より 先で ないと 始まらない）
+    t.win.addEventListener('click', () => order.push('pointerLock'));
+    t.win.dispatchEvent(new Event('pointerdown'));
+    vi.advanceTimersByTime(0);
+    expect(order).toEqual([]);
+    t.win.dispatchEvent(new Event('click'));
+    expect(order).toEqual(['pointerLock']);
+    vi.advanceTimersByTime(0);
+    expect(order).toEqual(['pointerLock', 'fullscreen']);
+  });
+
+  it('入りなおしを 待つ あいだに OFF に なったら 呼ばない', () => {
+    const t = setup('1');
+    t.win.dispatchEvent(new Event('click'));
+    t.screenLock.set(false);
+    vi.advanceTimersByTime(0);
+    expect(t.root.requestFullscreen).not.toHaveBeenCalled();
+    expect(t.keyboard.lock).not.toHaveBeenCalled();
   });
 
   it('OFF に した あとに 全画面が 届いたら ぬける', () => {
