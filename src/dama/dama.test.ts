@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { MedalTier } from '../contracts';
 import { ITEM_INFO } from '../craft/info';
 import { itemDef } from '../content/items/registry';
 import { itemType } from '../inventory/items';
 import { DAMA, DAMA_HOUR } from './damaTuning';
+import { ACHIEVE_DAMA, damaForAchievement } from './achieveDama';
 import { SHOP_BOXES } from '../town/shop/shopTable';
 import { shopTexts } from '../town/shop/shopText';
 import { vendorTexts } from '../town/vendor/vendorText';
@@ -11,7 +11,6 @@ import { DAMA_TEXT } from './damaText';
 import {
   DamaService,
   damaForGashadokuro,
-  damaForMedal,
   damaForYokai,
   hourEstimate,
   legacyDama,
@@ -23,6 +22,10 @@ import {
  * 数は 決め打ちせず 表（DAMA・DAMA_HOUR）から 読む（#311）。
  * AC1（数）・AC2（だれが もらう）・AC3（いっぱい）・AC4（実績）・AC5（あずかり）・AC28（保存）・AC31（見つもり）・AC50（文）。
  */
+
+/** 実績の id と 数は 表 ACHIEVE_DAMA から 読む（1.7。段の 番号 0 ＝ いちばん 少ない 段、n ＝ その 段の 中の 何こ目） */
+const achId = (tier: number, n = 0): string => ACHIEVE_DAMA[tier]!.ids[n]!;
+const achN = (tier: number): number => ACHIEVE_DAMA[tier]!.dama;
 
 // ---------------------------------------------------------------- 道具: さいふの 係（1.6〔1F〕。もちものは 持たない）
 /**
@@ -151,8 +154,8 @@ describe('AC3（1.6）: もちものが いっぱいでも さいふは ふえ�
     const r = rig();
     r.s.fromYokai({ id: 5, kind: 'karakasa', title: 'none', hit1: true, hit2: false });
     expect(r.s.count(1)).toBe(damaForYokai(11, 5, 'none'));
-    r.s.fromAchievement({ id: 'a.1', medal: 'bronze' }, false);
-    expect(r.s.count(1)).toBe(damaForYokai(11, 5, 'none') + DAMA.medal.bronze);
+    r.s.fromAchievement({ id: achId(1) }, false);
+    expect(r.s.count(1)).toBe(damaForYokai(11, 5, 'none') + achN(1));
   });
   it('0 以下・小数は 切りすてて 何も ふやさない', () => {
     const r = rig();
@@ -206,47 +209,48 @@ describe('AC62・AC63: さいふで 数える・上限', () => {
 
 // ---------------------------------------------------------------- AC4: 実績
 describe('AC4: 実績の ようかいダマ', () => {
-  const MEDALS: MedalTier[] = ['bronze', 'silver', 'gold', 'rainbow'];
-  const def = (id: string, medal: MedalTier) => ({ id, medal });
-  it('メダルごとに 表の 数・しずかに とった 実績は 0', () => {
-    for (const m of MEDALS) expect(damaForMedal(m)).toBe(DAMA.medal[m]);
+  it('実績の 段ごとに 表の 数・表に ない id は いちばん 下の 段の 数（ゲームは 止めない）', () => {
+    for (const t of ACHIEVE_DAMA) for (const id of t.ids) expect(damaForAchievement(id), id).toBe(t.dama);
+    expect(damaForAchievement('no.such.achievement')).toBe(ACHIEVE_DAMA[0]!.dama);
+  });
+  it('しずかに とった 実績は 0', () => {
     expect(DAMA.quiet).toBe(0);
     const r = rig();
-    r.s.fromAchievement(def('a.1', 'gold'), true);
+    r.s.fromAchievement({ id: achId(4) }, true);
     expect(r.s.count(1)).toBe(DAMA.quiet);
-    expect(r.s.given()).not.toContain('a.1'); // しずかな 分は わたした ことに しない（あずかりにも 数えない）
+    expect(r.s.given()).not.toContain(achId(4)); // しずかな 分は わたした ことに しない（あずかりにも 数えない）
   });
   it('1P だけ（2P いない）は 1P だけ・2P 参加中は 2 人とも 同じ 数', () => {
     const r = rig();
     r.joined.v = false;
-    expect(r.s.fromAchievement(def('a.1', 'silver'), false)).toBe(DAMA.medal.silver);
-    expect([r.s.count(1), r.s.count(2)]).toEqual([DAMA.medal.silver, 0]);
+    expect(r.s.fromAchievement({ id: achId(2) }, false)).toBe(achN(2));
+    expect([r.s.count(1), r.s.count(2)]).toEqual([achN(2), 0]);
     r.joined.v = true;
-    r.s.fromAchievement(def('a.2', 'rainbow'), false);
-    expect([r.s.count(1), r.s.count(2)]).toEqual([DAMA.medal.silver + DAMA.medal.rainbow, DAMA.medal.rainbow]);
+    r.s.fromAchievement({ id: achId(8) }, false);
+    expect([r.s.count(1), r.s.count(2)]).toEqual([achN(2) + achN(8), achN(8)]);
   });
   it('同じ 実績の ダマは 1 回だけ（わたした 記録）', () => {
     const r = rig();
-    r.s.fromAchievement(def('a.1', 'bronze'), false);
-    expect(r.s.fromAchievement(def('a.1', 'bronze'), false)).toBe(0);
-    expect(r.s.count(1)).toBe(DAMA.medal.bronze);
+    r.s.fromAchievement({ id: achId(0) }, false);
+    expect(r.s.fromAchievement({ id: achId(0) }, false)).toBe(0);
+    expect(r.s.count(1)).toBe(achN(0));
   });
 });
 
 // ---------------------------------------------------------------- AC5（1A の 分）: あずかり
 describe('AC5: 前の セーブの あずかり（計算と 保存まで）', () => {
-  const ach = (id: string, medal: MedalTier, unlocked = true) => ({ id, medal, unlocked, quiet: false });
-  it('どう 2・きん 1 → どう×2 ＋ きん×1（表の 数）', () => {
-    const list = [ach('a', 'bronze'), ach('b', 'bronze'), ach('c', 'gold'), ach('d', 'silver', false)];
-    expect(legacyDama(list)).toBe(2 * DAMA.medal.bronze + DAMA.medal.gold);
+  const ach = (id: string, unlocked = true) => ({ id, unlocked, quiet: false });
+  it('とって ある 実績の 段の 数の 合計（とって いない 実績は 数えない）', () => {
+    const list = [ach(achId(0)), ach(achId(0, 1)), ach(achId(4)), ach(achId(2), false)];
+    expect(legacyDama(list)).toBe(2 * achN(0) + achN(4));
   });
   it('しずかに とる 実績（はじまりの はらっぱ）は 数えない', () => {
-    expect(legacyDama([{ id: 'q', medal: 'gold', unlocked: true, quiet: true }])).toBe(0);
+    expect(legacyDama([{ id: achId(4), unlocked: true, quiet: true }])).toBe(0);
   });
   it('記録の ない セーブ（null・{}）を 開くと あずかり ＝ 計算の 数。2P の 記録は 今から。数が 0 なら null', () => {
     const r = rig();
-    r.s.deserialize(null, [ach('a', 'bronze'), ach('c', 'gold')]);
-    expect(r.s.legacy()).toBe(DAMA.medal.bronze + DAMA.medal.gold);
+    r.s.deserialize(null, [ach(achId(0)), ach(achId(4))]);
+    expect(r.s.legacy()).toBe(achN(0) + achN(4));
     expect(r.s.count(1)).toBe(0); // 1A では わたさない（ものしりさん 1D）
     const q = rig();
     q.s.deserialize(undefined, []);
@@ -254,13 +258,13 @@ describe('AC5: 前の セーブの あずかり（計算と 保存まで）', ()
   });
   it('わたした 実績は あずかりに 入れない・古い セーブの 実績は ぜんぶ「わたした」ことに する（あとから 二重に もらわない）', () => {
     const r = rig();
-    r.s.deserialize(null, [ach('a', 'bronze')]);
-    expect(r.s.given()).toContain('a');
-    expect(r.s.fromAchievement({ id: 'a', medal: 'bronze' }, false)).toBe(0);
+    r.s.deserialize(null, [ach(achId(0))]);
+    expect(r.s.given()).toContain(achId(0));
+    expect(r.s.fromAchievement({ id: achId(0) }, false)).toBe(0);
   });
   it('記録の ある セーブでは あずかりを 計算しなおさない', () => {
     const r = rig();
-    r.s.deserialize({ v: 1, given: ['x'], legacy: 7 }, [ach('a', 'gold')]);
+    r.s.deserialize({ v: 1, given: ['x'], legacy: 7 }, [ach(achId(4))]);
     expect(r.s.legacy()).toBe(7);
     expect(r.s.given()).toEqual(['x']);
   });
@@ -270,12 +274,12 @@ describe('AC5: 前の セーブの あずかり（計算と 保存まで）', ()
 describe('AC28: 保存（1A の 分: わたした 記録・あずかり）', () => {
   it('serialize → deserialize で 同じ（記録つきなので 古い セーブ あつかいに ならない）', () => {
     const r = rig();
-    r.s.fromAchievement({ id: 'a.1', medal: 'gold' }, false);
+    r.s.fromAchievement({ id: achId(4) }, false);
     r.s.setLegacy(14);
     const data = r.s.serialize();
     const q = rig();
-    q.s.deserialize(JSON.parse(JSON.stringify(data)), [{ id: 'zz', medal: 'gold', unlocked: true, quiet: false }]);
-    expect(q.s.given()).toEqual(['a.1']);
+    q.s.deserialize(JSON.parse(JSON.stringify(data)), [{ id: achId(4, 1), unlocked: true, quiet: false }]);
+    expect(q.s.given()).toEqual([achId(4)]);
     expect(q.s.legacy()).toBe(14);
   });
   it('こわれた データは 古い セーブと 同じ あつかい（落ちない）', () => {
@@ -288,8 +292,9 @@ describe('AC28: 保存（1A の 分: わたした 記録・あずかり）', () 
 
 // ---------------------------------------------------------------- AC31: たまる 速さ
 describe('AC31: 1 時間の 見つもり（表から 計算）', () => {
-  it('食事・おふだを 引いても おおばこ 1 回（ねだん）以上', () => {
+  it('食事・おふだを 引いても おおばこ 1 回（ねだん）以上・2 回 未満（1.7）', () => {
     expect(hourEstimate().left).toBeGreaterThanOrEqual(SHOP_BOXES.obako.price);
+    expect(hourEstimate().left).toBeLessThan(2 * SHOP_BOXES.obako.price);
   });
   it('入る 合計は 表の 数から（妖怪 ひき数 × へいきん ＋ 二つ名 ＋ 実績 ＋ めあて）', () => {
     const avg = (DAMA.normal.min + DAMA.normal.max) / 2;
@@ -343,7 +348,7 @@ describe('AC28・AC67（1.6）: さいふの 保存', () => {
     r.joined.v = false;
     expect(r.s.hud(2), '2P が いなければ hud は null').toBeNull();
     r.s.fromYokai({ id: 5, kind: 'karakasa', title: 'none', hit1: true, hit2: true });
-    r.s.fromAchievement({ id: 'a.1', medal: 'gold' }, false);
+    r.s.fromAchievement({ id: achId(4) }, false);
     expect(r.s.give(2, 9)).toEqual({ added: 0, over: 0 });
     expect(r.s.count(2)).toBe(45);
     const q = roundTrip(r);
@@ -411,7 +416,7 @@ describe('AC66: 古い セーブの うつしかえ（1 回 だけ）', () => {
   });
   it('あずかり（legacy）と 実績を わたした 記録は うつしかえで かわらない', () => {
     const r = rig();
-    r.s.deserialize(null, [{ id: 'a', medal: 'gold', unlocked: true, quiet: false }]);
+    r.s.deserialize(null, [{ id: achId(4), unlocked: true, quiet: false }]);
     const lg = r.s.legacy();
     const given = r.s.given();
     r.s.absorb(OLD);

@@ -1,5 +1,6 @@
-import type { MedalTier, YokaiKind, YokaiTitle } from '../contracts';
+import type { YokaiKind, YokaiTitle } from '../contracts';
 import { hashInts } from '../world/gen/random';
+import { damaForAchievement } from './achieveDama';
 import { DAMA, DAMA_HOUR } from './damaTuning';
 
 /**
@@ -22,23 +23,18 @@ export function damaForGashadokuro(): number {
   return DAMA.gashadokuro;
 }
 
-export function damaForMedal(medal: MedalTier): number {
-  return DAMA.medal[medal];
-}
-
 /** 前の セーブで とって ある 実績の 行（あずかりの 計算用） */
 export interface LegacyAch {
   id: string;
-  medal: MedalTier;
   unlocked: boolean;
   /** しずかに とる 実績（数えない） */
   quiet: boolean;
 }
 
-/** 前の セーブの あずかり ＝ とって ある 実績の メダルごとの 数の 合計（しずかな 実績は 0） */
+/** 前の セーブの あずかり ＝ とって ある 実績の 段ごとの 数の 合計（しずかな 実績は 0） */
 export function legacyDama(list: readonly LegacyAch[]): number {
   let sum = 0;
-  for (const a of list) if (a.unlocked && !a.quiet) sum += damaForMedal(a.medal);
+  for (const a of list) if (a.unlocked && !a.quiet) sum += damaForAchievement(a.id);
   return sum;
 }
 
@@ -235,10 +231,10 @@ export class DamaService {
   }
 
   /** 実績を とった。しずかな 実績・もう わたした 実績は 0。参加中の 2 人とも 同じ 数。わたした 数（1 人ぶん）を 返す */
-  fromAchievement(def: { id: string; medal: MedalTier }, silent: boolean): number {
+  fromAchievement(def: { id: string }, silent: boolean): number {
     if (silent || this.givenSet.has(def.id)) return DAMA.quiet;
     this.givenSet.add(def.id);
-    const n = damaForMedal(def.medal);
+    const n = damaForAchievement(def.id);
     this.giveTo(true, this.joined(2), n);
     return n;
   }

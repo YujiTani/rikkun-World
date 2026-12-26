@@ -1,35 +1,36 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openBal } from './helpers/bal';
 import { installFakePads, setFakePad } from './helpers/duoUi';
+import { ACHIEVE_DAMA } from '../src/dama/achieveDama';
 import { DAMA } from '../src/dama/damaTuning';
 
 /**
  * TOWN-1 区切り 1A（docs/design/TOWN-1.md §2.3・§2.4・§4.1・§6.1・§6.2 の AC1・AC2・AC4・AC28）の E2E。実装の 前に 書いた 赤の テスト。
  * 口（仕様 §6.1）: `dama.count(p)`・`dama.give(p, n)`（p ＝ 1 | 2。まだ 無い。実装で `window.__rikkun.dama` に 置く）。
- * 数は 決め打ちせず ゲームに 聞く。ただし ダマの 数の 表（§4.1）は まだ コードに 無いので、実績の メダルごとの 数だけ
- * src/dama/damaTuning.ts の 表 `DAMA` から 読む（1A の 実装で 置きかえ ずみ）。
+ * 数は 決め打ちせず ゲームに 聞く。実績の 数（1.7: むずかしさ 9 段。§4.1）は
+ * src/dama/achieveDama.ts の 表 `ACHIEVE_DAMA`、妖怪の 数は src/dama/damaTuning.ts の 表 `DAMA` から 読む。
  * 進めるのは step の 数。時間（ms）では 合否を 決めない（#255）。
  * ユニットに 回した 物（AC3 いっぱいの とき・AC5 あずかり・AC6 宝箱・AC50 文）は src/**\/*.test.ts（developer が 書く）。
  * 見た目（おめでとう画面の「もらった 数」・図鑑の 文）は UI 検査と オーナー確認。
  */
 
-/** 実績の メダルごとの ようかいダマは 実装の 表（src/dama/damaTuning.ts の DAMA.medal）を 読む */
-const ACH_DAMA: Record<string, number> = DAMA.medal;
+/** 実績の id → ようかいダマの 数（実装の 表 src/dama/achieveDama.ts の ACHIEVE_DAMA から 作る。1.7） */
+const ACH_DAMA: Record<string, number> = Object.fromEntries(ACHIEVE_DAMA.flatMap((t) => t.ids.map((id) => [id, t.dama])));
 const PAD_R2 = 7;
 
 const stepN = (page: Page, n: number) => page.evaluate((n) => (window as any).__rikkun.step(n), n);
 const dama = (page: Page, p: 1 | 2): Promise<number | null> => page.evaluate((p) => (window as any).__rikkun.dama.count(p) as number | null, p);
 
 /**
- * 前に 呼んでから とれた 実績（しずかでない 物）の ようかいダマの 合計（表 DAMA.medal から）。呼ぶと 出来事が 空に なる。
+ * 前に 呼んでから とれた 実績（しずかでない 物）の ようかいダマの 合計（表 ACHIEVE_DAMA から）。呼ぶと 出来事が 空に なる。
  * 新しい 世界で はじめて 妖怪を たおすと 実績（defeat.all.1 など）も いっしょに とれて、§2.4 の とおり ようかいダマが 足される。
  * 妖怪の 分だけを 見る ため、ふえた 数から この 分を ひく（その 間に とれた 実績を 実際に 数える ので 決まった 値）。
  */
 const achDama = (page: Page): Promise<number> =>
-  page.evaluate((medal) => {
+  page.evaluate((table) => {
     const h = (window as any).__rikkun;
     const ids = h.achievements.events().filter((e: any) => e.type === 'unlock' && !e.silent).map((e: any) => e.id as string);
-    return h.achievements.list().filter((a: any) => ids.includes(a.id)).reduce((s: number, a: any) => s + (medal[a.medal] as number), 0);
+    return ids.reduce((s: number, id: string) => s + table[id]!, 0);
   }, ACH_DAMA);
 
 /** 石の ゆかを しいて 妖怪を 1 ひき 置く（うごかない）。id を 返す。1P は ゆかの 西はし（妖怪から とおい） */
@@ -77,7 +78,7 @@ test.describe('TOWN-1 1A ようかいダマ', () => {
     }
   });
 
-  test('AC4: 実績を とると メダルごとの 数が 1P に ふえる。しずかに とる（reset）は 0', async ({ page }) => {
+  test('AC4: 実績を とると 段ごとの 数が 1P に ふえる。しずかに とる（reset）は 0', async ({ page }) => {
     await openBal(page);
     await page.evaluate(() => {
       const h = (window as any).__rikkun;
@@ -90,11 +91,10 @@ test.describe('TOWN-1 1A ようかいダマ', () => {
       h.achievements.record('break:dirt', 100); // どう（1）・ぎん（10）・きん（100）が いっぺんに
       h.step(10);
       const ids = h.achievements.events().filter((e: any) => e.type === 'unlock' && !e.silent).map((e: any) => e.id as string);
-      const medals = h.achievements.list().filter((a: any) => ids.includes(a.id)).map((a: any) => a.medal as string);
-      return { medals, count: h.dama.count(1) as number };
+      return { ids, count: h.dama.count(1) as number };
     });
-    expect(r.medals.length, '3 だん とれた').toBeGreaterThanOrEqual(3);
-    expect(r.count, '合計 ＝ メダルごとの 数の 和').toBe(r.medals.reduce((s: number, m: string) => s + ACH_DAMA[m]!, 0));
+    expect(r.ids.length, '3 だん とれた').toBeGreaterThanOrEqual(3);
+    expect(r.count, '合計 ＝ 実績ごとの 数の 和').toBe(r.ids.reduce((s: number, id: string) => s + ACH_DAMA[id]!, 0));
   });
 });
 
@@ -177,11 +177,10 @@ test.describe('TOWN-1 1A 2 人あそび', () => {
       h.achievements.record('break:dirt', 10); // どう・ぎん
       h.step(10);
       const ids = h.achievements.events().filter((e: any) => e.type === 'unlock' && !e.silent).map((e: any) => e.id as string);
-      const medals = h.achievements.list().filter((a: any) => ids.includes(a.id)).map((a: any) => a.medal as string);
-      return { medals, p1: h.dama.count(1) as number, p2: h.dama.count(2) as number };
+      return { ids, p1: h.dama.count(1) as number, p2: h.dama.count(2) as number };
     });
-    const want = r.medals.reduce((s: number, m: string) => s + ACH_DAMA[m]!, 0);
-    expect(r.medals.length).toBeGreaterThanOrEqual(2);
+    const want = r.ids.reduce((s: number, id: string) => s + ACH_DAMA[id]!, 0);
+    expect(r.ids.length).toBeGreaterThanOrEqual(2);
     expect(r.p1, '1P').toBe(want);
     expect(r.p2, '2P も 同じ').toBe(want);
   });
