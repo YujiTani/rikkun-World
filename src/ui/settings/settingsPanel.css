@@ -378,3 +378,13 @@
   .set-tab { min-height: 44px; padding: 4px 16px; font-size: 24px; }
   .set-help { min-height: 40px; margin: 0 0 4px; }
 }
+/* KIDCTRL-1: 1P/2P の 切りかえと オン・オフの スイッチ */
+.kid-who { display: flex; gap: 8px; margin: 0 0 8px; }
+.kid-who[hidden] { display: none !important; }
+.kid-switches { display: grid; grid-template-columns: 1fr; gap: 8px; margin: 8px 0; }
+.kid-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 20px; }
+.kid-switch .kid-state { min-width: 4em; padding: 4px 12px; border-radius: 999px; background: var(--rk-bg-900, #10141f); }
+.kid-switch[aria-checked='true'] .kid-state {
+  background: var(--rk-accent-grad, linear-gradient(180deg, #ffc83d, #ff8a1f));
+  color: var(--rk-ink, #141414);
+}

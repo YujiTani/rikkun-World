@@ -12,14 +12,21 @@ export function clampLook(v: number): number {
   return Math.min(GAMEPAD_CONFIG.lookMax, Math.max(GAMEPAD_CONFIG.lookMin, stepped));
 }
 
-export function loadGamepadSettings(storage: Storage | null): GamepadSettings {
+/** KIDCTRL-1: `lookKey` を わたすと みる はやさは その キー（人ごと。なければ 既定）。デッドゾーンは 共通の キーから 読む */
+export function loadGamepadSettings(storage: Storage | null, lookKey?: string): GamepadSettings {
+  const shared = readSettings(storage, GAMEPAD_CONFIG.settingsKey);
+  if (!lookKey) return shared;
+  return { deadZone: shared.deadZone, lookSensitivity: readSettings(storage, lookKey).lookSensitivity };
+}
+
+function readSettings(storage: Storage | null, key: string): GamepadSettings {
   const base: GamepadSettings = {
     deadZone: GAMEPAD_CONFIG.deadZone,
     lookSensitivity: GAMEPAD_CONFIG.lookSensitivity,
   };
   if (!storage) return base;
   try {
-    const raw = storage.getItem(GAMEPAD_CONFIG.settingsKey);
+    const raw = storage.getItem(key);
     if (!raw) return base;
     const o = JSON.parse(raw) as Partial<GamepadSettings>;
     return {
@@ -31,12 +38,14 @@ export function loadGamepadSettings(storage: Storage | null): GamepadSettings {
   }
 }
 
-export function saveGamepadSettings(storage: Storage | null, s: GamepadSettings): void {
+/** `lookKey` を わたすと みる はやさだけを その キーへ（共通の キーは かえない） */
+export function saveGamepadSettings(storage: Storage | null, s: GamepadSettings, lookKey?: string): void {
   if (!storage) return;
   try {
+    const lookSensitivity = clampLook(s.lookSensitivity);
     storage.setItem(
-      GAMEPAD_CONFIG.settingsKey,
-      JSON.stringify({ deadZone: clampDead(s.deadZone), lookSensitivity: clampLook(s.lookSensitivity) }),
+      lookKey ?? GAMEPAD_CONFIG.settingsKey,
+      JSON.stringify(lookKey ? { lookSensitivity } : { deadZone: clampDead(s.deadZone), lookSensitivity }),
     );
   } catch {
     /* quota */

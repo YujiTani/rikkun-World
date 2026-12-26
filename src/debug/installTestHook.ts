@@ -26,6 +26,7 @@ import { createSaveHook } from '../save';
 import { colKey } from '../world/stream/ring';
 import { createWorkHook } from '../debug/workHook';
 import { installTestHook, type TestHookGroups, withSpriteDoll } from '../debug/testHook';
+import type { KidControls } from '../input/kidControls';
 import { waterSettings } from '../world/render/waterWave';
 import { createSettingsHook } from '../game/settings';
 import { createInputHook } from '../input';
@@ -332,6 +333,7 @@ export function installGameHook(deps: WiredVendors): void {
       get: () => ({ ...lockHook.get(), ...book.state() }),
     },
     input: createInputHook(game.input, look as unknown as { push(dx: number, dy: number): void }, wheel),
+    controls: { get: (who: 1 | 2) => ({ ...deps.kidControls.get(who) }), set: (who: 1 | 2, partial: Partial<KidControls>) => deps.kidControls.set(who, partial) },
     gamepad: gamepadApi
       ? {
           injectPad: (pad: Gamepad | null) => gamepadApi!.injectPad(pad),
@@ -343,7 +345,7 @@ export function installGameHook(deps: WiredVendors): void {
           binds: () => gamepadApi!.reader.getBinds(),
           lastInput: () => gamepadApi!.reader.getLastInput(),
           setLastInput: (k: 'gamepad' | 'keyboard' | 'mouse') => (k === 'gamepad' ? gamepadApi!.reader.noteGamepad() : k === 'mouse' ? gamepadApi!.reader.noteMouse() : gamepadApi!.reader.noteKeyboard()),
-          settings: () => gamepadApi!.reader.getSettings(),
+          settings: (who?: 1 | 2) => (who === 2 ? gamepadApi!.router.reader2 : gamepadApi!.reader).getSettings(),
         }
       : null,
     duo: Object.assign(duo, deps.vendorHook.duo), // TOWN-1 1E: durability・setDurability

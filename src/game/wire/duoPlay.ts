@@ -298,6 +298,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     });
     const farm = wireDuoFarm({ deps, inventory: p2.inventory, vitals: combat, target: () => dig.target(), playing: () => c.lock.playInputEnabled() });
     const dig = createP2Dig({
+      controls: c.deps.kidControls.get(2),
       world,
       p2,
       actions: c.actions,

@@ -10,6 +10,8 @@ export function wireGamepad(opts: {
   game: Game;
   lock: LockController;
   mouseLook: MouseLook;
+  /** KIDCTRL-1: マウスの はやさの 倍率 */
+  mouseScale: () => number;
   actions: ActionState;
   /** もちものなどが開いているか */
   menuOpen: () => boolean;
@@ -20,7 +22,7 @@ export function wireGamepad(opts: {
 }) {
   const padLook = new AlwaysLook();
   const padLook2 = new AlwaysLook(); // COOP-1: 2P の 右スティック
-  const look = new CombinedLook(opts.mouseLook, padLook);
+  const look = new CombinedLook(opts.mouseLook, padLook, opts.mouseScale);
   const slots = new PlayerInputSlots(opts.actions, 1); // slot 0 = 1P（キー・マウスと 同じ）、slot 1 = 2P（COOP-1）
   // COOP-1: パッドは ルーターが 1P・2P に 振り分ける。1P の 読み（reader）は 今までと 同じ
   // 「つかう コントローラー」は いつも つかえる（保存を 読む。作業 3d・AC65）

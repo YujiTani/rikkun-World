@@ -7,6 +7,7 @@
  */
 import type { ActionState } from '../actions';
 import { GamepadReader } from './reader';
+import { GAMEPAD_CONFIG } from './config';
 import { detectMappingKind, faceTable } from './mapping';
 import { readPadChoice, writePadChoice, type PadChoice } from './padChoice';
 
@@ -76,7 +77,7 @@ export class DuoPadRouter {
     this.choiceStorage = opts.choiceStorage ?? null;
     this.saved = readPadChoice(this.choiceStorage);
     this.reader1 = new GamepadReader(opts.p1, opts.look1, opts.storage);
-    this.reader2 = new GamepadReader(opts.p2, opts.look2, opts.storage);
+    this.reader2 = new GamepadReader(opts.p2, opts.look2, opts.storage, undefined, GAMEPAD_CONFIG.lookKey2);
     this.reader1.getPads = () => this.windowOf(this.view1, this.p1, true);
     this.reader2.getPads = () => this.windowOf(this.view2, this.p2, false);
   }

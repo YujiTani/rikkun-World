@@ -108,8 +108,8 @@ export interface TestHook {
     /** KIDCTRL-1: who を 省くと 1P */
     settings(who?: 1 | 2): { deadZone: number; lookSensitivity: number };
   } | null;
-  /** KIDCTRL-1（#507）: 人ごとの 操作の 設定（型は src/input/kidControls.ts の KidControls）。set は せってい画面と 同じ 保存を 通す。つないだら 必須に して TestHookGroups にも 足す */
-  controls?: {
+  /** KIDCTRL-1（#507）: 人ごとの 操作の 設定（型は src/input/kidControls.ts の KidControls）。set は せってい画面と 同じ 保存を 通す */
+  controls: {
     get(who: 1 | 2): { alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean };
     set(who: 1 | 2, partial: Partial<{ alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean }>): void;
   };
@@ -250,7 +250,7 @@ declare global {
   }
 }
 
-export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
+export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'controls' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
 
 export function installTestHook(game: Game, overlay: PerfOverlay, isReady: () => boolean, groups: TestHookGroups, clock: FrameClock = 'time'): void {
   window.__rikkun = {

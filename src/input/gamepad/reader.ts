@@ -57,11 +57,13 @@ export class GamepadReader {
     private readonly look: { push(dx: number, dy: number): void },
     private readonly storage: Storage | null,
     settings?: Partial<GamepadSettings>,
+    /** KIDCTRL-1: みる はやさを 人ごとに 保存する キー（2P。省くと 共通の キー） */
+    private readonly lookKey?: string,
   ) {
     this.binds = loadBinds(storage);
     this.bindsSaved = hasSavedBinds(storage);
     this.calib = loadCalib(storage);
-    const stored = loadGamepadSettings(storage);
+    const stored = loadGamepadSettings(storage, lookKey);
     this.settings = {
       deadZone: settings?.deadZone ?? stored.deadZone,
       lookSensitivity: settings?.lookSensitivity ?? stored.lookSensitivity,
@@ -94,7 +96,7 @@ export class GamepadReader {
   setSettings(s: Partial<GamepadSettings>): void {
     if (s.deadZone !== undefined) this.settings.deadZone = Math.min(0.5, Math.max(0.05, s.deadZone));
     if (s.lookSensitivity !== undefined) this.settings.lookSensitivity = clampLook(s.lookSensitivity);
-    saveGamepadSettings(this.storage, this.settings);
+    saveGamepadSettings(this.storage, this.settings, this.lookKey);
   }
 
   getCalib(): Calib {

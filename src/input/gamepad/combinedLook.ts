@@ -7,6 +7,8 @@ export class CombinedLook implements LookSource {
   constructor(
     private readonly a: PushLook,
     private readonly b: PushLook,
+    /** KIDCTRL-1: a（マウス）だけに かける 倍率（マウスの はやさ） */
+    private readonly scaleA: () => number = () => 1,
   ) {}
   /** テスト窓口 input.look 用（マウス側へ） */
   push(dx: number, dy: number): void {
@@ -15,6 +17,7 @@ export class CombinedLook implements LookSource {
   consume(): { dx: number; dy: number } {
     const x = this.a.consume();
     const y = this.b.consume();
-    return { dx: x.dx + y.dx, dy: x.dy + y.dy };
+    const k = this.scaleA();
+    return { dx: x.dx * k + y.dx, dy: x.dy * k + y.dy };
   }
 }

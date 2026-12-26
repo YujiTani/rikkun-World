@@ -343,7 +343,10 @@ export function wireDuo(deps: WiredLoop) {
   });
 
   function controller2(): PlayerController {
-    ctl2 ??= new PlayerController(world, p2Actions, gamepadApi.look2, lock2, () => ({ ...joinSpot(), yawDeg: controller.state.yawDeg, pitchDeg: 0 }));
+    if (!ctl2) {
+      ctl2 = new PlayerController(world, p2Actions, gamepadApi.look2, lock2, () => ({ ...joinSpot(), yawDeg: controller.state.yawDeg, pitchDeg: 0 }));
+      ctl2.controls = deps.kidControls.get(2);
+    }
     return ctl2;
   }
 

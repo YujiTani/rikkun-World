@@ -516,6 +516,7 @@ export function wireFighters(deps: WiredWeapons) {
       ofuda: { use: (who) => shared.vendors?.ofuda.use(who) }, // TOWN-1 1E: かえりの おふだ
     },
   );
+  dig.controls = deps.kidControls.get(1);
   hammer = createHammerSystem({
     world,
     yokai: yokaiOf1,

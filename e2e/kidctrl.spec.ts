@@ -106,6 +106,8 @@ const reachable = (page: Page, start: string) =>
       if (id) ids.push(id);
       const dirs = el.closest('[data-slider-row]') ? ['focusUp', 'focusDown'] : ['focusUp', 'focusDown', 'focusLeft', 'focusRight'];
       for (const d of dirs) {
+        // タブは フォーカスで 中身が かわる（今の 決まり）。ほかの タブを 通った あとは もとの タブの 中身に もどして から 見る
+        document.querySelector<HTMLElement>(`[data-testid="${start}"]`)!.click();
         el.focus();
         h.step(1);
         h.input.press(d);

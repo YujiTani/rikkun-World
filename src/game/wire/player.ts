@@ -25,6 +25,7 @@ import { ruby } from '../../ui/text';
 import { isBodyPlaceable } from '../../save';
 import { bindKeyboardAndMouse } from '../../input/actions';
 import { wireGamepad } from './gamepad';
+import { KidControlsStore, mouseLookScale } from '../../input/kidControls';
 import { createGameModal } from './modalTick';
 import { createBookInput } from './modalOwner';
 import { LockController, WheelAccumulator, MouseLook, bindPointerLock } from '../../input';
@@ -90,10 +91,13 @@ export function wireInput(deps: WiredRender) {
   });
   startPlan.close(); // スタートメニューを 消す（今の「じゅんびちゅう」→「あそぼう」の 案内画面へ）
   const settingsGate = { open: () => false };
+  // KIDCTRL-1: 人ごとの 操作の 設定（1P の 体・ほる 係は ここの 物を 参照する。2P は wire/duo・duoPlay）
+  const kidControls = new KidControlsStore(typeof localStorage !== 'undefined' ? localStorage : null);
   gamepadApi = wireGamepad({
     game,
     lock,
     mouseLook,
+    mouseScale: () => mouseLookScale(kidControls.get(1)),
     actions: game.input,
     menuOpen: () => {
       const settingsOn = settingsGate.open();
@@ -126,6 +130,7 @@ export function wireInput(deps: WiredRender) {
   const settingsUi = createSettingsPanel(
     {
       reader: gamepadApi.reader,
+      controls: kidControls,
       audio: audioSettings,
       fx: FX_SETTINGS,
       onAudio: () => audioSync(),
@@ -190,7 +195,7 @@ export function wireInput(deps: WiredRender) {
     if (mode !== 'guide' && settingsUi.isOpen()) settingsUi.close();
   }
   return {
-    lock, wheel, look, pointerLock, book, playOverlay, audioStep, gamepadApi,
+    lock, wheel, look, pointerLock, book, playOverlay, audioStep, gamepadApi, kidControls,
     setTitleReturn(fn: () => Promise<'reload' | 'stay'>) {
       goTitle = fn;
     },
@@ -218,6 +223,7 @@ export function wirePlayer(deps: WiredInput) {
     return { ...sp, y, pitchDeg: START_PITCH_DEG };
   };
   const controller = new PlayerController(world, game.input, look, lock, startPoint);
+  controller.controls = deps.kidControls.get(1);
   deps.water.setFocus(() => controller.state.position); // MAGMA-SPAWN: 遠い わきどころは 休む
   deps.water.setSound(createLiquidSounds(deps.fxSound, () => game.tick, (at) => nearestEar(controller.state.position, shared.duoMate()?.position ?? null, at))); // WAKIDOKORO §11。COOP-1 3c: 2P が いれば 近い 方の 人から の 距離
   shared.controller = controller;
