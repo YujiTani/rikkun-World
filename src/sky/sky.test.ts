@@ -85,6 +85,29 @@ describe('Sky', () => {
     expect([scene.fog!.near, scene.fog!.far]).toEqual([SCENERY_CONFIG.fogNear, SCENERY_CONFIG.fogFar]);
     expect(sky.sun.visible).toBe(true);
   });
+  it('PERF-DUO-1 D2: かすみは えらんだ 距離（near は 半分。ただし 40 まで）。夜は そこへ 1/3 を 1 回だけ', () => {
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x8fd3ff, 40, 80);
+    const time = new TimeOfDayImpl();
+    let view = 80;
+    const sky = new Sky({ scene, time, timeSettings: time.settings, lighting: new Lighting(), viewFar: () => view });
+    const cam = new THREE.PerspectiveCamera();
+    const fog = scene.fog as THREE.Fog;
+    time.set(0);
+    sky.update(cam);
+    expect([fog.near, fog.far]).toEqual([40, 80]);
+    for (const v of [32, 48, 64, 96]) {
+      view = v;
+      sky.applyFog(); // 世界が 止まって いる 間も すぐ 効く
+      expect([fog.near, fog.far]).toEqual([Math.min(v / 2, 40), v]);
+    }
+    view = 48;
+    time.set(60000);
+    sky.update(cam);
+    sky.applyFog();
+    expect(fog.near).toBeCloseTo(24 / 3, 6);
+    expect(fog.far).toBeCloseTo(48 / 3, 6);
+  });
   it('おひさま は東から西へ。おつきさま は よる', () => {
     const s = new TimeOfDayImpl().settings;
     expect(sunMoonPose(0, s).sun.angle).toBe(0);

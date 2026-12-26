@@ -36,7 +36,7 @@ describe('せっていの ヘルプの文', () => {
   });
 
   it('GFX-1: 「がめん」タブの ボタンの 説明が ぜんぶ ある', () => {
-    for (const k of ['tabScreen', 'gfxWeight_xlight', 'gfxWeight_light', 'gfxWeight_normal', 'gfxWeight_fine', 'gfxMore', 'gfxShadow', 'gfxRes', 'gfxMicro']) {
+    for (const k of ['tabScreen', 'gfxWeight_min', 'gfxWeight_xlight', 'gfxWeight_light', 'gfxWeight_normal', 'gfxWeight_fine', 'gfxMore', 'gfxShadow', 'gfxRes', 'gfxMicro', 'gfxPaint', 'gfxView', 'gfxAuto']) {
       expect(helpFor(`ui:${k}`), k).toBeTruthy();
     }
   });

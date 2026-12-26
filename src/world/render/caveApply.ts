@@ -4,6 +4,9 @@ import { SEALS } from '../voxelColumn';
 import {
   CaveSearch, CLOSED_GRAPH, OPEN_GRAPH, buildFaceGraph, type CaveStats, type Projected,
 } from './caveCull';
+import { viewFarOf } from './config';
+import { FarCull } from './farCull';
+import type { WorldRenderConfig } from './rendererTypes';
 import { CLS_AIR, CLS_HIDDEN, type Cls, type ColState, type SecState } from './sectionState';
 
 /** セクションの 面の つながりを 作り直す（メッシュを 作るとき。中身が 同じなら 空気・ふさがった は 表を 見ない） */
@@ -39,6 +42,8 @@ export class CaveView {
   private poseEpoch = -1;
   /** いま かくしている セクション（withAll で 一時 見せて、また かくす） */
   private readonly hid: SecState[] = [];
+  /** どこまで みえるか より 先を かくす（PERF-DUO-1 D） */
+  private readonly far = new FarCull();
   private readonly project = (x: number, y: number, z: number, out: Projected): void => {
     this.q.set(x, y, z, 1).applyMatrix4(this.viewProj);
     // カメラは −Z を 向く。映る 側は clip の w が 正
@@ -54,8 +59,15 @@ export class CaveView {
     return this.search.stats();
   }
 
-  apply(cols: ReadonlyMap<number, ColState>, world: ArrayVoxelWorld, cam: PerspectiveCamera, epoch: number): CaveStats {
+  /** config の どこまで みえるか・太陽と 月は、地下の さがしを しなおさない コマでも 効かせる */
+  apply(cols: ReadonlyMap<number, ColState>, world: ArrayVoxelWorld, cam: PerspectiveCamera, epoch: number, config: WorldRenderConfig): CaveStats {
     cam.updateMatrixWorld();
+    const stats = this.applyCave(cols, world, cam, epoch);
+    this.far.apply(cols, cam, viewFarOf(config), config.skyDiscs, stats);
+    return stats;
+  }
+
+  private applyCave(cols: ReadonlyMap<number, ColState>, world: ArrayVoxelWorld, cam: PerspectiveCamera, epoch: number): CaveStats {
     this.viewProj.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     const e = this.viewProj.elements;
     let same = this.poseOk && this.poseEpoch === epoch;
@@ -106,10 +118,12 @@ export class CaveView {
   withAll<T>(fn: () => T): T {
     const hid = this.hid;
     for (let i = 0; i < hid.length; i++) this.setShow(hid[i]!, true);
+    this.far.restore();
     try {
       return fn();
     } finally {
       for (let i = 0; i < hid.length; i++) this.setShow(hid[i]!, false);
+      this.far.conceal();
     }
   }
 

@@ -82,3 +82,19 @@ describe('beforePane・afterPane は (カメラ, 持ち主, 区画の 矩形) �
     expect(calls[0]!.pane).toEqual({ x: 0, y: 0, w: W, h: H });
   });
 });
+
+describe('PERF-DUO-1 D2 2 人の かすみは 小さい 方', () => {
+  function fogSeen(near: number, far: number, fogFar: number | null): [number, number] {
+    const scene = new THREE.Scene();
+    const fog = new THREE.Fog(0, near, far);
+    scene.fog = fog;
+    let seen: [number, number] = [0, 0];
+    const vr = new DuoViewRenderer(fakeRenderer(1280, 800), scene, new THREE.PerspectiveCamera(), () => (seen = [fog.near, fog.far]), () => {});
+    vr.render({ rc: viewRects('split', 'split', 1, 1280, 800), fogFar });
+    expect([fog.near, fog.far]).toEqual([near, far]);
+    return seen;
+  }
+  it('どこまで 32 は 輪の 範囲（80）より 小さい → 32 の まま', () => expect(fogSeen(16, 32, 80)).toEqual([16, 32]));
+  it('どこまで 96 は 輪の 範囲（80）に おさえる', () => expect(fogSeen(48, 96, 80)).toEqual([40, 80]));
+  it('輪が 1 つ（null）は そのまま', () => expect(fogSeen(24, 48, null)).toEqual([24, 48]));
+});

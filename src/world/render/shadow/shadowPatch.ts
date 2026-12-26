@@ -5,6 +5,8 @@ import { SHADOW_DERIV_NORMAL, SHADOW_FRAG_PARS, SHADOW_VARYINGS, createShadowUni
 
 export const shadowPatch = {
   active: false,
+  /** 作った あと「かげ」が オンか（ShadowSystem.enabled と 同じ。箱の段の 軽い 塗り方が 見る） */
+  on: true,
   uniforms: createShadowUniforms(),
 };
 

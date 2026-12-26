@@ -51,7 +51,7 @@ test.describe('START-1 画面の つなぎ（AC8・AC9）', () => {
     expect(st).toMatchObject({ shown: true, screen: 'menu', continue: null, checking: false, char: 'girl', weight: 'light' }); // GFX-1: 保存が なければ かるい
 
     const text = noSpace((await tid(page, 'start-menu').textContent()) ?? '');
-    for (const w of ['りっくんワールド', 'つづきから', 'はじめから', 'キャラ', 'おんなのこ', 'おとこのこ', 'おもさ', 'とてもかるい', 'かるい', 'ふつう', 'きれい']) {
+    for (const w of ['りっくんワールド', 'つづきから', 'はじめから', 'キャラ', 'おんなのこ', 'おとこのこ', 'おもさ', 'いちばんかるい', 'とてもかるい', 'かるい', 'ふつう', 'きれい']) {
       expect(text, w).toContain(w);
     }
     expect(await isDisabled(page, 'start-continue')).toBe(true);
@@ -59,7 +59,7 @@ test.describe('START-1 画面の つなぎ（AC8・AC9）', () => {
 
     // えらんでいる 方だけ aria-pressed=true（はじめ: 女の子・かるい。GFX-1）
     expect([await isPressed(page, 'start-char-girl'), await isPressed(page, 'start-char-boy')]).toEqual([true, false]);
-    expect([await isPressed(page, 'start-weight-xlight'), await isPressed(page, 'start-weight-light'), await isPressed(page, 'start-weight-normal'), await isPressed(page, 'start-weight-fine')]).toEqual([false, true, false, false]);
+    expect([await isPressed(page, 'start-weight-min'), await isPressed(page, 'start-weight-xlight'), await isPressed(page, 'start-weight-light'), await isPressed(page, 'start-weight-normal'), await isPressed(page, 'start-weight-fine')]).toEqual([false, false, true, false, false]); // PERF-DUO-1: 先頭は いちばん かるい
 
     // 1 枚目で 数字キーは 何もしない
     await page.keyboard.press('5');
@@ -69,7 +69,7 @@ test.describe('START-1 画面の つなぎ（AC8・AC9）', () => {
     await tid(page, 'start-char-boy').click();
     await tid(page, 'start-weight-xlight').click();
     expect([await isPressed(page, 'start-char-girl'), await isPressed(page, 'start-char-boy')]).toEqual([false, true]);
-    expect([await isPressed(page, 'start-weight-xlight'), await isPressed(page, 'start-weight-light'), await isPressed(page, 'start-weight-normal'), await isPressed(page, 'start-weight-fine')]).toEqual([true, false, false, false]);
+    expect([await isPressed(page, 'start-weight-min'), await isPressed(page, 'start-weight-xlight'), await isPressed(page, 'start-weight-light'), await isPressed(page, 'start-weight-normal'), await isPressed(page, 'start-weight-fine')]).toEqual([false, true, false, false, false]);
     expect(await startState(page)).toMatchObject({ char: 'boy', weight: 'xlight' });
 
     // Enter で 選択中の ボタン（はじめから）→ 2 枚目

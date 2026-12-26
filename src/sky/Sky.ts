@@ -17,6 +17,8 @@ export interface SkyDeps {
   light?: WorldLight;
   /** 人形の足もと（light と一緒に渡す） */
   focus?: () => { x: number; y: number; z: number };
+  /** どこまで みえるか（かすみの far、ブロック）。無ければ SCENERY_CONFIG.fogFar */
+  viewFar?: () => number;
 }
 
 /**
@@ -62,12 +64,8 @@ export class Sky {
     (scene.background as THREE.Color).copy(this.bg);
     if (scene.fog) {
       scene.fog.color.copy(this.bg);
-      if (scene.fog instanceof THREE.Fog) {
-        const k = 1 + (SCENERY_CONFIG.nightFogMul - 1) * nt;
-        scene.fog.near = SCENERY_CONFIG.fogNear * k;
-        scene.fog.far = SCENERY_CONFIG.fogFar * k;
-      }
     }
+    this.applyFog();
     // ブロック以外の景色（海など）は、空の下の明るさ（夜の倍率つき）。人形は足もとの光
     const outdoor = skyBrightness(LIGHT_CONFIG.maxLevel, darken);
     let doll = time.dollBrightness();
@@ -82,6 +80,17 @@ export class Sky {
     const pose = sunMoonPose(time.dayTick(), timeSettings);
     this.place(this.sun, pose.sun, camera);
     this.place(this.moon, pose.moon, camera);
+  }
+
+  /** かすみの 近さ: far = どこまで みえるか、near は その 半分（40 / 80 の 比。40 まで）。夜は nightFogMul を かける。世界が 止まって いる 間の コマでも 呼ぶ */
+  applyFog(): void {
+    const fog = this.d.scene.fog;
+    if (!(fog instanceof THREE.Fog)) return;
+    const k = 1 + (SCENERY_CONFIG.nightFogMul - 1) * skyDarkness.night;
+    const far = this.d.viewFar?.() ?? SCENERY_CONFIG.fogFar;
+    // near は far の 半分。ただし 80 より 遠くを えらんでも 40 より 先には しない
+    fog.near = Math.min(far, SCENERY_CONFIG.fogFar) * (SCENERY_CONFIG.fogNear / SCENERY_CONFIG.fogFar) * k;
+    fog.far = far * k;
   }
 
   private place(mesh: THREE.Mesh, pose: { visible: boolean; angle: number }, camera: THREE.Camera): void {
