@@ -247,6 +247,7 @@ export class DuoPadRouter {
     this.reader1.setIgnoreStart(picking);
     this.reader2.setIgnoreStart(picking);
     this.assign(pads);
+    this.keyboardBackIfNoPads(pads);
     this.reader1.poll(nowMs);
     this.out.joinRequested = false;
     this.askedBy = NONE;
@@ -298,6 +299,13 @@ export class DuoPadRouter {
     } finally {
       this.cache = null;
     }
+  }
+
+  /** #507: 2P が キーボードの あいだに パッドが 全部 ぬけたら、キーボードを 1P に もどして 保存する。パッドの ない 2P は つなぎ直し待ち */
+  private keyboardBackIfNoPads(pads: Pads): void {
+    if (this.keyboardOwner() !== 2 || pads.some(connected)) return;
+    this.setKeyboardSide(1);
+    if (this.p2 < 0) this.lost = true;
   }
 
   private loseP2(): void {

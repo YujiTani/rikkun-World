@@ -495,6 +495,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     fillHintCtx(hintIn.ctx, tool, l.dig.carryProgress(), animals.carrying(2) !== null); // だっこの わ・だっこ中（1P の step.ts と 同じ 形。5f-1 × 5c）
     hintIn.hintOn = deps.hintSettings.actionHint;
     hintIn.playing = playing;
+    hintIn.keyboard = deps.gamepadApi.router.keyboardOwner();
     hintIn.down = l.life.down;
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();

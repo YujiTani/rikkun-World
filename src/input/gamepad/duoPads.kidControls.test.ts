@@ -117,3 +117,37 @@ describe('CC2: ルーター', () => {
     expect(make(m.storage).router.keyboardSide()).toBe(2);
   });
 });
+
+describe('2P が キーボードの あいだに パッドが 全部 ぬけた（#507）', () => {
+  function keyboard2P() {
+    const m = make();
+    m.router.setKeyboardSide(2);
+    m.router.setJoined(true);
+    m.router.poll(0);
+    return m;
+  }
+
+  it('キーボードは 1P に もどる（保存も）。2P は つなぎ直し待ち', () => {
+    const m = keyboard2P();
+    expect(m.router.keyboardOwner()).toBe(2);
+    m.set();
+    m.router.poll(16);
+    expect(m.router.keyboardOwner()).toBe(1);
+    expect(readKeyboardSide(m.storage)).toBe(1);
+    expect(m.router.padLost()).toBe(true);
+  });
+
+  it('世界が 止まって いる あいだ（せってい画面）でも もどる', () => {
+    const m = keyboard2P();
+    m.set();
+    m.router.poll(16, false);
+    expect(readKeyboardSide(m.storage)).toBe(1);
+  });
+
+  it('1 本でも のこって いれば かわらない', () => {
+    const m = keyboard2P();
+    m.set(fakePad(0));
+    m.router.poll(16);
+    expect(m.router.keyboardOwner()).toBe(2);
+  });
+});

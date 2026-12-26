@@ -19,9 +19,9 @@
 | `DigSystemImpl` | `controls: Pick<KidControls, 'digNoRepress'>`（既定 false。2P の ほる 係にも） |
 | `CameraRig` | `controls: Pick<KidControls, 'bowFirstPerson'>`（既定 false）。引いて いる 間は カメラと `aimOrigin` が 目、人形・板は かくす |
 | `p2CameraPose`（`duo/p2Pose.ts`） | 8 つ目の 引数 `firstPerson = false` |
-| `padChoice.ts` | `p1`・`p2` に `'keyboard'` も（`number \| 'keyboard' \| null`）。`decidePadChoice(cur, who, 'keyboard', connected)`、当てられない ときは `refused: true`（choice は そのまま）。`keyboardOwner(choice, joined): 1 \| 2`（joined かつ `p2 === 'keyboard'` の ときだけ 2）。読む ときは 両方 keyboard・`p1: null` ＋ `p2: 'keyboard'` は こわれた 値 |
-| `DuoPadRouter` | `setChoice` が `'keyboard'` を 受ける / `keyboardOwner()` / 2P が キーボードの ときは 2P の パッドを さがさない（`padIndex(2)` null・`padLost` false） / `reader1`・`reader2` の みる はやさは 別々に 保存 |
-| `PadPicker` | `start(who, 'keyboard')`（＋ なしで すぐ 決まる）/ `keyboard(who): { chosen: boolean }`（chosen = キーボードの 持ち主: `p2 === 'keyboard'` なら 2P、ほかは 1P。1P の 行は パッドと いっしょに 光って よい） / `PadPickerHost.join?(): void`（2P を 決めた とき・もう 決まって いる 2P の 物を おした とき）/ notice `'needPad'` |
+| `padChoice.ts` | パッドの えらび（`p1`・`p2`）は 番号か null の まま。キーボードの 持ち主は 別の 値 `PlayerSide`（1 \| 2。`KEYBOARD_SIDE_KEY = 'rikkun.duo.keyboard.v1'`、なし・こわれた → 1）。`readKeyboardSide`・`writeKeyboardSide`・`decideKeyboard(choice, who, connected)`（当てられない ときは `refused: true`、choice は そのまま）・`keyboardOwner(side, joined): 1 \| 2`（joined かつ side が 2 の ときだけ 2） |
+| `DuoPadRouter` | `keyboardSide()`・`setKeyboardSide(side)` / `keyboardOwner()` / 2P が キーボードの あいだに パッドが 全部 ぬけたら 持ち主を 1P に もどして 保存 / 2P が キーボードの ときは 2P の パッドを さがさない（`padIndex(2)` null・`padLost` false） / `reader1`・`reader2` の みる はやさは 別々に 保存 |
+| `PadPicker` | `start(who, 'keyboard')`（＋ なしで すぐ 決まる）/ `keyboard(who): { chosen: boolean }`（chosen = キーボードの 持ち主の 値が その 人。`PadPickerHost.keyboardSide`・`setKeyboardSide`。1P の 行は パッドと いっしょに 光って よい） / `PadPickerHost.join?(): void`（2P を 決めた とき・もう 決まって いる 2P の 物を おした とき）/ notice `'needPad'` |
 | `UI_HELP`（`helpText.ts`） | `tabMove`・`kidWho`・`kidAlwaysRun`・`kidDigNoRepress`・`kidAutoJump`・`kidInvertX`・`kidInvertY`・`kidMouseSpeed`・`kidBowFirstPerson`・`useKeyboard`・`useNeedPad`。`useRowP1`・`useRowP2`（どちらも「キーボード」に ふれる。「いつも 1P」は 言わない）。`use-note` の ふだんの 文も 直す |
 | `window.__rikkun` | `controls.get(who)`・`controls.set(who, partial)`（型は `testHook.ts` に `controls?` で 足した。つないだら 必須に して `TestHookGroups` にも）/ `gamepad.settings(who?)` |
 
@@ -36,7 +36,9 @@
 ## 決めた 動き
 
 - せっていの 画面で 2P を 決めた ときだけ 参加する。`duo.setPadChoice`（テストの 口）と 起動の 読みこみでは 参加しない（今の E2E の まま）。
-- 2P が ぬけたら、えらびが キーボードの ままでも キー・マウスは 1P に もどる。
+- 2P が ぬけたら、持ち主の 値が 2 の ままでも キー・マウスは 1P に もどる。
+- 2P が キーボードで 2P の 画面が 開いて いる あいだは 矢印＝十字、Enter＝けってい、Esc＝とじる（`MENU_KEY_BINDINGS`・`bindKeyboardAndMouse` の `menuKeys`）。
+- 2P が キーボードの あいだ、2P の 操作の 絵と 文は キーボード・マウス、1P は パッド。
 - 2P の 弓の 一人称でも、**1P の 半分では 2P の 体が 見える**。1P の 弓の 一人称でも **2P の 半分では 1P の 体が 見える**（テストは 無い。区画ごとの 出し入れで 気を つける）。
 
 ## AC と テストの 対応

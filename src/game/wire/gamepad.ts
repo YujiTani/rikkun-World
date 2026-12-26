@@ -36,7 +36,7 @@ export function wireGamepad(opts: {
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
   const router = new DuoPadRouter({ p1: slots.get(0), p2: slots.get(1), look1: padLook, look2: padLook2, storage, choiceStorage: storage });
   const reader = router.reader1;
-  setPadSource(padSourceOf(reader, router.reader2)); // 画面の 操作の 名前（コントローラーなら PS）
+  setPadSource(padSourceOf(reader, router.reader2, owner)); // 画面の 操作の 名前（コントローラーなら PS）
   router.bootstrap();
   opts.lock.setPadActive(reader.hasPad());
 

@@ -60,7 +60,9 @@ export function wireInput(deps: WiredRender) {
   const wheel = new WheelAccumulator(keys, mouseEnabled);
   // 本（BOOK-1）が 出ている間だけ Backspace を 止める（ブラウザの「前のページへ」にならないように）
   let bookRef: Book | null = null;
-  bindKeyboardAndMouse(window, keys, wheel, { preventExtra: () => bookRef?.active() === true });
+  // #507: 2P が キーボードで 2P の 画面が 開いて いる あいだ、矢印は パッドの 十字と 同じ
+  const menuKeys = (): boolean => keyOwner() === 2 && gamepadApi?.duo.menuOpen2() === true;
+  bindKeyboardAndMouse(window, keys, wheel, { preventExtra: () => bookRef?.active() === true, menuKeys });
   window.addEventListener('blur', () => game.input.releaseAll()); // keys.releaseAll は キーの 分だけ。ほかの 画面へ 行ったら 1P は 全部 はなす（今までと 同じ）
   const mouseLook = new MouseLook({
     locked: () => lock.locked(),

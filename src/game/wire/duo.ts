@@ -85,6 +85,7 @@ export function wireDuo(deps: WiredLoop) {
     w2: () => w2,
     binds1: () => router.reader1.getBinds(),
     binds2: () => router.reader2.getBinds(),
+    keyboardOwner: () => router.keyboardOwner(),
   });
   shared.p2ShowSignal = (kind) => aim.notice2.showSignal(kind);
   ui.showName2 = (text) => aim.notice2.showName(text); // 2P の ホットバーの えらんだ 名前（2P の 半分。COOP-1 5f-2 #22a）

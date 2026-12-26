@@ -67,7 +67,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   const reader = deps.gamepadApi.reader;
   let lastPad: HintPad | null = null;
   const updateHint1Pad = (): void => {
-    const pad = padOf(1, false, reader.hasPad() ? 0 : null, reader.getLastInput());
+    const pad = padOf(1, false, reader.hasPad() ? 0 : null, reader.getLastInput(), deps.gamepadApi.router.keyboardOwner());
     if (pad !== lastPad) {
       lastPad = pad;
       actionHint.setPad(pad);

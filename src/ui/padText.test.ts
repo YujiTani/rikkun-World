@@ -117,4 +117,10 @@ describe('だれの 表示か', () => {
     last = 'mouse';
     expect(textFor(how, of(2))).toBe('R1 で おく');
   });
+
+  it('2P が キーボードの あいだは 2P が キーの 名前、1P は パッドの 名前（#507）', () => {
+    const kb = padSourceOf({ getLastInput: () => 'keyboard', peekBinds: () => binds1 }, { peekBinds: () => binds2 }, () => 2);
+    expect(textFor(how, kb(2))).toBe(how);
+    expect(textFor(how, kb(1))).toBe('L2 で おく');
+  });
 });

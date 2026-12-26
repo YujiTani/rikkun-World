@@ -101,3 +101,58 @@ describe('AC8: マウスの 倍率は パッドに かからない', () => {
     expect(look.consume()).toEqual({ dx: 5, dy: 0 });
   });
 });
+
+describe('2P の 画面が 開いて いる あいだ: 矢印＝十字、Enter＝けってい、Esc＝とじる（#507）', () => {
+  function bound(open: () => boolean) {
+    const m = make();
+    const win = new EventTarget() as unknown as Window;
+    bindKeyboardAndMouse(win, m.router, undefined, { menuKeys: open });
+    m.give(2);
+    const fire = (type: string, code: string) => {
+      const e = Object.assign(new Event(type, { cancelable: true }), { code, shiftKey: false, repeat: false });
+      win.dispatchEvent(e);
+      return e;
+    };
+    return { ...m, fire };
+  }
+
+  it('矢印は 十字の Action だけ（歩き・本の ページは 出さない）。はなすと 消える', () => {
+    const m = bound(() => true);
+    const table = [
+      ['ArrowUp', 'focusUp'],
+      ['ArrowDown', 'focusDown'],
+      ['ArrowLeft', 'focusLeft'],
+      ['ArrowRight', 'focusRight'],
+    ] as const;
+    for (const [code, action] of table) {
+      m.fire('keydown', code);
+      expect(m.p2.wasPressed(action), code).toBe(true);
+      expect(m.p1.wasPressed(action), code).toBe(false);
+      m.fire('keyup', code);
+      expect(m.p2.isHeld(action), code).toBe(false);
+    }
+    expect(m.p2.wasPressed('moveForward')).toBe(false);
+    expect(m.p2.wasPressed('pageNext')).toBe(false);
+  });
+
+  it('Enter は confirm（ブラウザの「ボタンを 押す」は 止める）、Esc は closeMenu', () => {
+    const m = bound(() => true);
+    expect(m.fire('keydown', 'Enter').defaultPrevented).toBe(true);
+    expect(m.p2.wasPressed('confirm')).toBe(true);
+    m.fire('keydown', 'Escape');
+    expect(m.p2.wasPressed('closeMenu')).toBe(true);
+  });
+
+  it('画面が 開いて いない とき・W A S D は 今までどおり', () => {
+    let open = false;
+    const m = bound(() => open);
+    m.fire('keydown', 'ArrowUp');
+    expect(m.p2.wasPressed('moveForward')).toBe(true);
+    expect(m.p2.wasPressed('focusUp')).toBe(false);
+    open = true;
+    m.fire('keyup', 'ArrowUp'); // 開く 前に 押した 物は 開いた 後に はなしても のこらない
+    expect(m.p2.isHeld('moveForward')).toBe(false);
+    m.fire('keydown', 'KeyW');
+    expect(m.p2.wasPressed('focusUp')).toBe(false);
+  });
+});
