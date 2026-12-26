@@ -59,6 +59,8 @@ import { wireDuoAnimals, type DuoAnimals } from './duoAnimals';
 import { createDuoGadgets, type DuoGadgets } from './duoGadgets';
 import { kiteInfo, seatInfo } from '../../duo/p2Gadgets';
 import { DUO_TUNING } from '../../duo/tuning';
+import { bowActive } from '../../camera/weaponPose';
+import { wireBowAutoAim } from './bowAim';
 import { shoulderAimDeg } from '../../duo/shoulderAim';
 import type { DuoPlayHook, DuoVec3 } from '../../duo/types';
 import type { ThunderHook } from '../../fx/thunderFx';
@@ -92,6 +94,8 @@ export interface DuoPlayCtx {
   padPresent: () => boolean;
   /** 2P の カメラ（小太刀の 斬撃の 向き・2P の パリィの 火花の 向きに 使う。1P の game.camera ではない） */
   camera2: () => THREE.PerspectiveCamera;
+  /** KIDCTRL-1: 2P の ＋の 線が 通る 肩の 点を out に 入れる（オートエイムの 出どころ） */
+  shoulder2: (out: Vec3) => void;
   /** COOP-1 4d-1: 2P が 刀を 持って Shift（run）を 押した。2P の 人形の パリィの 絵を 先に 読む（1P の step.ts と 同じ。初回から 受けの 絵が 出る ように） */
   preloadParry: () => void;
   /** 2P の 向きを この 角度（度。+ が 右）だけ 回す（次の ステップの 2P の カメラへ。`duo.aimAt(2, …)` が 向きを 変える ため。毎ステップ 向きは カメラから もどされる） */
@@ -206,6 +210,8 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     const yokai2 = () => (y2 ??= bindWho(shared.yokaiManager!, 2));
     let hammer2: P2Hammer | null = null; // LEGEND-4: 2P の ハンマー（dig を 作った あとで 入れる。落下ダメージの 口が 先に 読む）
     const tools = new ToolSystemImpl({ inventory: p2.inventory, world, player: () => ctl.state, yokai: yokai2, base: { dig: digCfg, combat: createCombatConfig() }, config: toolConfig, settings: w2, who: 2 });
+    // KIDCTRL-1: 2P の オートエイム。向きは 体 → duo.ts の 差 → 2P の カメラの 順に 通る。＋の 線は 2P の 肩の 点を 通る
+    wireBowAutoAim({ ctl, controls: c.deps.kidControls.get(2), tools, world, yokai: () => shared.yokaiManager!, settings: w2, held: () => p2.inventory.held()?.item, origin: c.shoulder2 });
     const weaponDamage = createWeaponDamage({ settings: w2, base: toolConfig.weaponDamage, held: () => p2.inventory.held(), armor: p2.armor });
     const blade = createBladeSystem({
       world,
@@ -298,6 +304,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     });
     const farm = wireDuoFarm({ deps, inventory: p2.inventory, vitals: combat, target: () => dig.target(), playing: () => c.lock.playInputEnabled() });
     const dig = createP2Dig({
+      controls: c.deps.kidControls.get(2),
       world,
       p2,
       actions: c.actions,
@@ -493,6 +500,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     fillHintCtx(hintIn.ctx, tool, l.dig.carryProgress(), animals.carrying(2) !== null); // だっこの わ・だっこ中（1P の step.ts と 同じ 形。5f-1 × 5c）
     hintIn.hintOn = deps.hintSettings.actionHint;
     hintIn.playing = playing;
+    hintIn.keyboard = deps.gamepadApi.router.keyboardOwner();
     hintIn.down = l.life.down;
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();
@@ -701,6 +709,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     seatBefore: (): void => live?.gadgets.seatBefore(),
     seatAfter: (): void => live?.gadgets.seatAfter(),
     eyeDrop2: (): number => live?.gadgets.eyeDrop() ?? 0,
+    bowDrawn2: (): boolean => live !== null && bowActive(live.tools.bow().pose()), // KIDCTRL-1: 2P が 弓を 引いて いる（弓の 一人称）
     /** 2P が たんすを ねらって Y（1P の E と 同じ）。開いたら true（かまどを ねらった Y は false＝「もちもの」の ページ） */
     /** 2P の とりごやの メニューが 開いている（2P の 遊びの 入力を 止め、パッドを メニューの わりあてに する） */
     coopMenuOpen: (): boolean => live?.animals.menuOpen() ?? false,

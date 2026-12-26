@@ -4,6 +4,7 @@ import type { DigConfig } from '../dig/config';
 import { DigSystemImpl } from '../dig/DigSystem';
 import type { DigM4Deps } from '../dig/digPorts';
 import type { ActionState } from '../input/actions';
+import type { KidControls } from '../input/kidControls';
 import type { Rng } from '../world/gen/random';
 import type { ArmorSystemImpl } from '../craft/ArmorSystem';
 import type { P2State } from './p2State';
@@ -36,6 +37,8 @@ export interface P2DigDeps {
   build?: DigM4Deps['build'];
   /** COOP-1 5b（AC148）: ダンジョンの 宝箱の 窓口（who = 2 で 呼ぶ）。渡さない 2P の ZL は 何も 起きない */
   chestPort?: NonNullable<DigSystemImpl['chestPort']>;
+  /** KIDCTRL-1: 2P の 操作の 設定（ひびが MAX で こわれる） */
+  controls?: Pick<KidControls, 'digNoRepress'>;
   config?: DigConfig;
   rng?: Rng;
 }
@@ -77,6 +80,7 @@ export function createP2Dig(d: P2DigDeps): DigSystemImpl {
     },
   };
   const dig = new DigSystemImpl(w, d.position, d.actions, d.lock, d.p2.inventory, d.eyeHeight, d.config, d.rng, d.gate ?? null, m4);
+  if (d.controls) dig.controls = d.controls;
   dig.chestWho = 2;
   dig.chestPort = d.chestPort ?? null;
   return dig;

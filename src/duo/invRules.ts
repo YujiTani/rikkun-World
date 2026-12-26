@@ -162,6 +162,11 @@ export function invPadCommand(action: Action): InvPadCommand | null {
   return PAD_COMMANDS[action] ?? null;
 }
 
+/** 2P の もちもの画面の 命令（#507）: パッドの 表に くわえて E でも とじる。パッドは メニュー中に toggleInventory を 出さない（Y は closeMenu）ので、来るのは キーボードの E だけ */
+export function inv2Command(action: Action): InvPadCommand | null {
+  return action === 'toggleInventory' ? 'close' : invPadCommand(action);
+}
+
 /** `DuoSession.step` の `quitHeld`: 画面が 開いていて、えらびが「やめる」で、confirm を 押している ときだけ true（AC78） */
 export function invQuitHeld(i: { open: boolean; focus: string | null; confirmHeld: boolean }): boolean {
   return i.open && i.focus === 'quit' && i.confirmHeld;

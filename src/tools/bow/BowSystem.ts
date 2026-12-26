@@ -23,8 +23,8 @@ import { arrowSaved, createSaveRoll, fireBurst, BURST_BACKOFF } from './yatagara
 
 const DT = 1 / 60;
 const MAX_QUEUE = 256;
-/** や の 出る 位置 は E + 0.3·d */
-const MUZZLE = 0.3;
+/** や の 出る 位置 は E + 0.3·d（オートエイムの 向きの 計算も これを 使う） */
+export const MUZZLE = 0.3;
 /** 段 0 の いちばん 引いた 時 の 値（§3.3 の 表: つる 0 → 25%・まがり 0 → 5°） */
 const STAGE0_PULL = 0.25;
 const STAGE0_BEND = 5;

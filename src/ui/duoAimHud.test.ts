@@ -268,3 +268,11 @@ describe('AC174: 1P と 2P で 同じ 部品（式の コピーなし）', () =>
     expect(copies.map((f) => f.replaceAll('\\', '/'))).toEqual(['src/ui/actionHintModel.ts']);
   });
 });
+
+describe('2P が キーボードの とき（#507）', () => {
+  it('2P の ヒントは マウス・キーの 絵、1P は パッドの 絵', () => {
+    const o = { right: null, left: 'dig' as const, keyboard: 2 as const };
+    expect(actionHintView(input({ who: 2, padIndex: null, ...o }))!.pad).toBe('mouse');
+    expect(actionHintView(input({ who: 1, padIndex: 0, lastInput: 'keyboard', ...o }))!.pad).toBe('pad');
+  });
+});

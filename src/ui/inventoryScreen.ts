@@ -8,7 +8,7 @@ import { Tooltip, type HoverTarget } from './tooltip';
 import { craftPlace } from './craftPadFlow';
 import { halfBounds, padTipTarget } from './padTip';
 import { buildHintChips, type HintKind } from './inventoryHints';
-import { padBindsFor } from './padSource';
+import { keyboardOwnedBy2, padBindsFor } from './padSource';
 import type { BindMap } from '../input/gamepad/binds';
 import { DEFAULT_PLAY_BINDS } from '../input/gamepad/mapping';
 import { withRuby } from './text';
@@ -364,11 +364,17 @@ export class InventoryScreen {
     // つくる・やく の ページ（1 人の 全面は パッドの えらびが つくる の 中に ある とき）
     const kind: HintKind = (duo && duoPageTraits(this.pageNow).craftTab) || (place && this.craftPanel ? this.craftPanel.tab() : 'items');
     const where = place ?? 'list';
-    const key = `${this.tabNow}|${tansu}|${duo}|${pad}|${kind}|${where}`;
+    const keyboard2 = this.keyboard2Now();
+    const key = `${this.tabNow}|${tansu}|${duo}|${pad}|${kind}|${where}|${keyboard2}`;
     if (key === this.hintsKey) return;
     this.hintsKey = key;
     this.hintsEl.hidden = this.tabNow !== 'items';
-    this.hintsEl.replaceChildren(...buildHintChips({ tansu, duo, pad, kind, where }));
+    this.hintsEl.replaceChildren(...buildHintChips({ tansu, duo, pad, kind, where, keyboard2 }));
+  }
+
+  /** この 画面が 2P の 物で、2P が キーボード（#507。動かし方は パッドと 同じ、名前は キー） */
+  private keyboard2Now(): boolean {
+    return this.who === 2 && keyboardOwnedBy2();
   }
 
   /** 最後に さわったのが パッドか（2P は いつも パッド） */
@@ -378,7 +384,7 @@ export class InventoryScreen {
 
   /** 説明の 文を コントローラーの 名前に する ときの 割り当て（ヘルプ帯と 同じ 見分け。キー・マウスなら null） */
   private textBinds(): Readonly<BindMap> | null {
-    return this.padNow() ? (padBindsFor(this.who) ?? DEFAULT_PLAY_BINDS) : null;
+    return this.padNow() && !this.keyboard2Now() ? (padBindsFor(this.who) ?? DEFAULT_PLAY_BINDS) : null;
   }
 
   /** コントローラーで えらんでいる 要素（2P は PadNav、1P は この 画面の 中の DOM の フォーカス） */

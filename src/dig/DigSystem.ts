@@ -1,4 +1,5 @@
 import { chestFrontAt } from '../world/blocks/chestBlock';
+import type { KidControls } from '../input/kidControls';
 import { isFurnUse } from '../world/blocks/furnUse';
 import type {
   BlockId,
@@ -76,6 +77,8 @@ const GADGET_KINDS: ReadonlySet<string> = new Set(['sleep', 'kite']);
 
 /** ねらう・ほる・おく（M2 §2.2〜2.4, §4.1, §4.3, §5）。毎ステップ update() を呼ぶ */
 export class DigSystemImpl implements DigSystem {
+  /** KIDCTRL-1: ON なら ひびが MAX に なった 次の ステップで こわれる（押しなおし いらない） */
+  controls: Pick<KidControls, 'digNoRepress'> = { digNoRepress: false };
   private tickCount = 0;
 
   // ほった量の記憶（最後の 1 こだけ）
@@ -424,8 +427,8 @@ export class DigSystemImpl implements DigSystem {
         this.m4.tools?.pushSwing('dig');
       }
       if (this.ready) {
-        // MAX で止まっている: 押し直した瞬間だけこわれる（押しっぱなしでは待つ）
-        if (this.justPressed()) {
+        // MAX で止まっている: 押し直した瞬間だけこわれる（押しっぱなしでは待つ。KIDCTRL-1 の 設定が ON なら 待たない）
+        if (this.controls.digNoRepress || this.justPressed()) {
           // HOUSE-1C PR-2: 建築中の 場所は ほれない（ひびが MAX に なっても こわれず、ひびが きえる）
           if (this.m4.build?.locked(t.block.x, t.block.y, t.block.z)) {
             this.clearMem();

@@ -49,6 +49,8 @@ export interface DuoHintInput {
   padIndex: number | null;
   /** 1P の パッドか マウスかを 決める のに 使う（2P は 見ない） */
   lastInput: LastInput;
+  /** キーボード・マウスの 持ち主（#507。なければ 1P） */
+  keyboard?: 1 | 2;
 }
 
 /**
@@ -63,10 +65,13 @@ export function fillHintCtx(ctx: ActionHintCtx, tool: { item: ActionHintCtx['hel
   ctx.carrying = carrying;
 }
 
-/** 1P は 1P の パッドが つながっていて 最後に さわったのが パッドなら パッド、そうでなければ マウス（1 人でも 2 人でも）。2P は いつも パッド（2 人の ときだけ） */
-export function padOf(who: 1 | 2, duo: boolean, padIndex: number | null, lastInput: LastInput): HintPad {
-  if (who === 2) return duo ? 'pad' : 'mouse';
-  return padIndex !== null && lastInput === 'gamepad' ? 'pad' : 'mouse';
+/**
+ * 1P は 1P の パッドが つながっていて 最後に さわったのが パッドなら パッド、そうでなければ マウス（1 人でも 2 人でも）。2P は パッド（2 人の ときだけ）。
+ * `keyboard` = キーボード・マウスの 持ち主。2（#507）なら 2P は マウス・キー、1P は パッドが あれば パッド
+ */
+export function padOf(who: 1 | 2, duo: boolean, padIndex: number | null, lastInput: LastInput, keyboard: 1 | 2 = 1): HintPad {
+  if (who === 2) return duo && keyboard !== 2 ? 'pad' : 'mouse';
+  return padIndex !== null && (keyboard === 2 || lastInput === 'gamepad') ? 'pad' : 'mouse';
 }
 
 /**
@@ -79,7 +84,7 @@ export function actionHintView(i: DuoHintInput): ActionHintView | null {
   if (i.open.inventory || i.open.coopMenu || i.open.book) return null;
   const lines = actionHintLines(i.right, i.left, i.ctx);
   if (!lines.left && !lines.right) return null;
-  return { ...lines, pad: padOf(i.who, i.duo, i.padIndex, i.lastInput) };
+  return { ...lines, pad: padOf(i.who, i.duo, i.padIndex, i.lastInput, i.keyboard) };
 }
 
 /** 左の 札（primary）・右の 札（secondary）に 付いている 最初の 面。ついて いなければ null */
@@ -162,6 +167,8 @@ export interface DuoAimHudDeps {
   /** 1P・2P の パッドの 割り当て（画面の 大きさが かわった ときと 参加した ときだけ 読む） */
   binds1: () => BindMap;
   binds2: () => BindMap;
+  /** キーボード・マウスの 持ち主（#507。なければ 1P） */
+  keyboardOwner?: () => 1 | 2;
 }
 
 /** 2P の 部品（参加して はじめて 作る） */
@@ -307,7 +314,7 @@ export class DuoAimHud {
   step1(padIndex: number | null, lastInput: LastInput): void {
     const b = this.b;
     if (!b || !this.on) return;
-    this.d.hint1.setPad(padOf(1, true, padIndex, lastInput));
+    this.d.hint1.setPad(padOf(1, true, padIndex, lastInput, this.d.keyboardOwner?.()));
     this.showCross(0, this.d.crosshair1.visible());
     this.setBelow(1, !this.d.hint1.el.hidden);
   }

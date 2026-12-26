@@ -16,10 +16,14 @@ export interface HintPadFace {
   label: string;
 }
 
+/** マウスの 絵（左の 札は L、右の 札は R が 光る） */
+const mouseHtml = (side: 'left' | 'right'): string =>
+  `<span class="action-hint__mouse action-hint__mouse--${side}"><i class="action-hint__btn action-hint__btn--l"></i><i class="action-hint__btn action-hint__btn--r"></i></span>`;
+
 /**
  * 照準（＋）の すぐ下の ヒント（FIX-action-hint）。左 = 左クリック、右 = 右クリック を横にならべる。
  * 1 つ = ボタンの絵（マウスの L か R が光る／パッドの 肩ボタン）＋ すること の絵 ＋ 小さな 1 語。毎ステップ update(lines) を呼ぶ。DOM: `#action-hint`
- * 2 人の ときの 2P の 分は `new ActionHint(hud, 2)`（`#action-hint-p2`。パッドの 絵だけ。マウスの 絵は 作らない）。
+ * 2 人の ときの 2P の 分は `new ActionHint(hud, 2)`（`#action-hint-p2`。マウスの 絵は 2P が キーボードの あいだ〔#507〕だけ 作る）。
  */
 export class ActionHint {
   readonly el: HTMLDivElement;
@@ -28,7 +32,7 @@ export class ActionHint {
   private padKind: HintPadKind;
   private readonly padKey = { left: '', right: '' };
 
-  constructor(parent: HTMLElement, who: 1 | 2 = 1) {
+  constructor(parent: HTMLElement, private readonly who: 1 | 2 = 1) {
     this.el = document.createElement('div');
     this.el.id = who === 1 ? 'action-hint' : `action-hint-p${who}`;
     this.el.className = who === 1 ? 'action-hint' : `action-hint action-hint--p${who}`;
@@ -48,17 +52,22 @@ export class ActionHint {
     c.className = `action-hint__cell action-hint__cell--${side}`;
     c.hidden = true;
     c.innerHTML =
-      (withMouse ? `<span class="action-hint__mouse action-hint__mouse--${side}"><i class="action-hint__btn action-hint__btn--l"></i><i class="action-hint__btn action-hint__btn--r"></i></span>` : '') +
+      (withMouse ? mouseHtml(side) : '') +
       `<span class="action-hint__pad" data-hint-pad=""></span>` +
       `<img class="action-hint__art" alt=""><img class="action-hint__badge" alt="" hidden><span class="action-hint__word"></span>`;
     return c;
   }
 
-  /** ボタンの 絵を マウスか パッドに（変わった ときだけ 書く。2P の 札は いつも パッド） */
+  /** ボタンの 絵を マウスか パッドに（変わった ときだけ 書く） */
   setPad(kind: HintPadKind): void {
     if (kind === this.padKind) return;
     this.padKind = kind;
     this.el.dataset.pad = kind;
+    if (this.who === 1) return;
+    for (const side of ['left', 'right'] as const) {
+      if (kind === 'mouse') this.cells[side].insertAdjacentHTML('afterbegin', mouseHtml(side));
+      else this.cells[side].querySelector('.action-hint__mouse')?.remove();
+    }
   }
 
   pad(): HintPadKind {

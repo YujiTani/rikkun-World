@@ -4,23 +4,26 @@
  * ---- developer への つなぎ目の 約束 ----
  *   start(who, index)   えらぶ ボタンを おした(マウス・キー・1P の パッド)。その 行が「待ち」に なる。もう 決まっている 物 / つながっていない 物は 待ちに しない。
  *                       べつの ボタンで 待ちの 最中なら そちらに うつる。待ちの あいだ host.setPicking(index)、おわったら host.setPicking(null)。
+ *   start(who, 'keyboard') KIDCTRL-1（#507）: キーボード/マウスを 当てる。＋ の 確認なしで すぐ 決まる。2P なら host.join()。2P で パッドが 0 本なら お知らせ 'needPad'
+ *   keyboard(who)       chosen = その 人が キーボード・マウスの 持ち主
+ *                       2P に パッドを 決めたら キーボードは 1P に もどる。2P を 決めた(もう 決まっている 物を おした)ときは host.join()
  *   step()              固定ステップ 1 回ぶん(テストの __rikkun.step(n) では 1 回 = 1 回)。待ちの 数え・＋ の 確認・光る の 数えを する。
  *                       待ちの あいだ、えらんだ コントローラーの ＋ が 新しく おされたら 決める: host.commit(decidePadChoice(...).choice)。
  *                       1P の パッドの もどる(みぎの面 = standard の ボタン 1)・十字(12〜15)が 新しく おされたら 待ちを やめる。
  *                       えらんだ コントローラーが ぬけたら やめる。900 回で 時間切れ(お知らせ 'timeout')。
  *   advanceTime(sec)    世界が 止まっている あいだ(せってい画面)用: 1/60 秒 たつごとに step() を 1 回。やった 回数を 返す。
  *   cancel(reason)      待ちを やめる(何も かわらない)。'back' | 'esc' | 'mouse' | 'dpad'
- *   notice()            ヘルプ帯の お知らせ('decided' | 'swapped' | 'timeout')。出して 3 秒(固定ステップ 180 回)で null
+ *   notice()            ヘルプ帯の お知らせ('decided' | 'swapped' | 'timeout' | 'needPad')。出して 3 秒(固定ステップ 180 回)で null
  *   isLit(index)        ボタンを おしている あいだと はなして 30 ステップ(はなして 1 ステップ目 〜 30 ステップ目)は true、31 ステップ目に false。スティックの 傾きは 数えない
  *   litColor(index)     光っている 物の 色: host.padIndex(1) が その 番号 → 'p1'、host.padIndex(2) → 'p2'、どちらでも ない → 'white'。光っていない → null
  *   buttons(who)        その 行の えらぶ ボタン(つながっている 本数だけ。host.getPads() から 今 読む)
  *   isNone()            つながっている コントローラーが 0 本
  */
-import { decidePadChoice, listPadsInto, type PadChoice, type PadListItem } from '../../input/gamepad/padChoice';
+import { decideKeyboard, decidePadChoice, listPadsInto, type PadChoice, type PadListItem, type PlayerSide } from '../../input/gamepad/padChoice';
 import { detectMappingKind, faceTable } from '../../input/gamepad/mapping';
 
 export type PickCancel = 'back' | 'esc' | 'mouse' | 'dpad';
-export type PickNotice = 'decided' | 'swapped' | 'timeout';
+export type PickNotice = 'decided' | 'swapped' | 'timeout' | 'needPad';
 
 export interface PadPickerHost {
   getPads(): ReadonlyArray<Gamepad | null>;
@@ -32,6 +35,11 @@ export interface PadPickerHost {
   padIndex(who: 1 | 2): number | null;
   /** 待ちの あいだ、ルーターに「ほかの ＋ は 何も しない」を 頼む(null で もどす) */
   setPicking(index: number | null): void;
+  /** キーボード・マウスの 持ち主の えらび */
+  keyboardSide?(): PlayerSide;
+  setKeyboardSide?(side: PlayerSide): void;
+  /** 2P を 参加させる（もう 参加して いれば 何も しない） */
+  join?(): void;
 }
 
 export interface PadButtonView {
@@ -92,11 +100,40 @@ export class PadPicker {
     return !!p && p.connected;
   }
 
-  start(who: 1 | 2, index: number): void {
+  private startKeyboard(who: PlayerSide): void {
+    this.cancel('mouse');
+    const current = this.host.choice();
+    const d = decideKeyboard(current, who, this.list().map((x) => x.index));
+    if (d.refused) {
+      this.setNotice('needPad');
+      return;
+    }
+    if (this.keyboardSide() !== who) {
+      this.host.setKeyboardSide?.(who);
+      if (d.choice.p1 !== current.p1 || d.choice.p2 !== current.p2) this.host.commit(d.choice);
+      this.setNotice('decided');
+    }
+    if (who === 2) this.host.join?.();
+  }
+
+  private keyboardSide(): PlayerSide {
+    return this.host.keyboardSide?.() ?? 1;
+  }
+
+  keyboard(who: PlayerSide): { chosen: boolean } {
+    return { chosen: this.keyboardSide() === who };
+  }
+
+  start(who: 1 | 2, index: number | 'keyboard'): void {
+    if (index === 'keyboard') {
+      this.startKeyboard(who);
+      return;
+    }
     if (!this.isConnected(index)) return;
     const c = this.host.choice();
     if ((who === 1 ? c.p1 : c.p2) === index) {
       this.cancel('mouse'); // もう 決まっている 物を おしても 待ちは つづけない
+      if (who === 2) this.host.join?.();
       return;
     }
     this.pend.who = who;
@@ -174,10 +211,13 @@ export class PadPicker {
       return;
     }
     if (bits & 1) {
-      const d = decidePadChoice(this.host.choice(), this.pend.who, this.pend.index, this.list().map((x) => x.index));
+      const who = this.pend.who;
+      const d = decidePadChoice(this.host.choice(), who, this.pend.index, this.list().map((x) => x.index));
       this.end();
+      if (who === 2) this.host.setKeyboardSide?.(1); // 2P が パッドに したら キーボードは 1P へ
       this.host.commit(d.choice);
       this.setNotice(d.swapped ? 'swapped' : 'decided');
+      if (who === 2) this.host.join?.();
       return;
     }
     if (++this.waitSteps >= PICK_TIMEOUT_STEPS) {

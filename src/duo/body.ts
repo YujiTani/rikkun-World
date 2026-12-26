@@ -43,6 +43,7 @@ export class DuoBody {
   private kindNow: CharKind | null = null;
   private sprite: CharSprite | null = null;
   private inScene = false;
+  private shown = true;
   private stepCount = 0;
 
   constructor(private readonly d: DuoBodyDeps) {
@@ -140,7 +141,13 @@ export class DuoBody {
 
   /** 倒れている あいだは 体と ▼ を 消す（戻ると また 出る。世界には 入ったまま） */
   setShown(v: boolean): void {
+    this.shown = v;
     this.group.visible = v;
+  }
+
+  /** KIDCTRL-1: 区画を 描く 間だけ 隠す（2P が 弓の 一人称の とき、2P の 区画では 出さない。描いた あと false で もどす） */
+  setPaneHidden(hidden: boolean): void {
+    this.group.visible = this.shown && !hidden;
   }
 
   /** 区画ごとに 板を そのカメラへ 向ける */

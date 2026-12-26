@@ -23,7 +23,7 @@ export interface UsePadPanel {
   isNone(): boolean;
 }
 
-const NOTICE_HELP: Record<PickNotice, string> = { decided: 'ui:useDecided', swapped: 'ui:useSwapped', timeout: 'ui:useTimeout' };
+const NOTICE_HELP: Record<PickNotice, string> = { decided: 'ui:useDecided', swapped: 'ui:useSwapped', timeout: 'ui:useTimeout', needPad: 'ui:useNeedPad' };
 /** ヘルプ帯の 文の キー（お知らせが 出ている とき・0 本の とき・ふだん） */
 export function useHelpKey(notice: PickNotice | null, none: boolean): string {
   return notice ? NOTICE_HELP[notice] : none ? 'ui:useNone' : 'ui:useIdle';
@@ -39,13 +39,16 @@ function setAttr(el: Element, name: string, value: string | null): void {
   } else if (el.getAttribute(name) !== value) el.setAttribute(name, value);
 }
 
-export function createUsePadPanel(router: DuoPadRouter, onChange: () => void): UsePadPanel {
+export function createUsePadPanel(router: DuoPadRouter, onChange: () => void, join: () => void = () => {}): UsePadPanel {
   const picker = new PadPicker({
     getPads: () => router.getPads(),
     choice: () => router.effectiveChoice(),
     commit: (c) => void router.setChoice(c),
     padIndex: (who) => router.padIndex(who),
     setPicking: (i) => router.setPicking(i),
+    keyboardSide: () => router.keyboardSide(),
+    setKeyboardSide: (side) => router.setKeyboardSide(side),
+    join,
   });
 
   const el = document.createElement('div');
@@ -66,15 +69,31 @@ export function createUsePadPanel(router: DuoPadRouter, onChange: () => void): U
 
   const rows = WHO.map((w) => el.querySelector<HTMLElement>(`[data-who="${w}"]`)!);
   const noneEl = el.querySelector<HTMLElement>('[data-testid="use-none"]')!;
-  const rowsEl = el.querySelector<HTMLElement>('.up-rows')!;
   const noteEl = el.querySelector<HTMLElement>('[data-testid="use-note"]')!;
-  const NOTE_IDLE = 'キーボードと マウスは いつも 1P だよ';
+  const NOTE_IDLE = 'キーボードと マウスは 1P か 2P の どちらかで つかえるよ';
   let active = false;
   /** 今 ボタンを 作っている パッドの 番号(名前は 並びで きまるので 番号だけ くらべる) */
   const sigIdx: number[] = [];
   let sigValid = false;
   const tagEls: HTMLElement[] = [];
   const btnEls: HTMLElement[][] = [[], []];
+  /** キーボード/マウスの ボタン（パッドが 0 本でも 出す。パッドの 本数が かわっても 作りなおさない） */
+  const kbEls = WHO.map((who, r) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'up-btn';
+    b.dataset.testid = `use-p${who}-kb`;
+    b.dataset.help = 'ui:useKeyboard';
+    b.setAttribute('data-menu-item', '');
+    b.innerHTML = '<span>キーボード/マウス</span><span class="up-check" aria-hidden="true">✓</span>';
+    b.addEventListener('click', () => {
+      picker.start(who, 'keyboard');
+      paint();
+      onChange();
+    });
+    rows[r]!.append(b);
+    return b;
+  });
   let lastNotice: PickNotice | null = null;
   let noteKey = '';
 
@@ -102,9 +121,7 @@ export function createUsePadPanel(router: DuoPadRouter, onChange: () => void): U
 
   function paint(): void {
     if (!active) return;
-    const none = picker.isNone();
-    noneEl.hidden = !none;
-    rowsEl.hidden = none;
+    noneEl.hidden = !picker.isNone();
     const first = picker.buttons(1);
     let changed = !sigValid || sigIdx.length !== first.length;
     for (let n = 0; !changed && n < first.length; n++) if (sigIdx[n] !== first[n]!.index) changed = true;
@@ -122,8 +139,10 @@ export function createUsePadPanel(router: DuoPadRouter, onChange: () => void): U
       const tag = tagEls[r] ?? (tagEls[r] = row.querySelector<HTMLElement>('.up-tag')!);
       const hasChosen = views.some((v) => v.chosen);
       const noPad = !hasChosen && router.effectiveChoice()[who === 1 ? 'p1' : 'p2'] === null;
-      tag.hidden = !noPad;
-      if (noPad) tag.textContent = who === 1 ? 'コントローラーなし（キーボードだけ）' : 'コントローラーなし';
+      const kb = picker.keyboard(who).chosen;
+      setAttr(kbEls[r]!, 'aria-pressed', kb ? 'true' : null);
+      tag.hidden = !noPad || (who === 2 && kb); // 2P が キーボードなら パッドが なくても 足りている
+      if (noPad) tag.textContent = who === 1 && kb ? 'コントローラーなし（キーボードだけ）' : 'コントローラーなし';
       const btns = btnEls[r]!;
       views.forEach((v, n) => {
         const b = btns[n];

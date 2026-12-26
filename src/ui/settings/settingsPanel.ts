@@ -3,6 +3,7 @@
  */
 import type { DuoPadRouter, GamepadReader } from '../../input/gamepad';
 import { GAMEPAD_CONFIG } from '../../input/gamepad/config';
+import type { KidControlsStore } from '../../input/kidControls';
 import type { AudioSettings } from '../../fx/audioConfig';
 import type { FxSettings } from '../../fx/config';
 import { mountSoundKnobs } from '../soundSettings';
@@ -11,6 +12,7 @@ import type { DialogStack } from '../menu/choiceDialog';
 import { CONTROL_ROWS, rowKeys, type ControlRow } from './controlRows';
 import { createPadScreen } from './padScreen';
 import { createGraphicsPanel } from './graphicsPanel';
+import { createKidPanel } from './kidPanel';
 import type { GfxPort } from '../../start/gfxController';
 import type { ScreenLock } from '../../input/screenLock/screenLock';
 import { createScreenLockRow } from './screenLockRow';
@@ -34,12 +36,16 @@ export interface SettingsPanel {
 export function createSettingsPanel(
   opts: {
     reader: GamepadReader;
+    /** KIDCTRL-1: 人ごとの 操作の 設定（うごき・カメラ タブ） */
+    controls: KidControlsStore;
     audio: AudioSettings;
     fx: Pick<FxSettings, 'fxVolume'>;
     onAudio: () => void;
     dialogs: DialogStack;
     /** 「つかう コントローラー」タブ(いつも（作業 3d・AC65）)。ルーターの getPads と 同じ 所から 読む */
     router?: DuoPadRouter;
+    /** KIDCTRL-1: 「つかう コントローラー」で 2P を 決めた ときに 参加させる */
+    join?: () => void;
     /** 開いて いた せっていを 閉じた とき 1 回（閉じる ボタン・scrim・Esc の どれでも）。COOP-1 5f-2 */
     onClosed?: () => void;
     /** 「がめん」タブの 窓口（GFX-1）。後の 段で 作る ので 呼ぶ ときに 読む */
@@ -69,6 +75,7 @@ export function createSettingsPanel(
     `<div class="set-tabs" role="tablist" aria-label="せってい">` +
     `<button type="button" class="set-tab" role="tab" id="tab-sound" data-testid="tab-sound" data-help="ui:tabSound" data-menu-item aria-selected="true" aria-controls="panel-sound">${ruby('音', 'おと')}</button>` +
     `<button type="button" class="set-tab" role="tab" id="tab-camera" data-testid="tab-camera" data-help="ui:tabCamera" data-menu-item aria-selected="false" aria-controls="panel-camera">カメラ</button>` +
+    `<button type="button" class="set-tab" role="tab" id="tab-move" data-testid="tab-move" data-help="ui:tabMove" data-menu-item aria-selected="false" aria-controls="panel-move">うごき</button>` +
     `<button type="button" class="set-tab" role="tab" id="tab-screen" data-testid="tab-screen" data-help="ui:tabScreen" data-menu-item aria-selected="false" aria-controls="panel-screen">${ruby('画面', 'がめん')}</button>` +
     `<button type="button" class="set-tab" id="tab-controls" data-testid="tab-controls" data-help="ui:tabControls" data-menu-item>コントローラー</button>` +
     `</div>` +
@@ -87,6 +94,7 @@ export function createSettingsPanel(
     `</div>` +
     `<button type="button" class="set-text-btn" data-testid="look-reset" data-help="ui:lookReset" data-menu-item>はやさを もとにもどす</button>` +
     `</div>` +
+    `<div id="panel-move" class="set-tabpanel" role="tabpanel" data-testid="panel-move" aria-labelledby="tab-move" hidden></div>` +
     `<div id="panel-screen" class="set-tabpanel" role="tabpanel" data-testid="panel-screen" aria-labelledby="tab-screen" hidden></div>` +
     `</div>` +
     // 2 だん目: キーボード/マウス・ゲームパッド（ゲームパッドを おすと 3 だん目へ）
@@ -112,6 +120,8 @@ export function createSettingsPanel(
   const gfxPanel = createGraphicsPanel(() => opts.gfx?.() ?? null);
   if (opts.screenLock) screenPanel.append(createScreenLockRow(opts.screenLock));
   screenPanel.append(gfxPanel.el);
+  const movePanel = general.querySelector<HTMLElement>('[data-testid="panel-move"]')!;
+  const tabMove = general.querySelector<HTMLButtonElement>('[data-testid="tab-move"]')!;
   const tabSound = general.querySelector<HTMLButtonElement>('[data-testid="tab-sound"]')!;
   const tabCamera = general.querySelector<HTMLButtonElement>('[data-testid="tab-camera"]')!;
   const lookInput = general.querySelector<HTMLInputElement>('[data-testid="look-speed"]')!;
@@ -132,14 +142,23 @@ export function createSettingsPanel(
   type Screen = keyof typeof screens;
   const TITLES: Record<Screen, string> = { top: ruby('設定', 'せってい'), controls: 'コントローラー', pad: 'ゲームパッド' };
   /** 1 だん目で えらんでいる中身（コントローラーは 中身ではなく 2 だん目への入り口） */
-  type Tab = 'sound' | 'camera' | 'screen';
+  type Tab = 'sound' | 'camera' | 'move' | 'screen';
+  const TAB_HELP: Record<Tab, string> = { sound: 'ui:tabSound', camera: 'ui:tabCamera', move: 'ui:tabMove', screen: 'ui:tabScreen' };
   let tab: Tab = 'sound';
   let screen: Screen = 'top';
   /** 2 だん目で えらんでいる中身（キーボード/マウス か つかう コントローラー） */
   let sub: 'keys' | 'use' = 'keys';
 
+  // KIDCTRL-1: 1P/2P の 切りかえと スイッチ。えらんだ 人の 値を みる はやさにも 使う
+  const kid = createKidPanel(opts.controls, () => paintLook());
+  soundPanel.before(kid.whoRow);
+  movePanel.append(kid.move);
+  cameraPanel.append(kid.camera);
+  /** みる はやさを 読み書きする パッドの 読み（2P は ルーターの 2 つ目） */
+  const lookReader = (): GamepadReader => (kid.who() === 2 && opts.router ? opts.router.reader2 : opts.reader);
+
   const paintLook = (): void => {
-    const v = opts.reader.getSettings().lookSensitivity;
+    const v = lookReader().getSettings().lookSensitivity;
     if (Math.abs(Number(lookInput.value) - v) > 1e-9) lookInput.value = String(v);
     lookValue.textContent = v.toFixed(1);
   };
@@ -148,6 +167,10 @@ export function createSettingsPanel(
     soundPanel.hidden = next !== 'sound';
     cameraPanel.hidden = next !== 'camera';
     screenPanel.hidden = next !== 'screen';
+    movePanel.hidden = next !== 'move';
+    kid.whoRow.hidden = next !== 'camera' && next !== 'move';
+    tabMove.setAttribute('aria-selected', String(next === 'move'));
+    tabMove.classList.toggle('is-on', next === 'move');
     tabSound.setAttribute('aria-selected', String(next === 'sound'));
     tabCamera.setAttribute('aria-selected', String(next === 'camera'));
     tabScreen.setAttribute('aria-selected', String(next === 'screen'));
@@ -185,7 +208,7 @@ export function createSettingsPanel(
   helpBand.dataset.testid = 'settings-help';
   helpBand.setAttribute('role', 'status');
   const defaultHelp = (): string =>
-    screen === 'top' ? (tab === 'sound' ? 'ui:tabSound' : tab === 'camera' ? 'ui:tabCamera' : 'ui:tabScreen') : screen === 'controls' ? (sub === 'use' && use ? useHelpKey(use.notice(), use.isNone()) : 'ui:tabControls') : pad.mode() === 'menu' ? 'ui:tabMenu' : 'ui:tabPad';
+    screen === 'top' ? TAB_HELP[tab] : screen === 'controls' ? (sub === 'use' && use ? useHelpKey(use.notice(), use.isNone()) : 'ui:tabControls') : pad.mode() === 'menu' ? 'ui:tabMenu' : 'ui:tabPad';
   const showHelp = (key: string | null): void => {
     helpBand.innerHTML = helpFor(key ?? defaultHelp());
   };
@@ -215,7 +238,7 @@ export function createSettingsPanel(
     onMode: () => showHelp(null),
   });
   padHost.append(pad.el);
-  const use: UsePadPanel | null = useOn ? createUsePadPanel(opts.router!, () => showHelp(null)) : null;
+  const use: UsePadPanel | null = useOn ? createUsePadPanel(opts.router!, () => showHelp(null), opts.join) : null;
   if (use) keysPanel.after(use.el);
 
   const scrim = document.createElement('div');
@@ -283,6 +306,7 @@ export function createSettingsPanel(
       if (wasOpen) opts.onClosed?.(); // COOP-1 5f-2: 開いて いた → 閉じた ときに 1 回（2 人の とき パッドの 面の 名前を 読みなおす）
       return;
     }
+    kid.reset();
     goTo('top');
     syncSub();
     showTab(tab);
@@ -295,6 +319,7 @@ export function createSettingsPanel(
   tabSound.addEventListener('click', () => showTab('sound'));
   tabCamera.addEventListener('click', () => showTab('camera'));
   tabScreen.addEventListener('click', () => showTab('screen'));
+  tabMove.addEventListener('click', () => showTab('move'));
   tabControls.addEventListener('click', () => goTo('controls'));
   subPad.addEventListener('click', () => goTo('pad'));
   subKeys.addEventListener('click', () => {
@@ -325,18 +350,20 @@ export function createSettingsPanel(
       });
     });
   };
-  arrowTabs([tabSound, tabCamera, tabScreen, tabControls], (b) => {
+  arrowTabs([tabSound, tabCamera, tabMove, tabScreen, tabControls], (b) => {
     if (b === tabSound) showTab('sound');
     else if (b === tabCamera) showTab('camera');
+    else if (b === tabMove) showTab('move');
     else if (b === tabScreen) showTab('screen');
   });
   arrowTabs(subUse ? [subKeys, subPad, subUse] : [subKeys, subPad]);
   lookInput.addEventListener('input', () => {
-    opts.reader.setSettings({ lookSensitivity: Number(lookInput.value) });
+    lookReader().setSettings({ lookSensitivity: Number(lookInput.value) });
     paintLook();
   });
   general.querySelector('[data-testid="look-reset"]')!.addEventListener('click', () => {
-    opts.reader.setSettings({ lookSensitivity: GAMEPAD_CONFIG.lookSensitivity });
+    lookReader().setSettings({ lookSensitivity: GAMEPAD_CONFIG.lookSensitivity });
+    kid.resetMouseSpeed();
     paintLook();
   });
 

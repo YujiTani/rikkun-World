@@ -96,6 +96,17 @@ export const EXTRA_KEY_BINDINGS: Readonly<Record<string, Action>> = {
 };
 
 /**
+ * 2P が キーボードで 2P の 画面が 開いて いる あいだの 矢印（#507）: パッドの 十字と 同じ Action だけを 出す（歩き・本の ページは 出さない）。
+ * けってい（Enter）と もどる（Esc）は 上の 2 つの 表の まま。
+ */
+const MENU_KEY_BINDINGS: Readonly<Record<string, Action>> = {
+  ArrowUp: 'focusUp',
+  ArrowDown: 'focusDown',
+  ArrowLeft: 'focusLeft',
+  ArrowRight: 'focusRight',
+};
+
+/**
  * 修飾キーつきの割り当て（M6）。キーは 'Shift+' ＋ KeyboardEvent.code。
  * 書いてあるキーだけが Shift つきで別の Action になる。ほかのキーは Shift を見ない（今までどおり）。
  */
@@ -173,6 +184,8 @@ export class ActionState {
 export interface KeyboardBindOptions {
   /** 主な Action の ない キー（Backspace など）で、ブラウザの 動き（前のページへ）を 止めるか。ふだんは 止めない */
   preventExtra?: (action: Action) => boolean;
+  /** 矢印を メニューの 十字に するか（`MENU_KEY_BINDINGS`。押した ときに 読む）。この あいだ Enter の ブラウザの 動き（1P の ボタンを 押す）も 止める */
+  menuKeys?: () => boolean;
 }
 
 /** 字を 入れる らん か */
@@ -181,7 +194,7 @@ function isTextField(t: EventTarget | null): boolean {
   return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable === true);
 }
 
-export function bindKeyboardAndMouse(target: Window, state: ActionState, wheel?: WheelAccumulator, opts: KeyboardBindOptions = {}): () => void {
+export function bindKeyboardAndMouse(target: Window, state: Pick<ActionState, 'press' | 'release' | 'releaseAll'>, wheel?: WheelAccumulator, opts: KeyboardBindOptions = {}): () => void {
   // 押しているキー → 押したときに決めた Action（Shift を先にはなしても、同じ Action をはなす）
   const downKeys = new Map<string, Action[]>();
   const onKeyDown = (e: KeyboardEvent) => {
@@ -190,9 +203,11 @@ export function bindKeyboardAndMouse(target: Window, state: ActionState, wheel?:
     const main = actionForKey(e.code, e.shiftKey);
     const extra = EXTRA_KEY_BINDINGS[e.code];
     if (!main && !extra) return;
-    if (main || (extra && opts.preventExtra?.(extra))) e.preventDefault();
+    const menu = opts.menuKeys?.() === true;
+    if (main || (extra && (menu || opts.preventExtra?.(extra)))) e.preventDefault();
     if (e.repeat || downKeys.has(e.code)) return; // キーリピートは無視
-    const list = [main, extra].filter((a): a is Action => !!a);
+    const arrow = menu ? MENU_KEY_BINDINGS[e.code] : undefined;
+    const list = arrow ? [arrow] : [main, extra].filter((a): a is Action => !!a);
     downKeys.set(e.code, list);
     for (const a of list) state.press(a);
   };

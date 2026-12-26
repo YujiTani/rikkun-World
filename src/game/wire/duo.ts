@@ -1,11 +1,13 @@
 // main.ts の 流れ 9: 2 人で あそぶ（COOP-1 作業 1。docs/design/COOP-1.md）。
 // 作業 3d から: 2 本目の ＋・`duo.join()`・つかう コントローラーは ふつうの URL でも 効く。`?duo=dev` は E2E 用（`duo.place()` と 3a の 口だけ）。
 import * as THREE from 'three';
+import { BowZoom } from '../../camera/bowZoom';
+import { BODY_CENTER_HEIGHT, DOLL_HIDE_DISTANCE } from '../../camera/config';
 import { DuoBody } from '../../duo/body';
 import { hearFrom } from '../../duo/hearing';
 import { distanceMeter } from '../../duo/meter';
 import { closeInvHand } from '../../duo/invClose';
-import { invCloseReason, invLayoutFor, invPadCommand, invQuitHeld, type InvLayout } from '../../duo/invRules';
+import { inv2Command, invCloseReason, invLayoutFor, invQuitHeld, type InvLayout } from '../../duo/invRules';
 import { PanelOrder, panelOpDeferred } from '../../duo/panelOrder';
 import { createDuoFlash } from '../../duo/flash';
 import { DuoJoinHint, type DuoJoinHintInput } from '../../duo/joinHint';
@@ -41,6 +43,8 @@ const BOTH = [1, 2] as const;
 const wrapDeg = (d: number): number => ((((d + 180) % 360) + 360) % 360) - 180;
 /** 2 人用 もちもの画面を パッドで うごかす Action（十字・けってい・とじる。毎ステップ 配列を 作らない） */
 const INV_PAD_ACTIONS = ['focusUp', 'focusDown', 'focusLeft', 'focusRight', 'confirm', 'closeMenu'] as const;
+/** 2P の もちもの画面は E でも とじる（#507。inv2Command） */
+const INV2_SCREEN_ACTIONS = [...INV_PAD_ACTIONS, 'toggleInventory'] as const;
 /** `duo.inv(who)` の とじている 値 */
 const CLOSED_INV = { open: false, page: null, focus: null } as const;
 /** 2P が 出る 所の 順（1P の 向きから 見て）: 右・左・うしろ・前。それぞれ 何マス 先か は DUO_TUNING.joinOffsetTiles */
@@ -52,7 +56,7 @@ const JOIN_SIDES = [
 ] as const;
 
 export function wireDuo(deps: WiredLoop) {
-  const { shared, game, world, controller, lighting, hud, lock, gamepadApi, charCtl, blockDollOnly, combatUi, hotbar, worldReady, host, renderer, sprite, camFx2, w2 } = deps;
+  const { shared, game, world, controller, lighting, hud, lock, gamepadApi, charCtl, blockDollOnly, combatUi, hotbar, worldReady, host, renderer, sprite, camFx2, w2, rig } = deps;
   const dev = new URLSearchParams(location.search).get('duo') === 'dev';
   const router = gamepadApi.router;
   const p2Actions = gamepadApi.slots.get(1);
@@ -85,6 +89,7 @@ export function wireDuo(deps: WiredLoop) {
     w2: () => w2,
     binds1: () => router.reader1.getBinds(),
     binds2: () => router.reader2.getBinds(),
+    keyboardOwner: () => router.keyboardOwner(),
   });
   shared.p2ShowSignal = (kind) => aim.notice2.showSignal(kind);
   ui.showName2 = (text) => aim.notice2.showName(text); // 2P の ホットバーの えらんだ 名前（2P の 半分。COOP-1 5f-2 #22a）
@@ -238,6 +243,11 @@ export function wireDuo(deps: WiredLoop) {
     beforePane: (c, who, pane) => {
       // 区画ごとに その カメラから 見える 地下だけ 残す（画面が 2 つでも 見えない 坑道は 描かない）
       renderer.applyView(c as THREE.PerspectiveCamera);
+      // KIDCTRL-1: 弓の 一人称の 人は 自分の 区画だけ 体を 出さない（相手の 区画には 見える）
+      rig.paneDoll(who);
+      // 2P の 体も、2P の カメラが 近い ときは 2P の 区画だけ かくす
+      const p2At = viewIn.p2;
+      body.setPaneHidden(who === 2 && Math.hypot(c.position.x - p2At.x, c.position.y - p2At.y - BODY_CENTER_HEIGHT, c.position.z - p2At.z) < DOLL_HIDE_DISTANCE);
       sprite?.render(c);
       body.faceCamera(c);
       deps.animalRenderer.placeCarriedFor(c); // COOP-1 5c: だっこ中の 羽を この 区画の カメラで 置きなおす
@@ -247,12 +257,17 @@ export function wireDuo(deps: WiredLoop) {
     afterPane: (c) => {
       deps.thunderFx.renderInPane(game.renderer, c);
       play.renderInPane(game.renderer, c);
+      rig.paneDoll(null);
+      body.setPaneHidden(false);
     },
     clockSize: (who) => halves.clockSize(who),
   });
   const view = views.hud;
   /** views.update に 毎ステップ 渡す 入力（使いまわす） */
-  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
+  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, p2BowEase: 0, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
+
+  /** KIDCTRL-1: 2P の 弓の 寄り（1P は CameraRig の 中） */
+  const zoom2 = new BowZoom();
 
   const session = new DuoSession({
     p2,
@@ -265,6 +280,7 @@ export function wireDuo(deps: WiredLoop) {
       router.setJoined(false);
       distance = 0;
       pendingLook = 0;
+      zoom2.reset();
       views.reset();
       views.p2cam.reset();
       camFx2.reset(); // 2P の 止め・ゆれ・引きは 消える（§10）
@@ -334,6 +350,7 @@ export function wireDuo(deps: WiredLoop) {
     invOpen: panelOpen,
     padPresent: () => !router.padLost(),
     camera2: () => views.camera2(),
+    shoulder2: (out) => views.shoulder2(out),
     preloadParry: () => body.preloadParry(),
     joinSpot,
     dev,
@@ -343,7 +360,10 @@ export function wireDuo(deps: WiredLoop) {
   });
 
   function controller2(): PlayerController {
-    ctl2 ??= new PlayerController(world, p2Actions, gamepadApi.look2, lock2, () => ({ ...joinSpot(), yawDeg: controller.state.yawDeg, pitchDeg: 0 }));
+    if (!ctl2) {
+      ctl2 = new PlayerController(world, p2Actions, gamepadApi.look2, lock2, () => ({ ...joinSpot(), yawDeg: controller.state.yawDeg, pitchDeg: 0 }));
+      ctl2.controls = deps.kidControls.get(2);
+    }
     return ctl2;
   }
 
@@ -419,9 +439,9 @@ export function wireDuo(deps: WiredLoop) {
 
   /** 2P の もちもの画面を パッドで うごかす（十字は 2P の えらびを うごかす。1P の フォーカスには さわらない。AC88）。操作は PanelOrder へ あずける */
   function padInv2(screen: DuoInventory['screen']): void {
-    for (const a of INV_PAD_ACTIONS) {
+    for (const a of INV2_SCREEN_ACTIONS) {
       if (!p2Actions.wasPressed(a)) continue;
-      const cmd = invPadCommand(a);
+      const cmd = inv2Command(a);
       if (cmd === null) continue;
       order.submit(2, () => {
         if (cmd === 'close') {
@@ -510,6 +530,7 @@ export function wireDuo(deps: WiredLoop) {
       vi.p1YawDeg = controller.state.yawDeg;
       vi.p2PitchDeg = ctl2.state.pitchDeg;
       vi.p2EyeDrop = play.eyeDrop2();
+      vi.p2BowEase = zoom2.step(deps.kidControls.get(2).bowFirstPerson && play.bowDrawn2());
       vi.distance = distance;
       vi.padLost = session.padLost();
       vi.panelOpen = panelOpen();

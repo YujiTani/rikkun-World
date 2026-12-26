@@ -18,6 +18,8 @@ export interface HintOptions {
   where?: 'list' | 'detail';
   /** パッドで すてられるか（ふだんは true。false の ときは すてる ボタンを 出さない） */
   drop?: boolean;
+  /** 2P が キーボードで 動かして いる（#507。パッドと 同じ 動かし方を キーの 名前で 出す） */
+  keyboard2?: boolean;
 }
 
 const DPAD = badgeHtml(['dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight']);
@@ -41,6 +43,23 @@ function padRows(o: HintOptions): [string, string][] {
   ];
 }
 
+const key = (k: string): string => `<span class="inv-key">${k}</span>`;
+
+/** 2P の キーボード（矢印＝十字・Enter＝けってい・E＝とじる・Q＝すてる。Esc でも とじるが、1P の ポインタロック中は ブラウザが 使うので E を 出す） */
+function keyboard2Rows(o: HintOptions): [string, string][] {
+  if (o.kind === 'craft' || o.kind === 'bake') {
+    return o.where === 'detail'
+      ? [[key('←→'), 'ページ'], [key('Enter'), o.kind === 'bake' ? 'やく' : 'つくる'], [key('E'), 'もどる']]
+      : [[key('↑↓←→'), 'えらぶ'], [key('Enter'), 'きめる'], [key('E'), 'とじる']];
+  }
+  return [
+    [key('↑↓←→'), 'えらぶ'],
+    [key('Enter'), 'つかむ・おく'],
+    ...(o.drop === false ? [] : ([[key('Q'), '1こ すてる'], [`${key('Shift')}＋${key('Q')}`, 'ぜんぶ すてる']] as [string, string][])),
+    [key('E'), 'とじる'],
+  ];
+}
+
 /**
  * もちもの画面の 下の「ここで できる 操作」の ひとこと（チップ）。たんすの ときは 文を かえる。
  * 2 人用（duo）は 半分の はばに 入る ように いちばん だいじな 物だけ（「ぜんぶ すてる」「いっきに うつす」は 出さない）
@@ -48,6 +67,7 @@ function padRows(o: HintOptions): [string, string][] {
  */
 export function hintRows(o: HintOptions): [string, string][] {
   const { tansu, duo } = o;
+  if (o.keyboard2) return keyboard2Rows(o);
   const K = (k: string) => `<span class="inv-key">${k}</span>`;
   const keyRows: [string, string][] =
     o.kind === 'craft' || o.kind === 'bake'
@@ -68,7 +88,7 @@ export function buildHintChips(o: HintOptions): HTMLElement[] {
   return hintRows(o).map(([a, b]) => {
     const c = createChip({ text: '' });
     c.classList.add('inv-hint');
-    if (o.pad) c.dataset.pad = '';
+    if (o.pad && !o.keyboard2) c.dataset.pad = '';
     const t = c.querySelector('.rk-chip__text')!;
     t.innerHTML = `${a}<span class="inv-hint-sep">:</span> ${b}`;
     return c;

@@ -17,13 +17,18 @@ export interface P2Pose {
   z: number;
   yawDeg: number;
   pitchDeg: number;
+  /** ＋の 線が 通る 肩の 点 S（寄りを 入れた 後）。p2CameraPose が 書く */
+  sx?: number;
+  sy?: number;
+  sz?: number;
 }
 
 /**
  * out に 書いて 返す（毎ステップ 呼んでも 新しい 物を 作らない）。
+ * firstPerson（0〜1。省くと 0）＝ 弓の 目の 高さへの 寄り（`BowZoom.ease`）。
  * eyeDrop（マス。省くと 0）＝ すわって いる 間の `SeatSystem.eyeDrop()`。先に 足もとを その ぶん さげてから 肩の 点・うしろへの 光線を 決める（COOP-1 5e。1P の CameraRig と 同じ 考え方）。
  */
-export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0): P2Pose {
+export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0, firstPerson = 0): P2Pose {
   const yaw = yawDeg * DEG;
   const pitch = pitchDeg * DEG;
   const dx = Math.sin(yaw) * Math.cos(pitch);
@@ -42,7 +47,18 @@ export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, di
   S.y = sy;
   S.z = feet.z + rz * s;
   pushOutOfSolids(isSolid, S);
-  const allowed = clearDistance(isSolid, S.x, S.y, S.z, -dx, -dy, -dz, distance);
+  let allowed = clearDistance(isSolid, S.x, S.y, S.z, -dx, -dy, -dz, distance);
+  // KIDCTRL-1: 弓の 寄り（CameraRig.zoomToEye と 同じ。S を 目へ、きょりを 0 へ）
+  if (firstPerson > 0) {
+    S.x += (feet.x - S.x) * firstPerson;
+    S.y += (feet.y - eyeDrop + DEFAULT_CAMERA_CONFIG.eyeHeight - S.y) * firstPerson;
+    S.z += (feet.z - S.z) * firstPerson;
+    const d = allowed * (1 - firstPerson);
+    allowed = d > 1e-6 ? clearDistance(isSolid, S.x, S.y, S.z, -dx, -dy, -dz, d) : 0;
+  }
+  out.sx = S.x;
+  out.sy = S.y;
+  out.sz = S.z;
   out.x = S.x - dx * allowed;
   out.y = S.y - dy * allowed;
   out.z = S.z - dz * allowed;

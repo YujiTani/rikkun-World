@@ -12,6 +12,7 @@ import {
   invAccepts,
   invCloseReason,
   invLayoutFor,
+  inv2Command,
   invPadCommand,
   invQuitHeld,
   scrollTopToShow,
@@ -152,6 +153,13 @@ describe('AC77: だれが 動かすか', () => {
     expect(invPadCommand('closeMenu')).toBe('close');
     const used: Action[] = ['focusUp', 'focusDown', 'focusLeft', 'focusRight', 'confirm', 'closeMenu'];
     for (const a of ACTIONS) if (!used.includes(a)) expect(invPadCommand(a), a).toBeNull();
+  });
+});
+
+describe('#507: 2P の もちもの画面は E（toggleInventory）でも とじる', () => {
+  it('toggleInventory は close。ほかは invPadCommand と 同じ（パッドは メニュー中に toggleInventory を 出さない）', () => {
+    expect(inv2Command('toggleInventory')).toBe('close');
+    for (const a of ACTIONS) if (a !== 'toggleInventory') expect(inv2Command(a), a).toBe(invPadCommand(a));
   });
 });
 

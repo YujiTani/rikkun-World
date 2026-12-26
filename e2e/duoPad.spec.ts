@@ -169,8 +169,9 @@ test('AC50・AC52・AC56・AC59・AC60・AC65: ふつうの URL の「つかう 
   await expect(page.getByTestId('settings-help')).toContainText('いれかえたよ');
   expect(await padChoice(page)).toEqual({ p1: 1, p2: 0 });
   expect(await padIndex(page, 1)).toBe(1);
-  expect(await padIndex(page, 2), '2P は 参加していない').toBeNull();
-  expect((await duoState(page)).joined, '決めた ＋ は 参加に ならない').toBe(false);
+  // KIDCTRL-1（#507）決定 10: せっていで 2P に 決めた 時点で 2P が 参加する（前は「決めた ＋ は 参加に ならない」）
+  expect((await duoState(page)).joined, '2P を 決めたら すぐ 参加').toBe(true);
+  expect(await padIndex(page, 2)).toBe(0);
   const raw = await page.evaluate(() => localStorage.getItem('rikkun.duo.pads.v1'));
   expect(JSON.parse(raw ?? 'null')).toEqual({ p1: 1, p2: 0 });
 

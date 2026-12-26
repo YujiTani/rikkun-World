@@ -10,16 +10,32 @@ type PadSource = (who: 1 | 2) => Readonly<BindMap> | null;
 
 let source: PadSource = () => null;
 
-/** 1P は コントローラーを さいごに さわった ときだけ（ヘルプ帯と 同じ 見分け）、2P は いつも コントローラー */
+/**
+ * 1P は コントローラーを さいごに さわった ときだけ（ヘルプ帯と 同じ 見分け）、2P は コントローラー。
+ * 2P が キーボードの 持ち主の あいだ（#507）は 2P が キーボードの 表示、1P は コントローラー。
+ */
 export function padSourceOf(
   reader1: { getLastInput(): LastInput; peekBinds(): Readonly<BindMap> },
   reader2: { peekBinds(): Readonly<BindMap> },
+  keyboardOwner: () => 1 | 2 = () => 1,
 ): PadSource {
-  return (who) => (who === 2 ? reader2.peekBinds() : reader1.getLastInput() === 'gamepad' ? reader1.peekBinds() : null);
+  return (who) => {
+    const kb = keyboardOwner();
+    if (who === 2) return kb === 2 ? null : reader2.peekBinds();
+    return kb === 2 || reader1.getLastInput() === 'gamepad' ? reader1.peekBinds() : null;
+  };
 }
 
-export function setPadSource(fn: PadSource): void {
+/** 今 キーボードの 持ち主が 2P か（#507） */
+let keyboard2: () => boolean = () => false;
+
+export function setPadSource(fn: PadSource, keyboardOwner: () => 1 | 2 = () => 1): void {
   source = fn;
+  keyboard2 = () => keyboardOwner() === 2;
+}
+
+export function keyboardOwnedBy2(): boolean {
+  return keyboard2();
 }
 
 export function padBindsFor(who: 1 | 2): Readonly<BindMap> | null {

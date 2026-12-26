@@ -24,7 +24,10 @@ import { TITLE_RETURN_STAY } from '../../ui/menu/titleReturn';
 import { ruby } from '../../ui/text';
 import { isBodyPlaceable } from '../../save';
 import { bindKeyboardAndMouse } from '../../input/actions';
+import { KeyboardRouter } from '../../input/keyboardOwner';
+import { PlayerInputSlots } from '../../input/gamepad';
 import { wireGamepad } from './gamepad';
+import { KidControlsStore, mouseLookScale } from '../../input/kidControls';
 import { createGameModal } from './modalTick';
 import { createBookInput } from './modalOwner';
 import { LockController, WheelAccumulator, MouseLook, bindPointerLock } from '../../input';
@@ -47,15 +50,35 @@ export function wireInput(deps: WiredRender) {
 
   // 入力・スタート画面
   const lock = new LockController();
-  const wheel = new WheelAccumulator(game.input, () => lock.playInputEnabled());
+  // KIDCTRL-1: キーボード・マウスは 1P か 2P の どちらか。せってい・一時停止の 画面（Esc）と 2P が いない あいだは 1P
+  let gamepadApi: ReturnType<typeof wireGamepad> | null = null;
+  const slots = new PlayerInputSlots(game.input, 1); // slot 0 = 1P、slot 1 = 2P（COOP-1）
+  const keyOwner = (): 1 | 2 => (lock.overlayVisible() ? 1 : (gamepadApi?.router.keyboardOwner() ?? 1));
+  const keys = new KeyboardRouter(game.input, slots.get(1), keyOwner);
+  // 2P の マウス・ホイールは 1P の もちもの画面が 開いて いても 効く（lock.playInputEnabled は 1P の 画面で false）
+  const mouseEnabled = (): boolean => (keyOwner() === 2 ? lock.realtimeAllowed() : lock.playInputEnabled());
+  const wheel = new WheelAccumulator(keys, mouseEnabled);
   // 本（BOOK-1）が 出ている間だけ Backspace を 止める（ブラウザの「前のページへ」にならないように）
   let bookRef: Book | null = null;
-  bindKeyboardAndMouse(window, game.input, wheel, { preventExtra: () => bookRef?.active() === true });
-  const mouseLook = new MouseLook(lock);
-  const pointerLock = bindPointerLock(document, window, game.renderer.domElement, lock, mouseLook, game.input);
+  // #507: 2P が キーボードで 2P の 画面が 開いて いる あいだ、矢印は パッドの 十字と 同じ
+  const menuKeys = (): boolean => keyOwner() === 2 && gamepadApi?.duo.menuOpen2() === true;
+  bindKeyboardAndMouse(window, keys, wheel, { preventExtra: () => bookRef?.active() === true, menuKeys });
+  window.addEventListener('blur', () => game.input.releaseAll()); // keys.releaseAll は キーの 分だけ。ほかの 画面へ 行ったら 1P は 全部 はなす（今までと 同じ）
+  const mouseLook = new MouseLook({
+    locked: () => lock.locked(),
+    overlayVisible: () => lock.overlayVisible(),
+    realtimeAllowed: () => lock.realtimeAllowed(),
+    playInputEnabled: mouseEnabled,
+  });
+  const pointerLock = bindPointerLock(document, window, game.renderer.domElement, lock, mouseLook, {
+    // 1P の 画面の 開け閉めで 2P の キーは はなさない
+    releaseAll: () => {
+      game.input.releaseAll();
+      if (keyOwner() === 1) keys.releaseAll();
+    },
+  });
   // GAMEPAD-1: パッド＋合成 look（下で panel を案内に載せるため playOverlay のあとで wire）
   let look: import('../../contracts').LookSource = mouseLook;
-  let gamepadApi: ReturnType<typeof wireGamepad> | null = null;
   // BOOK-1: あそびかたの 3D の 本。出ている間は 世界が 止まり、景色は 描きなおさない
   const book = new Book({
     parent: document.body,
@@ -90,10 +113,14 @@ export function wireInput(deps: WiredRender) {
   });
   startPlan.close(); // スタートメニューを 消す（今の「じゅんびちゅう」→「あそぼう」の 案内画面へ）
   const settingsGate = { open: () => false };
+  // KIDCTRL-1: 人ごとの 操作の 設定（1P の 体・ほる 係は ここの 物を 参照する。2P は wire/duo・duoPlay）
+  const kidControls = new KidControlsStore(typeof localStorage !== 'undefined' ? localStorage : null);
   gamepadApi = wireGamepad({
     game,
     lock,
     mouseLook,
+    mouseScale: (who) => mouseLookScale(kidControls.get(who)),
+    slots,
     actions: game.input,
     menuOpen: () => {
       const settingsOn = settingsGate.open();
@@ -126,11 +153,13 @@ export function wireInput(deps: WiredRender) {
   const settingsUi = createSettingsPanel(
     {
       reader: gamepadApi.reader,
+      controls: kidControls,
       audio: audioSettings,
       fx: FX_SETTINGS,
       onAudio: () => audioSync(),
       dialogs,
       router: gamepadApi.router,
+      join: () => gamepadApi?.duo.onJoinRequested(),
       onClosed: () => shared.settingsClosed(),
       gfx: () => shared.gfx,
       screenLock,
@@ -195,7 +224,7 @@ export function wireInput(deps: WiredRender) {
     if (mode !== 'guide' && settingsUi.isOpen()) settingsUi.close();
   }
   return {
-    lock, wheel, look, pointerLock, book, playOverlay, audioStep, gamepadApi,
+    lock, wheel, look, pointerLock, book, playOverlay, audioStep, gamepadApi, kidControls,
     setTitleReturn(fn: () => Promise<'reload' | 'stay'>) {
       goTitle = fn;
     },
@@ -223,6 +252,7 @@ export function wirePlayer(deps: WiredInput) {
     return { ...sp, y, pitchDeg: START_PITCH_DEG };
   };
   const controller = new PlayerController(world, game.input, look, lock, startPoint);
+  controller.controls = deps.kidControls.get(1);
   deps.water.setFocus(() => controller.state.position); // MAGMA-SPAWN: 遠い わきどころは 休む
   deps.water.setSound(createLiquidSounds(deps.fxSound, () => game.tick, (at) => nearestEar(controller.state.position, shared.duoMate()?.position ?? null, at))); // WAKIDOKORO §11。COOP-1 3c: 2P が いれば 近い 方の 人から の 距離
   shared.controller = controller;
@@ -230,6 +260,7 @@ export function wirePlayer(deps: WiredInput) {
   // #276 手ごたえ: ヒットストップと 画面の ゆれ（ゆれは FX_SETTINGS.fxShake が 0 なら なし）
   const titleOfYokai = (id: number) => shared.yokaiManager?.list().find((q) => q.id === id)?.title ?? 'none';
   const rig = new CameraRig(game.camera, game.scene, world, () => controller.state, game.input);
+  rig.controls = deps.kidControls.get(1);
   // COOP-1 4d-0: 1 人の ときは 世界を 止めて 1P の カメラが ゆれる（今の まま）。2 人の ときは 世界は 止めず、その人の 半分の カメラだけ 止める・ゆらす
   const camFx1 = new P1CamFx({ rig, camera: game.camera, baseDistance: () => baseCamDistance(shared.duoCamDistance), joined: () => shared.duoJoined() });
   const camFx2 = new P2CamFx({ baseDistance: () => DUO_TUNING.cameraSplit });

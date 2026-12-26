@@ -106,10 +106,16 @@ export interface TestHook {
     /** 最後に さわった 入力。setLastInput('gamepad') で パッドの 見た目（ヘルプ帯・ツールチップ・ヒント）を パッドなしで 見られる（マウスを 動かすと もどる） */
     lastInput(): 'gamepad' | 'keyboard' | 'mouse';
     setLastInput(k: 'gamepad' | 'keyboard' | 'mouse'): void;
-    settings(): { deadZone: number; lookSensitivity: number };
+    /** KIDCTRL-1: who を 省くと 1P */
+    settings(who?: 1 | 2): { deadZone: number; lookSensitivity: number };
   } | null;
   /** LOCK-1: がめんを こてい */
   screenLock: { isOn(): boolean };
+  /** KIDCTRL-1（#507）: 人ごとの 操作の 設定（型は src/input/kidControls.ts の KidControls）。set は せってい画面と 同じ 保存を 通す */
+  controls: {
+    get(who: 1 | 2): { alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean; bowAutoAim: boolean };
+    set(who: 1 | 2, partial: Partial<{ alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean; bowAutoAim: boolean }>): void;
+  };
   lock: ReturnType<typeof createLockHook> & { tab(name: string): void; book(target: string): void; bookStats(): { calls: number; triangles: number } };
   settings: ReturnType<typeof createSettingsHook>;
   target: ReturnType<typeof createDigHook>['target'];
@@ -247,7 +253,7 @@ declare global {
   }
 }
 
-export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'screenLock' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
+export type TestHookGroups = Pick<TestHook, 'start' | 'gfx' | 'work' | 'water' | 'shadow' | 'char' | 'world' | 'biome' | 'mine' | 'render' | 'player' | 'camera' | 'aim' | 'input' | 'gamepad' | 'screenLock' | 'controls' | 'lock' | 'settings' | 'target' | 'dig' | 'inventory' | 'save' | 'time' | 'sleep' | 'kite' | 'combat' | 'yokai' | 'craft' | 'furnace' | 'armor' | 'tool' | 'blade' | 'attack' | 'bow' | 'level' | 'achievements' | 'storage' | 'hud' | 'farm' | 'log' | 'ui' | 'audio' | 'rarity' | 'animals' | 'parry' | 'legend' | 'thunder' | 'impact' | 'ninja' | 'samurai' | 'house' | 'duo' | 'dama' | 'drops' | 'town' | 'athletic' | 'shop' | 'ofuda' | 'smith' | 'stall' | 'food'>;
 
 export function installTestHook(game: Game, overlay: PerfOverlay, isReady: () => boolean, groups: TestHookGroups, clock: FrameClock = 'time'): void {
   window.__rikkun = {

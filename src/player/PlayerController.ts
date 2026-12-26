@@ -4,6 +4,7 @@ import { LEGEND4_TUNING } from '../content/items/legend4Tuning';
 import { AirJumpState } from './tenshiMove';
 import { WORLD_LIMIT } from '../contracts';
 import type { ActionState } from '../input/actions';
+import { KID_CONTROLS_DEFAULTS, type KidControls } from '../input/kidControls';
 import {
   AUTOJUMP_CLEAR_TOP,
   AUTOJUMP_HEAD_TOP,
@@ -61,6 +62,10 @@ const TETHER_WAIST = 0.9;
 export class PlayerController {
   readonly state: PlayerState;
   readonly settings: PlayerSettings;
+  /** KIDCTRL-1: その人の 操作の 設定（いつも はしる・じどう ジャンプ・はんてん。つなぎ込みが KidControlsStore の 物を わたす） */
+  controls: Readonly<KidControls> = KID_CONTROLS_DEFAULTS;
+  /** KIDCTRL-1: 弓の オートエイムの 口。視点の 入力を 足した 直後に 向きを 書きかえる（manualDeg = 足した 視点操作の 大きさ。度） */
+  aimHook: ((look: { yawDeg: number; pitchDeg: number }, manualDeg: number) => void) | null = null;
   /** わらじ（ITEM-FX-1）: はいている 間の ジャンプの 高さ（null = 設定の jumpHeight） */
   private jumpOverride: number | null = null;
   /** WEAPON-2: 刀・弓が かける 歩く倍率と ジャンプ止め（つなぎ込みが 毎ステップ 書く） */
@@ -243,8 +248,14 @@ export class PlayerController {
     // 向き（ロックなしのときは動きを捨てる）
     const { dx, dy } = this.look.consume();
     if (enabled) {
-      st.yawDeg = normalizeYaw(st.yawDeg + dx * cfg.mouseSensitivity);
-      st.pitchDeg = clampPitch(st.pitchDeg - dy * cfg.mouseSensitivity);
+      // KIDCTRL-1: はんてんは マウスも 右スティックも ここで（足した あとの 量に かける）
+      st.yawDeg = normalizeYaw(st.yawDeg + (this.controls.invertX ? -dx : dx) * cfg.mouseSensitivity);
+      st.pitchDeg = clampPitch(st.pitchDeg - (this.controls.invertY ? -dy : dy) * cfg.mouseSensitivity);
+      if (this.aimHook) {
+        this.aimHook(st, Math.hypot(dx, dy) * cfg.mouseSensitivity);
+        st.yawDeg = normalizeYaw(st.yawDeg);
+        st.pitchDeg = clampPitch(st.pitchDeg);
+      }
     }
 
     // 移動の入力 → 水平の目標速度
@@ -273,7 +284,6 @@ export class PlayerController {
     const climb = (this.motion.hoverY === null && this.ropeCell) || hang;
     const downHeld = enabled && !this.motion.noMoveInput && this.actions.isHeld('ropeDown');
     const climbDir = !climb ? 0 : hang ? (runHeld && jumpHeld ? 1 : runHeld && downHeld ? -1 : 0) : jumpHeld ? 1 : runHeld ? -1 : 0;
-    if (climb) runHeld = false;
     const yaw = st.yawDeg * DEG;
     const sin = Math.sin(yaw);
     const cos = Math.cos(yaw);
@@ -290,7 +300,8 @@ export class PlayerController {
     // 水平の速さ: 目標へ一定の割合で近づける（先に速さを変えてから位置を動かす）
     const waterMul = st.inWater || st.inMagma === true ? cfg.waterSpeedMul : 1; // WATERFALL-1: マグマの 中も おそい
     const walkSpeed = cfg.walkSpeed * waterMul;
-    const running = runHeld && wlen > 0 && !this.motion.noRun;
+    // KIDCTRL-1: いつも はしる は 速さだけ 入れかえる（run の Action は 作らない）。ロープの 上では 走らない
+    const running = !climb && runHeld !== this.controls.alwaysRun && wlen > 0 && !this.motion.noRun;
     const topSpeed = (running ? cfg.runSpeed : cfg.walkSpeed) * waterMul;
     const mul = this.motion.speedMul;
     const tx = wx * topSpeed * mul;
@@ -338,7 +349,7 @@ export class PlayerController {
     else if (airJumped) {
       vy = Math.sqrt(2 * cfg.gravity * (this.jumpOverride ?? cfg.jumpHeight)); // 今の ジャンプと 同じ 高さに なる 速さ（足し算 しない）
       this.onAirJump?.(this.airJump.used);
-    } else if (st.onGround && !this.motion.jumpLocked && (jumpHeld || (wlen > 0 && cfg.autoJump && this.shouldAutoJump(wx, wz)))) {
+    } else if (st.onGround && !this.motion.jumpLocked && (jumpHeld || (wlen > 0 && cfg.autoJump && this.controls.autoJump && this.shouldAutoJump(wx, wz)))) {
       vy = Math.sqrt(2 * cfg.gravity * (this.jumpOverride ?? cfg.jumpHeight) * (st.inWater ? cfg.waterJumpMul : 1));
     }
 
