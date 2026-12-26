@@ -64,6 +64,8 @@ export class PlayerController {
   readonly settings: PlayerSettings;
   /** KIDCTRL-1: その人の 操作の 設定（いつも はしる・じどう ジャンプ・はんてん。つなぎ込みが KidControlsStore の 物を わたす） */
   controls: Readonly<KidControls> = KID_CONTROLS_DEFAULTS;
+  /** KIDCTRL-1: 弓の オートエイムの 口。視点の 入力を 足した 直後に 向きを 書きかえる（manualDeg = 足した 視点操作の 大きさ。度） */
+  aimHook: ((look: { yawDeg: number; pitchDeg: number }, manualDeg: number) => void) | null = null;
   /** わらじ（ITEM-FX-1）: はいている 間の ジャンプの 高さ（null = 設定の jumpHeight） */
   private jumpOverride: number | null = null;
   /** WEAPON-2: 刀・弓が かける 歩く倍率と ジャンプ止め（つなぎ込みが 毎ステップ 書く） */
@@ -249,6 +251,11 @@ export class PlayerController {
       // KIDCTRL-1: はんてんは マウスも 右スティックも ここで（足した あとの 量に かける）
       st.yawDeg = normalizeYaw(st.yawDeg + (this.controls.invertX ? -dx : dx) * cfg.mouseSensitivity);
       st.pitchDeg = clampPitch(st.pitchDeg - (this.controls.invertY ? -dy : dy) * cfg.mouseSensitivity);
+      if (this.aimHook) {
+        this.aimHook(st, Math.hypot(dx, dy) * cfg.mouseSensitivity);
+        st.yawDeg = normalizeYaw(st.yawDeg);
+        st.pitchDeg = clampPitch(st.pitchDeg);
+      }
     }
 
     // 移動の入力 → 水平の目標速度

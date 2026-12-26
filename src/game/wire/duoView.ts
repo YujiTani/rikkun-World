@@ -45,7 +45,7 @@ export interface DuoViewsInput {
   /** 2P が すわって いる 間の 目の さがり（マス。立って いれば 0。COOP-1 5e） */
   p2EyeDrop: number;
   /** 2P の カメラが 目の 位置（KIDCTRL-1: 弓の 一人称） */
-  p2FirstPerson: boolean;
+  p2BowEase: number;
   distance: number;
   padLost: boolean;
   /** 2P の もちもの パネルが 開いている（2P の 半分の 矢印を 出さない。AC87） */
@@ -203,7 +203,7 @@ export class DuoViews {
     cam2.near = cam.near;
     cam2.far = cam.far;
     // COOP-1 4d-0: きょりは 2P の カメラの 口から（よせ・引き）。止めの ステップは 止まる 直前の ポーズ、ゆれは 向きに 足す
-    p2CameraPose(inp.p2, this.lastCamYaw, inp.p2PitchDeg, this.d.fx2.distance(), this.d.isSolid, this.pose, inp.p2EyeDrop, inp.p2FirstPerson);
+    p2CameraPose(inp.p2, this.lastCamYaw, inp.p2PitchDeg, this.d.fx2.distance(), this.d.isSolid, this.pose, inp.p2EyeDrop, inp.p2BowEase);
     const pv = this.d.fx2.apply(this.pose, this.view2);
     cam2.position.set(pv.x, pv.y, pv.z);
     cam2.rotation.order = 'YXZ';

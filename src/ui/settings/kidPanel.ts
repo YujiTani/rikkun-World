@@ -15,6 +15,7 @@ const SWITCHES = {
   invertX: { tab: 'camera', label: 'ひだり・みぎ はんてん', help: 'kidInvertX' },
   invertY: { tab: 'camera', label: 'うえ・した はんてん', help: 'kidInvertY' },
   bowFirstPerson: { tab: 'camera', label: 'ゆみは めの たかさで ねらう', help: 'kidBowFirstPerson' },
+  bowAutoAim: { tab: 'camera', label: 'ゆみの オートエイム', help: 'kidBowAutoAim' },
 } as const satisfies Record<SwitchKey, { tab: 'move' | 'camera'; label: string; help: string }>;
 
 export interface KidPanel {

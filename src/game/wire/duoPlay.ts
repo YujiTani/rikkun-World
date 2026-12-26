@@ -60,6 +60,7 @@ import { createDuoGadgets, type DuoGadgets } from './duoGadgets';
 import { kiteInfo, seatInfo } from '../../duo/p2Gadgets';
 import { DUO_TUNING } from '../../duo/tuning';
 import { bowActive } from '../../camera/weaponPose';
+import { wireBowAutoAim } from './bowAim';
 import { shoulderAimDeg } from '../../duo/shoulderAim';
 import type { DuoPlayHook, DuoVec3 } from '../../duo/types';
 import type { ThunderHook } from '../../fx/thunderFx';
@@ -207,6 +208,8 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     const yokai2 = () => (y2 ??= bindWho(shared.yokaiManager!, 2));
     let hammer2: P2Hammer | null = null; // LEGEND-4: 2P の ハンマー（dig を 作った あとで 入れる。落下ダメージの 口が 先に 読む）
     const tools = new ToolSystemImpl({ inventory: p2.inventory, world, player: () => ctl.state, yokai: yokai2, base: { dig: digCfg, combat: createCombatConfig() }, config: toolConfig, settings: w2, who: 2 });
+    // KIDCTRL-1: 2P の オートエイム。向きは 体 → duo.ts の 差 → 2P の カメラの 順に 通る。＋の 線は 2P の カメラから
+    wireBowAutoAim({ ctl, controls: c.deps.kidControls.get(2), tools, world, yokai: () => shared.yokaiManager!, settings: w2, held: () => p2.inventory.held()?.item, origin: (out) => void Object.assign(out, c.camera2().position) });
     const weaponDamage = createWeaponDamage({ settings: w2, base: toolConfig.weaponDamage, held: () => p2.inventory.held(), armor: p2.armor });
     const blade = createBladeSystem({
       world,

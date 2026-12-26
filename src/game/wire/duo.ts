@@ -1,6 +1,8 @@
 // main.ts の 流れ 9: 2 人で あそぶ（COOP-1 作業 1。docs/design/COOP-1.md）。
 // 作業 3d から: 2 本目の ＋・`duo.join()`・つかう コントローラーは ふつうの URL でも 効く。`?duo=dev` は E2E 用（`duo.place()` と 3a の 口だけ）。
 import * as THREE from 'three';
+import { BowZoom } from '../../camera/bowZoom';
+import { BODY_CENTER_HEIGHT, DOLL_HIDE_DISTANCE } from '../../camera/config';
 import { DuoBody } from '../../duo/body';
 import { hearFrom } from '../../duo/hearing';
 import { distanceMeter } from '../../duo/meter';
@@ -243,7 +245,9 @@ export function wireDuo(deps: WiredLoop) {
       renderer.applyView(c as THREE.PerspectiveCamera);
       // KIDCTRL-1: 弓の 一人称の 人は 自分の 区画だけ 体を 出さない（相手の 区画には 見える）
       rig.paneDoll(who);
-      body.setPaneHidden(who === 2 && viewIn.p2FirstPerson);
+      // 2P の 体も、2P の カメラが 近い ときは 2P の 区画だけ かくす
+      const p2At = viewIn.p2;
+      body.setPaneHidden(who === 2 && Math.hypot(c.position.x - p2At.x, c.position.y - p2At.y - BODY_CENTER_HEIGHT, c.position.z - p2At.z) < DOLL_HIDE_DISTANCE);
       sprite?.render(c);
       body.faceCamera(c);
       deps.animalRenderer.placeCarriedFor(c); // COOP-1 5c: だっこ中の 羽を この 区画の カメラで 置きなおす
@@ -260,7 +264,10 @@ export function wireDuo(deps: WiredLoop) {
   });
   const view = views.hud;
   /** views.update に 毎ステップ 渡す 入力（使いまわす） */
-  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, p2FirstPerson: false, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
+  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, p2BowEase: 0, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
+
+  /** KIDCTRL-1: 2P の 弓の 寄り（1P は CameraRig の 中） */
+  const zoom2 = new BowZoom();
 
   const session = new DuoSession({
     p2,
@@ -273,6 +280,7 @@ export function wireDuo(deps: WiredLoop) {
       router.setJoined(false);
       distance = 0;
       pendingLook = 0;
+      zoom2.reset();
       views.reset();
       views.p2cam.reset();
       camFx2.reset(); // 2P の 止め・ゆれ・引きは 消える（§10）
@@ -521,7 +529,7 @@ export function wireDuo(deps: WiredLoop) {
       vi.p1YawDeg = controller.state.yawDeg;
       vi.p2PitchDeg = ctl2.state.pitchDeg;
       vi.p2EyeDrop = play.eyeDrop2();
-      vi.p2FirstPerson = deps.kidControls.get(2).bowFirstPerson && play.bowDrawn2();
+      vi.p2BowEase = zoom2.step(deps.kidControls.get(2).bowFirstPerson && play.bowDrawn2());
       vi.distance = distance;
       vi.padLost = session.padLost();
       vi.panelOpen = panelOpen();

@@ -56,7 +56,7 @@ describe('BC2: ON の とき 引いて いる 間だけ 目の 位置', () => {
     t.step(5);
     expect(t.camToEye(), '引いて いなければ 三人称').toBeGreaterThan(3);
     t.draw(0, 0.1);
-    t.step(1);
+    t.step(18); // 段 D: 18 ステップで 寄る
     expect(t.camToEye()).toBeLessThan(0.05);
     expect(t.rig.doll.visible).toBe(false);
     expect(t.rig.getInfo().hideChar).toBe(true);
@@ -81,11 +81,11 @@ describe('BC3: ねらいの 線は 目から 出る', () => {
     const t = setup();
     t.rig.controls = { bowFirstPerson: true };
     t.draw(2, 0.8);
-    t.step(2);
+    t.step(18);
     const o = t.rig.aimOrigin({ x: 0, y: 0, z: 0 });
     expect(new THREE.Vector3(o.x, o.y, o.z).distanceTo(t.eye())).toBeLessThan(0.05);
     t.draw(0, 0);
-    t.step(2);
+    t.step(33); // 段 D: 9 ステップ 待って 24 ステップで もどる
     const back = t.rig.aimOrigin({ x: 0, y: 0, z: 0 });
     expect(new THREE.Vector3(back.x, back.y, back.z).distanceTo(t.eye()), 'はなすと 肩に もどる').toBeGreaterThan(0.3);
   });

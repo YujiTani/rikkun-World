@@ -99,7 +99,7 @@ export const EXTRA_KEY_BINDINGS: Readonly<Record<string, Action>> = {
  * 2P が キーボードで 2P の 画面が 開いて いる あいだの 矢印（#507）: パッドの 十字と 同じ Action だけを 出す（歩き・本の ページは 出さない）。
  * けってい（Enter）と もどる（Esc）は 上の 2 つの 表の まま。
  */
-export const MENU_KEY_BINDINGS: Readonly<Record<string, Action>> = {
+const MENU_KEY_BINDINGS: Readonly<Record<string, Action>> = {
   ArrowUp: 'focusUp',
   ArrowDown: 'focusDown',
   ArrowLeft: 'focusLeft',

@@ -14,7 +14,7 @@ describe('AC1: 既定', () => {
   it('保存が なければ 1P・2P とも 今の 動きと 同じ', () => {
     const s = new KidControlsStore(new FakeStorage());
     for (const who of [1, 2] as const) {
-      expect(s.get(who)).toEqual({ alwaysRun: false, digNoRepress: false, autoJump: true, invertX: false, invertY: false, mouseSpeed: PLAYER_DEFAULTS.mouseSensitivity, bowFirstPerson: false });
+      expect(s.get(who)).toEqual({ alwaysRun: false, digNoRepress: false, autoJump: true, invertX: false, invertY: false, mouseSpeed: PLAYER_DEFAULTS.mouseSensitivity, bowFirstPerson: false, bowAutoAim: false });
     }
     expect(KID_CONTROLS_DEFAULTS).toEqual(s.get(1));
   });
@@ -61,7 +61,7 @@ describe('AC9: 1P と 2P は 別', () => {
 describe('AC11: 保存', () => {
   it('ぜんぶの 値が 読みなおしても のこる', () => {
     const st = new FakeStorage();
-    const v = { alwaysRun: true, digNoRepress: true, autoJump: false, invertX: true, invertY: true, mouseSpeed: MOUSE_SPEED.max, bowFirstPerson: true };
+    const v = { alwaysRun: true, digNoRepress: true, autoJump: false, invertX: true, invertY: true, mouseSpeed: MOUSE_SPEED.max, bowFirstPerson: true, bowAutoAim: true };
     new KidControlsStore(st).set(1, v);
     expect(st.data.has(KID_CONTROLS_KEY)).toBe(true);
     expect(new KidControlsStore(st).get(1)).toEqual(v);

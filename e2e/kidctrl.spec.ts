@@ -122,7 +122,7 @@ const reachable = (page: Page, start: string) =>
   }, start);
 
 const MOVE_ITEMS = ['kid-alwaysRun', 'kid-digNoRepress', 'kid-autoJump'];
-const CAMERA_ITEMS = ['kid-invertX', 'kid-invertY', 'kid-bowFirstPerson', 'mouse-speed', 'look-speed'];
+const CAMERA_ITEMS = ['kid-invertX', 'kid-invertY', 'kid-bowFirstPerson', 'kid-bowAutoAim', 'mouse-speed', 'look-speed'];
 
 test('AC7・AC9・AC10・AC11: せっていの うごき・カメラ タブ（1P/2P・十字・ルビ・読みなおし）', async ({ page }) => {
   await openGame(page);
@@ -266,6 +266,35 @@ test('BC2・BC3: 弓を 引いて いる 間だけ 目の 高さ。矢は ＋の
   const after = await cam();
   expect(after.camera.distanceToEye, 'BC2 三人称へ').toBeGreaterThan(3);
   expect(after.doll.sprite.visible).toBe(true);
+});
+
+test('EC2・EC5: オートエイム ON で 弓を 引くと 妖怪へ 向きが 合い、はなした 矢が 当たる', async ({ page }) => {
+  await openGame(page);
+  const { floorY } = await standOnGround(page, 100.5, 100.5, { yaw: 90, half: 14 });
+  await page.evaluate(() => {
+    const h = (window as any).__rikkun;
+    h.inventory.setSlot(0, { item: 'yumi', count: 1 });
+    h.inventory.setSlot(1, { item: 'ya', count: 16 });
+    h.inventory.select(0);
+  });
+  await setControls(page, 1, { bowAutoAim: true });
+  // 正面から 右へ ずれた 10 マス先の ちょうちん（じっと して いる）
+  const id = await page.evaluate((y) => {
+    const h = (window as any).__rikkun;
+    h.yokai.clear();
+    const id = h.yokai.spawn('chochin', 110.5, y + 1, 103.5, { ai: false }) as number;
+    h.step(5);
+    return id;
+  }, floorY);
+  const before = (await player(page)).yawDeg;
+  await page.evaluate(() => (window as any).__rikkun.input.press('primary'));
+  await step(page, 60);
+  expect(Math.abs(turned(before, (await player(page)).yawDeg)), 'EC2 向きが 妖怪の 方へ').toBeGreaterThan(8);
+  const hp = () => page.evaluate((id) => (window as any).__rikkun.yokai.list().find((q: any) => q.id === id)?.hp as number | undefined, id);
+  const full = await hp();
+  await page.evaluate(() => (window as any).__rikkun.input.release('primary'));
+  await step(page, 60);
+  expect((await hp()) ?? 0, 'EC5 矢が 当たる').toBeLessThan(full!);
 });
 
 test('BC4: 2P が ON なら 2P の カメラだけ 目の 高さに なる', async ({ page }) => {

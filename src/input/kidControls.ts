@@ -19,6 +19,8 @@ export interface KidControls {
   mouseSpeed: number;
   /** 弓を 引いて いる 間は 目の 高さで ねらう */
   bowFirstPerson: boolean;
+  /** 弓を 引いて いる 間、近くの 妖怪を 自分で ねらう */
+  bowAutoAim: boolean;
 }
 
 export const KID_CONTROLS_DEFAULTS: Readonly<KidControls> = {
@@ -29,6 +31,7 @@ export const KID_CONTROLS_DEFAULTS: Readonly<KidControls> = {
   invertY: false,
   mouseSpeed: PLAYER_DEFAULTS.mouseSensitivity,
   bowFirstPerson: false,
+  bowAutoAim: false,
 };
 
 export const KID_CONTROLS_KEY = 'rikkun.controls.v1';
@@ -41,7 +44,7 @@ export function mouseLookScale(c: Pick<KidControls, 'mouseSpeed'>): number {
   return c.mouseSpeed / KID_CONTROLS_DEFAULTS.mouseSpeed;
 }
 
-const BOOL_KEYS = ['alwaysRun', 'digNoRepress', 'autoJump', 'invertX', 'invertY', 'bowFirstPerson'] as const satisfies ReadonlyArray<Exclude<keyof KidControls, 'mouseSpeed'>>;
+const BOOL_KEYS = ['alwaysRun', 'digNoRepress', 'autoJump', 'invertX', 'invertY', 'bowFirstPerson', 'bowAutoAim'] as const satisfies ReadonlyArray<Exclude<keyof KidControls, 'mouseSpeed'>>;
 
 const speed = (v: unknown): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(MOUSE_SPEED.max, Math.max(MOUSE_SPEED.min, v)) : KID_CONTROLS_DEFAULTS.mouseSpeed;

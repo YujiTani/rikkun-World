@@ -7,6 +7,7 @@ import { aimPivot } from './pivot';
 import { clearDistance, firstSolidDistance, pushOutOfSolids } from './clearance';
 import { SHAKE, shakeAngles } from '../fx/impact';
 import { BlockDoll } from './BlockDoll';
+import { BowZoom } from './bowZoom';
 import { bladePoseAt, bowActive, bowDollAt, bowHandAt, newBladePose } from './weaponPose';
 import {
   DEFAULT_CAMERA_CONFIG,
@@ -31,8 +32,8 @@ export type ViewMode = 'third';
 export class CameraRig {
   /** KIDCTRL-1: 1P の 操作の 設定（つなぎ込みが KidControlsStore の 物を わたす。弓を 引いて いる 間は 目の 高さ） */
   controls: Readonly<Pick<KidControls, 'bowFirstPerson'>> = { bowFirstPerson: false };
-  /** いま 弓の 一人称（カメラが 目の 位置） */
-  private firstPerson = false;
+  /** 弓の 目の 高さへの 寄り・もどり（段 D1） */
+  private readonly zoom = new BowZoom();
   /** 数値。settings.set で書きかえてよい */
   readonly config: CameraConfig;
   readonly doll = new BlockDoll();
@@ -256,10 +257,11 @@ export class CameraRig {
     this.dollForcedHidden = on;
   }
   /**
-   * 2 人の 区画を 描く 直前: 弓の 一人称の 間、1P の 区画では 人形を 出さず、2P の 区画では 出す。描いた あと null で もどす。
+   * 2 人の 区画を 描く 直前: 1P の カメラが 体に 近くて 人形を かくして いる ときは、2P の 区画では 出す。描いた あと null で もどす。
    */
   paneDoll(who: 1 | 2 | null): void {
-    if (this.firstPerson) this.doll.group.visible = who === 2 && !this.dollForcedHidden;
+    if (this.overviewOn || this.dollForcedHidden || this.distToBody >= DOLL_HIDE_DISTANCE) return;
+    this.doll.setMode(who === 2 ? 'third' : 'hidden');
   }
   isOverview(): boolean {
     return this.overviewOn;
@@ -304,6 +306,9 @@ export class CameraRig {
   update(dt: number): void {
     this.pumpSwings();
     this.pumpArmor();
+    // KIDCTRL-1: 弓を 引いて いる 間だけ 目へ 寄る（設定 OFF なら ずっと 0）
+    const bow = this.controls.bowFirstPerson && !this.overviewOn ? this.weaponSource?.bowPose() : undefined;
+    this.zoom.step(bow !== undefined && bowActive(bow));
     this.apply(dt);
   }
 
@@ -364,16 +369,6 @@ export class CameraRig {
     this.dir.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
 
     this.placeShoulder(dt, yaw, pitch);
-    const bow = this.controls.bowFirstPerson && !this.overviewOn ? this.weaponSource?.bowPose() : undefined;
-    this.firstPerson = bow !== undefined && bowActive(bow);
-    // KIDCTRL-1: ねらいの線の 出どころも 目（＋の印と 矢の 向きを そろえる）
-    if (this.firstPerson) {
-      this.shoulder.x = this.eye.x;
-      this.shoulder.y = this.eye.y;
-      this.shoulder.z = this.eye.z;
-      this.shoulderS = 0;
-    }
-
     if (this.overviewOn) {
       this.camera.position.set(OVERVIEW_POSITION.x, OVERVIEW_POSITION.y, OVERVIEW_POSITION.z);
       this.camera.lookAt(OVERVIEW_TARGET.x, OVERVIEW_TARGET.y, OVERVIEW_TARGET.z);
@@ -384,9 +379,9 @@ export class CameraRig {
       this.baseYaw = -yaw;
       const o = this.shakeOut;
       this.camera.rotation.set(pitch + this.shakePitch + o.pitch, -yaw + this.shakeYaw + o.yaw, o.roll);
-      // 一人称の 間は placeThird を 呼ばない（三人称の きょりを 覚えた まま。はなすと すぐ もどる）
-      if (this.firstPerson) this.camPos.copy(this.eye);
-      else this.placeThird(dt);
+      // 三人称の きょりは いつも 求めて おく（寄って いる 間も 壁よけの 覚えが つづく）
+      this.placeThird(dt);
+      if (this.zoom.ease > 0) this.zoomToEye(this.zoom.ease);
       this.camera.position.copy(this.camPos);
       if (this.testFixed) {
         const f = this.testFixed;
@@ -472,6 +467,19 @@ export class CameraRig {
     }
     const k = full > 1e-6 ? this.current / full : 0;
     this.camPos.set(P.x + dx * k, P.y + dy * k, P.z + dz * k);
+  }
+
+  /** KIDCTRL-1: ねらいの 線の 出どころ S' を 肩から 目へ、カメラは その うしろ（三人称の きょり × (1 − ease)）。ease = 1 で 目 ちょうど */
+  private zoomToEye(ease: number): void {
+    const S = this.shoulder;
+    S.x += (this.eye.x - S.x) * ease;
+    S.y += (this.eye.y - S.y) * ease;
+    S.z += (this.eye.z - S.z) * ease;
+    this.shoulderS *= 1 - ease;
+    const d = this.current * (1 - ease);
+    const D = this.dir;
+    const allowed = d > 1e-6 ? clearDistance(this.isSolid, S.x, S.y, S.z, -D.x, -D.y, -D.z, d) : 0;
+    this.camPos.set(S.x - D.x * allowed, S.y - D.y * allowed, S.z - D.z * allowed);
   }
 
   dispose(): void {

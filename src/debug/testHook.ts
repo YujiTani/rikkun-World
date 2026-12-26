@@ -113,8 +113,8 @@ export interface TestHook {
   screenLock: { isOn(): boolean };
   /** KIDCTRL-1（#507）: 人ごとの 操作の 設定（型は src/input/kidControls.ts の KidControls）。set は せってい画面と 同じ 保存を 通す */
   controls: {
-    get(who: 1 | 2): { alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean };
-    set(who: 1 | 2, partial: Partial<{ alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean }>): void;
+    get(who: 1 | 2): { alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean; bowAutoAim: boolean };
+    set(who: 1 | 2, partial: Partial<{ alwaysRun: boolean; digNoRepress: boolean; autoJump: boolean; invertX: boolean; invertY: boolean; mouseSpeed: number; bowFirstPerson: boolean; bowAutoAim: boolean }>): void;
   };
   lock: ReturnType<typeof createLockHook> & { tab(name: string): void; book(target: string): void; bookStats(): { calls: number; triangles: number } };
   settings: ReturnType<typeof createSettingsHook>;

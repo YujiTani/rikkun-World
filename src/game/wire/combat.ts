@@ -59,6 +59,7 @@ import { createBucket } from '../../farm/bucket';
 import { setCanCapacitySource } from '../../tools/durability';
 import { raycastBlocks, lookDirection } from '../../dig/raycast';
 import { pickAimAssist } from '../../camera/aimAssist';
+import { wireBowAutoAim } from './bowAim';
 import { computeFarmPlacement } from '../../world/gen/farmPlacement';
 import { NO_SWINGS } from './shared';
 import { wireGadgets } from './gadgets';
@@ -569,6 +570,8 @@ export function wireFighters(deps: WiredWeapons) {
     out.z = S.z + D.z * t;
     return out;
   }
+  // KIDCTRL-1: 弓の オートエイム（下の つつみより 先に つなぐ＝内がわ。矢の 出どころ P から の 向きを 差しかえる）
+  wireBowAutoAim({ ctl: controller, controls: deps.kidControls.get(1), tools, world, yokai: () => shared.yokaiM, settings: w2, held: () => inventory.held()?.item, origin: (out) => void rig.aimOrigin(out) });
   // 矢は P から X へ向けて出す（CHAR-1 第 5.2 版 §4.5）
   {
     const toolStep = tools.step.bind(tools);
