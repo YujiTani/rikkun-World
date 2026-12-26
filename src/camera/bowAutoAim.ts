@@ -6,12 +6,10 @@
 import type { Vec3 } from '../contracts';
 
 const BOW_AUTO_AIM = {
-  /** えらぶ きょり（単位: マス。目から 箱の 中心まで） */
-  pickRange: 16,
-  /** えらぶ 角（単位: 度。視線から） */
-  pickAngleDeg: 45,
-  /** これを こえたら はなす（単位: マス） */
-  dropRange: 20,
+  /** えらぶ 角（単位: 度。視線から 水平に 左右。上下は 見ない） */
+  pickHalfYawDeg: 70,
+  /** 弓の 射程の この 倍を こえたら はなす（倍） */
+  dropRangeMul: 1.1,
   /** 続けて かくれたら えらび直す（単位: ステップ） */
   hiddenSteps: 30,
   /** 引きはじめ（えらんだ とき）から 合い終わるまで（単位: ステップ） */
@@ -31,6 +29,8 @@ const MUZZLE = 0.3;
 /** 矢の 向きを 求めなおす 回数 */
 const SOLVE_ROUNDS = 8;
 const DEG = Math.PI / 180;
+/** 水平の きょりが これより 短ければ 真上・真下と みる（単位: マス） */
+const OVERHEAD = 1e-3;
 
 export interface BowAimBox {
   id: number;
@@ -57,6 +57,8 @@ export interface BowAimInput {
   eye: Vec3;
   /** ＋の 印の 線が 通る 点 */
   origin: Vec3;
+  /** 手の 弓の 射程（単位: マス。目から 箱の 中心まで） */
+  range: number;
 }
 
 export interface BowAimLook {
@@ -103,8 +105,8 @@ export class BowAutoAim {
       this.drop();
       return;
     }
-    if (this.target !== null) this.keep(input.eye);
-    if (this.target === null && !this.pick(input.eye, look)) return;
+    if (this.target !== null) this.keep(input.eye, input.range);
+    if (this.target === null && !this.pick(input.eye, input.range, look)) return;
 
     const c = this.center;
     const v = this.vel;
@@ -128,14 +130,16 @@ export class BowAutoAim {
     const dx = c.x - input.origin.x;
     const dy = c.y - input.origin.y;
     const dz = c.z - input.origin.z;
-    const yaw = Math.atan2(dx, -dz) / DEG;
-    const pitch = Math.atan2(dy, Math.hypot(dx, dz)) / DEG;
+    const flat = Math.hypot(dx, dz);
+    // 真上・真下は 左右の 向きが 決まらないので yaw は そのまま
+    const yaw = flat < OVERHEAD ? look.yawDeg : Math.atan2(dx, -dz) / DEG;
+    const pitch = Math.atan2(dy, flat) / DEG;
     look.yawDeg = (((look.yawDeg + wrap(yaw - look.yawDeg) * rate) % 360) + 360) % 360;
     look.pitchDeg += (pitch - look.pitchDeg) * rate;
   }
 
   /** えらんだ 相手を 見なおして center を 今の 箱に。たおれた・遠い・かくれ続けたら はなす */
-  private keep(eye: Vec3): void {
+  private keep(eye: Vec3, range: number): void {
     if (!this.targets.alive(this.target!)) return this.drop();
     let no = 0;
     let found: BowAimBox | null = null;
@@ -146,7 +150,7 @@ export class BowAutoAim {
     }
     if (!found) return this.drop();
     this.centerOf(found, this.center);
-    if (Math.hypot(this.center.x - eye.x, this.center.y - eye.y, this.center.z - eye.z) > BOW_AUTO_AIM.dropRange) return this.drop();
+    if (Math.hypot(this.center.x - eye.x, this.center.y - eye.y, this.center.z - eye.z) > range * BOW_AUTO_AIM.dropRangeMul) return this.drop();
     this.hidden = this.targets.blocked(eye, this.center) ? this.hidden + 1 : 0;
     if (this.hidden >= BOW_AUTO_AIM.hiddenSteps) this.drop();
   }
@@ -158,14 +162,13 @@ export class BowAutoAim {
   }
 
   /** いちばん 近い 体を えらび、その 体の 視線に いちばん 近い 箱を 追う */
-  private pick(eye: Vec3, look: BowAimLook): boolean {
+  private pick(eye: Vec3, range: number, look: BowAimLook): boolean {
     const boxes = this.targets.boxes();
     const yaw = look.yawDeg * DEG;
     const pitch = look.pitchDeg * DEG;
     const fx = Math.sin(yaw) * Math.cos(pitch);
     const fy = Math.sin(pitch);
     const fz = -Math.cos(yaw) * Math.cos(pitch);
-    const minCos = Math.cos(BOW_AUTO_AIM.pickAngleDeg * DEG);
     const p = this.probe;
     /** 条件に 合う 箱なら [きょり, 視線との cos] を dist・cos に 入れる */
     let dist = 0;
@@ -173,9 +176,12 @@ export class BowAutoAim {
     const fits = (b: BowAimBox): boolean => {
       this.centerOf(b, p);
       dist = Math.hypot(p.x - eye.x, p.y - eye.y, p.z - eye.z);
-      if (dist > BOW_AUTO_AIM.pickRange || dist < 1e-6) return false;
+      if (dist > range || dist < 1e-6) return false;
+      const dx = p.x - eye.x;
+      const dz = p.z - eye.z;
+      if (Math.hypot(dx, dz) >= OVERHEAD && Math.abs(wrap(Math.atan2(dx, -dz) / DEG - look.yawDeg)) > BOW_AUTO_AIM.pickHalfYawDeg) return false;
       cos = ((p.x - eye.x) * fx + (p.y - eye.y) * fy + (p.z - eye.z) * fz) / dist;
-      return cos >= minCos && this.targets.alive(b.id) && !this.targets.blocked(eye, p);
+      return this.targets.alive(b.id) && !this.targets.blocked(eye, p);
     };
     let best: number | null = null;
     let bestDist = Infinity;

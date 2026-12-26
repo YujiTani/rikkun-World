@@ -36,7 +36,10 @@ export function wireBowAutoAim(d: BowAimWire): void {
       return raycastBlocks(d.world, from.x, from.y, from.z, ray.x / len, ray.y / len, ray.z / len, len, true) !== null;
     },
   });
-  const input: BowAimInput = { enabled: false, drawing: false, manualDeg: 0, eye: { x: 0, y: 0, z: 0 }, origin: { x: 0, y: 0, z: 0 } };
+  const input: BowAimInput = { enabled: false, drawing: false, manualDeg: 0, eye: { x: 0, y: 0, z: 0 }, origin: { x: 0, y: 0, z: 0 }, range: 0 };
+  const straightRange = (held: ItemId | undefined): number | undefined => (held === undefined ? undefined : d.settings.bowStraightByItem[held]);
+  /** 手の 弓の 射程（マス）。まっすぐな 弓は その きょり、ほかは いっぱいに 引いた 矢の 速さ² ÷ 重力 */
+  const bowRange = (): number => straightRange(d.held()) ?? d.settings.bowSpeed[2] ** 2 / d.settings.arrowGravity;
   d.ctl.aimHook = (look, manualDeg) => {
     const p = d.ctl.state.position;
     input.enabled = d.controls.bowAutoAim;
@@ -45,7 +48,10 @@ export function wireBowAutoAim(d: BowAimWire): void {
     input.eye.x = p.x;
     input.eye.y = p.y + d.ctl.settings.eyeHeight;
     input.eye.z = p.z;
-    if (input.enabled && input.drawing) d.origin(input.origin);
+    if (input.enabled && input.drawing) {
+      d.origin(input.origin);
+      input.range = bowRange();
+    }
     aim.step(input, look);
   };
   const out = { x: 0, y: 0, z: 0 };
@@ -54,8 +60,7 @@ export function wireBowAutoAim(d: BowAimWire): void {
     let use = dir;
     if (!primary && d.controls.bowAutoAim) {
       const stage = d.tools.bow().state().stage;
-      const held = d.held();
-      const gravity = held !== undefined && d.settings.bowStraightByItem[held] !== undefined ? 0 : d.settings.arrowGravity;
+      const gravity = straightRange(d.held()) !== undefined ? 0 : d.settings.arrowGravity;
       if (stage > 0 && aim.arrowDir(eye, d.settings.bowSpeed[stage - 1]!, gravity, out)) use = out;
     }
     step(primary, eye, use, active);

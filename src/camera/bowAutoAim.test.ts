@@ -13,6 +13,8 @@ import { BowAutoAim, type BowAimInput } from './bowAutoAim';
 
 const EYE = { x: 0.5, y: 10.62, z: 0.5 };
 const DEG = Math.PI / 180;
+/** ふつうの 弓の 射程（段 3 の 速さ² ÷ 重力 = 39.2 マス） */
+const RANGE = createW2Settings().bowSpeed[2] ** 2 / createW2Settings().arrowGravity;
 
 interface Box { id: number; min: Vec3; max: Vec3 }
 /** 中心 (x,y,z)・はば 0.8・高さ 1.2 の 妖怪の 箱 */
@@ -23,6 +25,8 @@ const center = (b: Box) => ({ x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y)
 const move = (b: Box, dx: number, dz = 0) => {
   b.min.x += dx; b.max.x += dx; b.min.z += dz; b.max.z += dz;
 };
+/** 正面から 水平に deg 度 右・水平の きょり flat マス */
+const side = (id: number, deg: number, flat: number, up = 0): Box => at(id, flat * Math.cos(deg * DEG), flat * Math.sin(deg * DEG), up);
 /** 目から 点への 向きと look の 角度の 差（度） */
 function errorDeg(look: { yawDeg: number; pitchDeg: number }, to: Vec3, from: Vec3 = EYE): number {
   const d = { x: Math.sin(look.yawDeg * DEG) * Math.cos(look.pitchDeg * DEG), y: Math.sin(look.pitchDeg * DEG), z: -Math.cos(look.yawDeg * DEG) * Math.cos(look.pitchDeg * DEG) };
@@ -39,7 +43,7 @@ function setup(boxes: Box[]) {
     blocked: () => wall,
   });
   const look = { yawDeg: 0, pitchDeg: 0 };
-  const input: BowAimInput = { enabled: true, drawing: true, manualDeg: 0, eye: EYE, origin: EYE };
+  const input: BowAimInput = { enabled: true, drawing: true, manualDeg: 0, eye: EYE, origin: EYE, range: RANGE };
   let maxTurn = 0;
   const step = (n = 1) => {
     for (let i = 0; i < n; i++) {
@@ -73,8 +77,44 @@ describe('EC1: うごかない とき', () => {
     t.setWall(true);
     still(t);
   });
-  it('45° の 外', () => still(setup([at(1, 5, 6)])));
-  it('16 マスの 外', () => still(setup([at(1, 17, 1)])));
+  it('左右 71° は 合わない', () => {
+    still(setup([side(1, 71, 8)]));
+    still(setup([side(1, -71, 8)]));
+  });
+  it('射程の 外', () => still(setup([at(1, 40, 1)])));
+});
+
+describe('えらぶ はんい: 水平に 左右 70°・弓の 射程内', () => {
+  const aims = (b: Box, range = RANGE) => {
+    const t = setup([b]);
+    t.input.range = range;
+    t.step(25);
+    expect(errorDeg(t.look, center(b))).toBeLessThanOrEqual(1);
+  };
+  it('左右 69° は 合う', () => {
+    aims(side(1, 69, 8));
+    aims(side(1, -69, 8));
+  });
+  it('上下の 角は 見ない（ピッチ 60° でも 水平が 中なら 合う）', () => {
+    aims(side(1, 50, 5, 5 * Math.tan(60 * DEG)));
+    aims(side(1, 0, 5, -5 * Math.tan(60 * DEG)));
+  });
+  it('真上は 合い、yaw は まわらない', () => {
+    const t = setup([at(1, 0, 0, 8)]);
+    t.step(25);
+    expect(t.look.yawDeg).toBe(0);
+    expect(t.look.pitchDeg).toBeCloseTo(90, 6);
+  });
+  it('射程の 内（39 マス）', () => aims(at(1, 39, 1)));
+  it('黒龍の 弓の 射程（48 マス）', () => {
+    const range = createW2Settings().bowStraightByItem.kokuryu!;
+    expect(range).toBe(48);
+    aims(at(1, 45, 3), range);
+    const t = setup([at(1, 49, 1)]);
+    t.input.range = range;
+    t.step(25);
+    expect([t.look.yawDeg, t.look.pitchDeg]).toEqual([0, 0]);
+  });
 });
 
 describe('EC2: 25 ステップで なめらかに 合う', () => {
@@ -113,7 +153,15 @@ describe('EC2: 25 ステップで なめらかに 合う', () => {
     t.step(29);
     expect(errorDeg(t.look, center(far))).toBeLessThanOrEqual(1);
   });
-  it('かくれて 30 ステップ 続くまでは かえない・20 マスを こえたら はなす', () => {
+  it('射程の 1.1 倍を こえるまでは はなさない', () => {
+    const b = at(1, 8, 3);
+    const t = setup([b]);
+    t.step(30);
+    move(b, 3, -33); // 約 41.4 マス（39.2 と 43.1 の 間）
+    t.step(30);
+    expect(errorDeg(t.look, center(b))).toBeLessThanOrEqual(1);
+  });
+  it('かくれて 30 ステップ 続くまでは かえない・射程の 1.1 倍を こえたら はなす', () => {
     const b = at(1, 8, 3);
     const t = setup([b]);
     t.step(30);
@@ -128,7 +176,7 @@ describe('EC2: 25 ステップで なめらかに 合う', () => {
     expect(t.look.yawDeg, '30 ステップ かくれたら はなす').toBeCloseTo(held, 6);
     t.setWall(false);
     t.step(30);
-    move(b, 0, -20);
+    move(b, 0, -40);
     const far = t.look.yawDeg;
     t.step(5);
     expect(t.look.yawDeg).toBeCloseTo(far, 6);
@@ -199,6 +247,7 @@ describe('EC5: 矢は 当たる（ほんものの BowSystem）', () => {
     } as unknown as YokaiWorld;
     const bow = createBowSystem({ world, yokai: () => yokai, settings, inventory: { count: () => 9, remove: () => 1, add: () => 0, canAdd: () => true }, onShot: () => {}, tick: () => 0 });
     const t = setup([b]);
+    t.input.range = settings.bowStraightByItem[item] ?? RANGE;
     const dir = { x: 0, y: 0, z: -1 };
     const ctx = { item, pressed: true, held: true, eye: EYE, dir, position: { x: 0.5, y: 9, z: 0.5 }, active: true };
     const tick = () => {
@@ -224,7 +273,7 @@ describe('EC5: 矢は 当たる（ほんものの BowSystem）', () => {
     return hit;
   }
 
-  for (const dist of [6, 10, 15]) {
+  for (const dist of [6, 10, 15, 30]) {
     it(`${dist} マスの 止まって いる・横に 動く 妖怪`, () => {
       expect(shoot(dist, 0)).toBe(true);
       expect(shoot(dist, 3)).toBe(true);
