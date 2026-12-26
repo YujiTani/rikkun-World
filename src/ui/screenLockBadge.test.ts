@@ -88,7 +88,10 @@ describe('こてい中の アイコン', () => {
     expect(t.badge.dataset.state).toBe('waiting');
     expect(t.text.hidden).toBe(false);
     expect(t.text.textContent).toBe('クリックで ぜんがめん');
-    t.win.dispatchEvent(new Event('pointerdown'));
+    vi.useFakeTimers(); // 入りなおしは クリックの 処理の あと
+    t.win.dispatchEvent(new Event('click'));
+    vi.advanceTimersByTime(0);
+    vi.useRealTimers();
     expect(t.badge.dataset.state).toBe('locked');
     expect(t.text.hidden).toBe(true);
     t.screenLock.set(false);

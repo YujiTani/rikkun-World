@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * LOCK-1（docs/tickets/LOCK-1.md）: がめんを こてい（画面と タブを 固定する 設定）。AC1〜AC8。
+ * LOCK-1（docs/tickets/LOCK-1.md）: がめんを こてい（画面と タブを 固定する 設定）。AC1〜AC10。
  *
- * ヘッドレスでは 本物の 全画面・keyboard lock は あてに ならないので、読みこみの 前に スタブに さしかえて 呼ばれた 回数を 数える
+ * AC1〜AC8 は 呼ばれた 回数を 数える ために、読みこみの 前に 全画面・keyboard lock を スタブに さしかえる
  * （window.__lockStub）。document.fullscreenElement も スタブが 持つ。
+ * AC9・AC10 は 本物の 全画面と ポインターロックを 使う（スタブでは「ユーザー操作の 権利を 使いきる」が 起きない）。
  * AC4 の 3 秒は page.clock で すすめる（実時間では 待たない）。
  * 状態は window.__rikkun.screenLock.isOn() に 聞く。
  */
@@ -239,8 +240,8 @@ test.describe('LOCK-1 全画面', () => {
 
     const before = await stub(page);
     await clickCorner(page);
-    const after = await stub(page);
-    expect(after.requestOnRoot).toBeGreaterThan(before.requestOnRoot);
+    // 入りなおしは クリックの 処理の あと
+    await expect.poll(async () => (await stub(page)).requestOnRoot).toBeGreaterThan(before.requestOnRoot);
     await expect.poll(async () => (await stub(page)).kbLock).toBeGreaterThan(before.kbLock);
     expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
     expect(await isOn(page)).toBe(true);
@@ -356,7 +357,7 @@ test.describe('LOCK-1 とじる 確認と 保存', () => {
     expect(await asksBeforeUnload(page)).toBe(true);
     const before = await stub(page);
     await clickCorner(page);
-    expect((await stub(page)).requestOnRoot).toBeGreaterThan(before.requestOnRoot);
+    await expect.poll(async () => (await stub(page)).requestOnRoot).toBeGreaterThan(before.requestOnRoot);
     await expect.poll(async () => (await stub(page)).kbLock).toBeGreaterThan(0);
     await backToGuide(page);
     await openScreenTab(page);
@@ -373,5 +374,122 @@ test.describe('LOCK-1 とじる 確認と 保存', () => {
     await backToGuide(page);
     await openScreenTab(page);
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
+  });
+});
+
+test.describe('LOCK-1 本物の 全画面（スタブ なし）', () => {
+  const overlay = (page: Page) => page.locator('.play-overlay');
+  const playButton = (page: Page) => page.locator('.play-overlay .po-button');
+  const badge = (page: Page) => page.getByTestId('screen-lock-badge');
+  const isFull = (page: Page): Promise<boolean> =>
+    page.evaluate(() => document.fullscreenElement === document.documentElement);
+  const isPointerLocked = (page: Page): Promise<boolean> => page.evaluate(() => document.pointerLockElement !== null);
+
+  /** ショートカットで ON に して 全画面に なるまで 待つ */
+  async function turnOnFull(page: Page): Promise<void> {
+    await turnOn(page);
+    await expect.poll(() => isFull(page)).toBe(true);
+  }
+
+  /** ブラウザの 側で 全画面が とけた */
+  async function dropFullscreen(page: Page): Promise<void> {
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(() => isFull(page)).toBe(false);
+  }
+
+  async function reload(page: Page): Promise<void> {
+    await page.reload();
+    await waitReady(page);
+    expect(await isOn(page)).toBe(true);
+    expect(await isFull(page)).toBe(false);
+  }
+
+  /** 「あそぼう」を 1 回だけ 押して、あそびが 始まる（fullscreen: 全画面にも なる） */
+  async function playOnce(page: Page, fullscreen = true): Promise<void> {
+    await expect(overlay(page)).toBeVisible();
+    // ボタンは 脈うって いて locator.click は「止まる」のを 待ちつづける ので、まん中を 本物の マウスで 押す
+    const box = (await playButton(page).boundingBox())!;
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 80 });
+    await expect.poll(() => isPointerLocked(page)).toBe(true);
+    await expect(overlay(page)).toBeHidden();
+    if (fullscreen) await expect.poll(() => isFull(page)).toBe(true);
+    // 全画面に 入った あとも マウスの 固定は のこる
+    await page.waitForTimeout(500);
+    expect(await isPointerLocked(page)).toBe(true);
+    await expect(overlay(page)).toBeHidden();
+  }
+
+  test('AC10: 設定の 行で ON に して 閉じた あと、「あそぼう」1 回で 始まる', async ({ page }) => {
+    await boot(page);
+    await openScreenTab(page);
+    await toggle(page).click();
+    await expect.poll(() => isFull(page)).toBe(true);
+    await page.getByTestId('settings-close').click();
+    await playOnce(page);
+  });
+
+  test('AC10: あそびながら ショートカットで ON → Esc で メニュー →「あそぼう」1 回で 始まる', async ({ page }) => {
+    await boot(page);
+    await playOnce(page, false);
+    await turnOnFull(page);
+    await page.keyboard.press('Escape');
+    // ヘッドレスは Esc で マウスの 固定が はずれない ことが ある
+    await page.evaluate(() => document.exitPointerLock());
+    await expect(overlay(page)).toBeVisible();
+    await playOnce(page);
+  });
+
+  test('AC10: 読みこみ直しの あと、「あそぼう」1 回で 始まって 全画面に なる', async ({ page }) => {
+    await boot(page);
+    await turnOnFull(page);
+    await reload(page);
+    await playOnce(page);
+  });
+
+  test('AC10: ブラウザの 側で 全画面が とけた あと、「あそぼう」1 回で 始まって 全画面に もどる', async ({ page }) => {
+    await boot(page);
+    await turnOnFull(page);
+    await dropFullscreen(page);
+    await playOnce(page);
+  });
+
+  test('AC10: 全画面が ことわられる ブラウザでも「あそぼう」1 回で 始まる', async ({ page }) => {
+    // 本物を 呼んで ユーザー操作の 権利を 使わせて から、失敗を 返す（入った 全画面は すぐ ぬける）
+    await page.addInitScript(() => {
+      const real = Element.prototype.requestFullscreen;
+      Element.prototype.requestFullscreen = function (this: Element) {
+        (window as any).__denied = ((window as any).__denied ?? 0) + 1;
+        void real.call(this).then(() => document.exitFullscreen()).catch(() => {});
+        return Promise.reject(new TypeError('denied'));
+      };
+    });
+    await boot(page);
+    await turnOn(page);
+    await expect.poll(() => isFull(page)).toBe(false);
+    await reload(page);
+    await playOnce(page, false);
+    expect(await page.evaluate(() => (window as any).__denied)).toBeGreaterThan(0);
+  });
+
+  test('AC9: 固定中の アイコンは OFF で 隠れ、全画面は locked、とけると waiting、クリックで locked', async ({ page }) => {
+    await boot(page);
+    await expect(badge(page)).toBeHidden();
+    await turnOnFull(page);
+    await playOnce(page);
+    await expect(badge(page)).toBeVisible();
+    await expect(badge(page)).toHaveAttribute('data-state', 'locked');
+    await expect(badge(page).getByText('クリックで ぜんがめん')).toBeHidden();
+
+    await dropFullscreen(page);
+    await expect(badge(page)).toBeVisible();
+    await expect(badge(page)).toHaveAttribute('data-state', 'waiting');
+    await expect(badge(page)).toContainText('クリックで ぜんがめん');
+
+    await page.mouse.click(640, 400);
+    await expect.poll(() => isFull(page)).toBe(true);
+    await expect(badge(page)).toHaveAttribute('data-state', 'locked');
+
+    await page.keyboard.press(SHORTCUT);
+    await expect(badge(page)).toBeHidden();
   });
 });

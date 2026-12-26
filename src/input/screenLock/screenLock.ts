@@ -151,11 +151,17 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   win.addEventListener('keydown', onKeyDown, true);
   win.addEventListener('keyup', onKeyUp, true);
   win.addEventListener('blur', cancelHold);
-  // ブラウザの 側で 全画面が とけた・まだ 入って いない ときは、次の クリックで 入りなおす
+  // ブラウザの 側で 全画面が とけた・まだ 入って いない ときは、次の クリックで 入りなおす。
+  // 全画面は ユーザー操作の 権利を 使いきるので、クリックの 処理（「あそぼう」の requestPointerLock）が ぜんぶ おわった あとに 回す。
+  // capture で 受けるのは、ボタンが stopPropagation しても 届く ように
+  const needsEnter = (): boolean => on && !doc.fullscreenElement;
   win.addEventListener(
-    'pointerdown',
+    'click',
     () => {
-      if (on && !doc.fullscreenElement) enter();
+      if (!needsEnter()) return;
+      setTimeout(() => {
+        if (needsEnter()) enter();
+      }, 0);
     },
     true,
   );
