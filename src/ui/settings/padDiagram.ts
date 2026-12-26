@@ -4,7 +4,7 @@
  * ボタンのまとまりは細い四角でかこむ（線は padScreen がその四角から引く）。
  * 他社のロゴ・写真・配置図の写しは使わない。
  */
-import { TEXT } from './padBadge';
+import { faceShape, TEXT } from './padBadge';
 import { PAD_CENTER, PAD_GROUPS, PAD_VIEW_H } from './padGroups';
 
 /** 面ボタンの色（×青・○赤・□ピンク・△みどり）。白い字で 4.5 以上の比になる濃さ */
@@ -79,7 +79,9 @@ function face(id: keyof typeof FACE_COLORS, cx: number, cy: number): string {
   return (
     `<g class="pad-part" data-pad-face="${id}">` +
     `<circle cx="${cx}" cy="${cy}" r="22" fill="${FACE_COLORS[id]}"/>` +
-    `<text x="${cx}" y="${cy + 1}" text-anchor="middle" dominant-baseline="middle" font-size="34" fill="#fff" stroke="#fff" stroke-width="1">${TEXT[id]}</text>` +
+    `<svg x="${cx - 16}" y="${cy - 16}" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true">${faceShape(id)}</svg>` +
+    // 見える 形は 上の 絵（札と 同じ）。字は 読み上げ用
+    `<text x="${cx}" y="${cy}" opacity="0">${TEXT[id]}</text>` +
     `</g>`
   );
 }

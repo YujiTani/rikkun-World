@@ -17,6 +17,23 @@ export const TEXT: Partial<Record<PadFace, string>> = {
   r3: 'R3',
 };
 
+/** 面の 形（24×24 の 中。どれも 同じ 大きさに 見える 線の 絵） */
+const FACE_SHAPES = {
+  faceTop: '<path d="M12 4L20.5 18.5H3.5Z"/>',
+  faceLeft: '<path d="M5 5h14v14H5z"/>',
+  faceRight: '<circle cx="12" cy="12" r="8"/>',
+  faceBottom: '<path d="M5.5 5.5l13 13M18.5 5.5l-13 13"/>',
+} as const;
+
+export type FaceId = keyof typeof FACE_SHAPES;
+
+/** 形の 中身（白い 線。viewBox 0 0 24 24） */
+export function faceShape(face: FaceId): string {
+  return `<g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">${FACE_SHAPES[face]}</g>`;
+}
+
+const isFace = (f: PadFace): f is FaceId => f in FACE_SHAPES;
+
 const ARM: Partial<Record<PadFace, string>> = {
   dpadUp: 'M9 2h6v7H9z',
   dpadDown: 'M9 15h6v7H9z',
@@ -49,7 +66,9 @@ export function badgeHtml(faces: readonly PadFace[], stick?: string): string {
   if (dpad.length > 0) out.push(dpadIcon(dpad));
   for (const f of faces) {
     const t = TEXT[f];
-    if (t) out.push(`<i class="pad-badge pad-b-${f.startsWith('face') ? f : 'key'}${t.length > 3 ? ' pad-b-long' : ''}">${t}</i>`);
+    if (!t) continue;
+    if (isFace(f)) out.push(`<i class="pad-badge pad-b-${f}" role="img" aria-label="${t}"><svg class="pad-face-shape" viewBox="0 0 24 24" aria-hidden="true">${faceShape(f)}</svg></i>`);
+    else out.push(`<i class="pad-badge pad-b-key${t.length > 3 ? ' pad-b-long' : ''}">${t}</i>`);
   }
   return out.join('');
 }

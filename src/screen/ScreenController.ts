@@ -19,6 +19,8 @@ export class ScreenController implements ScreenState {
   /** WEAPON-9: false の あいだ もちもの画面を 開けない（シャイニング F1〜240） */
   canOpen: () => boolean = () => true;
   private closeListeners: Array<() => void> = [];
+  /** 'closeMenu' を 先に 食べる 口（コントローラーの「もどる」が 画面の 中で 使われたら true。とじない） */
+  onBack?: () => boolean;
 
   constructor(
     private readonly lock: LockController,
@@ -29,7 +31,9 @@ export class ScreenController implements ScreenState {
   ) {
     actions.onPress((action) => {
       if (action === 'toggleInventory') this.toggle();
-      else if (action === 'closeMenu') this.closeToGuide();
+      else if (action === 'closeMenu') {
+        if (!this.open || !this.onBack?.()) this.closeToGuide();
+      }
     });
   }
 

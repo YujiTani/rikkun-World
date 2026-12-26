@@ -131,12 +131,12 @@
 .pad-b-faceLeft { background: #b0246e; border-color: #b0246e; }
 .pad-b-faceRight { background: #c62828; border-color: #c62828; }
 .pad-b-faceBottom { background: #1f5fbf; border-color: #1f5fbf; }
-/* ×○□△ は 字が 細くて 小さく 見えるので 大きく 太く */
+/* × ○ □ △ は 字でなく 同じ 大きさの 形（字は 大きさが そろわない）。札は まる */
 .pad-badge:is(.pad-b-faceTop, .pad-b-faceLeft, .pad-b-faceRight, .pad-b-faceBottom) {
-  font-size: 22px;
-  line-height: 1;
-  -webkit-text-stroke: 0.8px currentColor;
+  width: 30px;
+  padding: 0;
 }
+.pad-face-shape { width: 66%; height: 66%; display: block; }
 /* SHARE・OPTIONS は 長いので 小さい 字 */
 .pad-badge.pad-b-long { font-size: 11px; padding: 0 4px; }
 .pad-more {

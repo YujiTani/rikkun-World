@@ -90,6 +90,7 @@ export async function openDuoCraftHouse(page: Page): Promise<void> {
   await selectCard(page, ENTOTSU_CARD); // 1P
   await padSteer(page, `tile:${ENTOTSU_CARD}`); // 2P: 十字で カードへ → 決定（えらぶ）
   await tapPad(page, 1, PAD.confirm);
+  await tapPad(page, 1, PAD.close); // × で「つくる」ボタンへ 移るので、マスへ もどす
   await stepN(page, 6);
 }
 

@@ -65,6 +65,6 @@ export class HeldCursor {
       x = this.anchor.x;
       y = this.anchor.y;
     }
-    this.el.style.transform = `translate(${x}px, ${y}px)`;
+    this.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`; // 小数だと 字が にじむ
   }
 }

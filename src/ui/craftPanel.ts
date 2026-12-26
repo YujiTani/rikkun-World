@@ -102,6 +102,8 @@ export interface CraftPanelDeps {
   padBinds?(): Readonly<BindMap> | null;
   /** M6: マスを えらんだ（音「ポン」） */
   onSelect?(id: string): void;
+  /** コントローラーで「つくる」ボタンへ えらびを 移す 口（2P。無ければ DOM の フォーカス） */
+  toPress?(): void;
   /** CRAFT-2: たんす の素材（あれば `count` は たんす もふくむ合計。つなぎ込みが つなぐ） */
   materials?: PanelMaterials;
 }
@@ -663,14 +665,19 @@ export class CraftPanel {
 
   // ---- 押す
 
-  /** マスを 1 回 クリックしたのと同じ（えらんでいなければ えらぶ、えらんでいれば つくる／やく） */
+  /** えらんでいる マスの DOM（コントローラーの「もどる」の 行き先） */
+  selectedTileEl(): HTMLElement | null {
+    const id = this.selectedId();
+    return id ? (this.tileEls.get(id)?.root ?? null) : null;
+  }
+
+  /** マスを 1 回 クリックしたのと同じ（えらんでいなければ えらぶ、えらんでいれば つくる／やく）。direct = コントローラーの きめる: 作らずに「つくる」ボタンへ 移る */
   tileClick(id: string, direct = false): TileClickResult {
     const station = this.stationOf(id);
-    if (direct && station && this.selected_[station] === id) this.chosen_[station] = id; // コントローラーは 十字で もう えらんで いる → きめる 1 回で つくる
     if (!this.d.isOpen()) return { action: 'select', ok: false, reason: 'closed' };
     if (!station) return { action: 'select', ok: false, reason: 'unknown' };
     if (!visibleCards(this.views()[station]).some((c) => c.id === id)) return { action: 'select', ok: false, reason: 'hidden' };
-    if (this.selected_[station] !== id || this.chosen_[station] !== id) {
+    if (direct || this.selected_[station] !== id || this.chosen_[station] !== id) {
       // 開いた とき 自動で えらばれた カードでも、はじめての クリックは「えらぶ」だけ（作らない）
       this.selected_[station] = id;
       this.chosen_[station] = id;
@@ -678,7 +685,9 @@ export class CraftPanel {
       this.d.onSelect?.(id);
       this.dirty = true;
       this.sync();
-      this.tileEls.get(id)?.root.focus({ preventScroll: true }); // 十字は えらんだ マスから つづけて 動く
+      if (!direct) this.tileEls.get(id)?.root.focus({ preventScroll: true }); // 十字は えらんだ マスから つづけて 動く
+      else if (this.d.toPress) this.d.toPress();
+      else this.detailEls.button.focus({ preventScroll: true });
       return { action: 'select', ok: true, reason: null };
     }
     const r = this.click(this.currentRecipe(id));

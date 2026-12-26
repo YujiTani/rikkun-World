@@ -185,8 +185,8 @@ export class CursorAnchor {
       this.stale = false;
       const r = anchor.getBoundingClientRect();
       const f = frame.getBoundingClientRect();
-      this.x = Math.min(Math.max(r.right - 24, f.left), f.right - 48);
-      this.y = Math.min(Math.max(r.top - 24, f.top), f.bottom - 48);
+      this.x = Math.round(Math.min(Math.max(r.right - 24, f.left), f.right - 48));
+      this.y = Math.round(Math.min(Math.max(r.top - 24, f.top), f.bottom - 48));
     }
     return true;
   }

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { standOnGround } from './helpers/aim';
 import { PAD, invOf, padSteer, stepN, tapE, tapPad } from './helpers/duoInv';
-import { installFakePads, setFakePad } from './helpers/duoUi';
+import { installFakePads, openDuoHud, setFakePad } from './helpers/duoUi';
 import { ALL_RECIPES } from '../src/craft/recipes';
 import type { DuoVec3 } from '../src/duo/types';
 
@@ -125,7 +125,8 @@ test('AC75・AC76: 2P は パッドだけで 開いて つくる。そのあい�
   });
   expect(dist((await pos(page, 1))!, q1), '開いている 1P は その場').toBeLessThan(0.05);
 
-  // 2P は B（closeMenu）で とじる。1P は そのまま 開いている
+  // 2P は B（closeMenu）で とじる（「つくる」の 上の 1 回目は マスへ もどるだけ）。1P は そのまま 開いている
+  await tapPad(page, 1, PAD.close);
   await tapPad(page, 1, PAD.close);
   expect((await invOf(page, 2)).open).toBe(false);
   await expect(p2).toBeHidden();
@@ -143,4 +144,25 @@ test('AC75・AC76: 2P は パッドだけで 開いて つくる。そのあい�
     h.input.release('moveForward');
   });
   expect(dist((await pos(page, 1))!, r1), 'とじた あと 1P は 歩ける').toBeGreaterThan(0.3);
+});
+
+test('2P: マスで × → えらびが「つくる」へ → × で 1 こ できる', async ({ page }) => {
+  await openDuoHud(page);
+  await installFakePads(page, 2);
+  const def = ALL_RECIPES.find((r) => r.id === 'wood_pickaxe')!;
+  const mat = def.inputs[0]!;
+  await page.evaluate(({ mat }) => {
+    const h = (window as any).__rikkun;
+    h.duo.give(2, mat.item, mat.count);
+    h.step(3);
+  }, { mat });
+  await tapPad(page, 1, PAD.inventory);
+  await padSteer(page, 'tab:craft');
+  await tapPad(page, 1, PAD.confirm);
+  await padSteer(page, 'tile:wood_pickaxe');
+  await tapPad(page, 1, PAD.confirm);
+  expect((await invOf(page, 2)).focus).toBe('craft');
+  expect(await count(page, 2, def.output.item), 'マスの × では 作らない').toBe(0);
+  await tapPad(page, 1, PAD.confirm);
+  expect(await count(page, 2, def.output.item)).toBe(def.output.count);
 });

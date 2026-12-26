@@ -158,6 +158,7 @@ export function wireHud(deps: WiredAnimalView) {
   const log: LogSystem = new LogSystem({ nameOf, settings: craft2Settings, live: craftUi });
   shared.log = log;
   // できごと ページ（もちもの画面の ページ置き場に入る）
+  screen.onBack = () => inventoryScreen.padBack(); // コントローラーの ○□: せつめいの 中からは マスへ もどる
   const logPage = new LogPage(log, { pageSlot: inventoryScreen.pageSlot });
   const pickupLog = new PickupLog(hud, { nameOf, rarityOf: itemRarity, log });
   // つくる がいっぱいで できなかったとき: どこから呼んでも（画面・窓口）「もちもの が いっぱい！」の合図

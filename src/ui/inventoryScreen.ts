@@ -5,6 +5,8 @@ import { EquipPanel, type ArmorUi } from './equipPanel';
 import { createSlotEl, paintSlot, type SlotEls } from './hotbar';
 import { HeldCursor } from './inventoryCursor';
 import { Tooltip, type HoverTarget } from './tooltip';
+import { craftPlace } from './craftPadFlow';
+import { halfBounds, padTipTarget } from './padTip';
 import { buildHintChips, type HintKind } from './inventoryHints';
 import { padBindsFor } from './padSource';
 import type { BindMap } from '../input/gamepad/binds';
@@ -112,6 +114,11 @@ export class InventoryScreen {
   setMarker(m: { active(): boolean; toggle(i: number): void; has(i: number): boolean } | null): void {
     this.marker = m;
   }
+  /** たんす の 中身の 口（説明ポップアップ用。StorageScreen が つなぐ） */
+  private tansuSlots: (() => readonly (ItemStack | null)[] | null) | null = null;
+  setTansuSlots(f: () => readonly (ItemStack | null)[] | null): void {
+    this.tansuSlots = f;
+  }
   /** ✓ が かわったので 描きなおす */
   refresh(): void {
     this.dirty = true;
@@ -197,8 +204,10 @@ export class InventoryScreen {
           e.stopPropagation();
           if (this.m4?.armor.equipFromSlot?.(i)) this.dirty = true;
         });
-        c.root.addEventListener('mouseenter', () => this.tooltip?.hover(i));
-        c.root.addEventListener('mouseleave', () => this.tooltip?.hover(null));
+        if (who === 1) {
+          c.root.addEventListener('mouseenter', () => this.tooltip?.hover(i));
+          c.root.addEventListener('mouseleave', () => this.tooltip?.hover(null));
+        }
         this.cells[i] = c;
         row.append(c.root);
       }
@@ -215,9 +224,11 @@ export class InventoryScreen {
     const main = document.createElement('div');
     main.className = 'inv-main';
     if (m4) {
-      const hover = (t: HoverTarget | null) => this.tooltip?.hover(t);
-      // ツールチップは マウスの 物（2P の 画面には 出さない。§3.3）
-      if (who === 1) this.tooltip = new Tooltip(this.el, {
+      // マウスの 合わせは 1P だけ。2P の ポップアップは 十字の えらびで 出す（syncPadTip）
+      const hover = (t: HoverTarget | null) => {
+        if (who === 1) this.tooltip?.hover(t);
+      };
+      this.tooltip = new Tooltip(this.el, {
         nameOf: m4.nameOf,
         rarityOf: m4.rarityOf,
         placeable: m4.placeable,
@@ -230,6 +241,9 @@ export class InventoryScreen {
         resolve: (t) => this.resolveHover(t),
         resolveStack: (t) => this.resolveHoverStack(t),
         padBinds: () => this.textBinds(),
+        id: who === 1 ? 'tooltip' : 'tooltip-p2',
+        mouse: who === 1,
+        bounds: () => (this.layoutNow === 'duo' ? halfBounds(who, window.innerWidth, window.innerHeight) : null),
       });
       this.equip = new EquipPanel(m4.armor, hover);
       this.craftPanel = new CraftPanel(side, {
@@ -244,6 +258,7 @@ export class InventoryScreen {
         cfg: m4.ui,
         materials: m4.materials,
         padBinds: () => this.textBinds(),
+        toPress: who === 1 ? undefined : () => void this.nav?.select('craft'),
       });
       main.append(this.equip.el);
     }
@@ -345,12 +360,15 @@ export class InventoryScreen {
     const tansu = this.sideNow === 'storage';
     const duo = this.layoutNow === 'duo';
     const pad = this.padNow();
-    const kind: HintKind = (duo && duoPageTraits(this.pageNow).craftTab) || 'items'; // つくる・やく の ページ
-    const key = `${this.tabNow}|${tansu}|${duo}|${pad}|${kind}`;
+    const place = pad ? craftPlace(this.padFocusEl()) : null;
+    // つくる・やく の ページ（1 人の 全面は パッドの えらびが つくる の 中に ある とき）
+    const kind: HintKind = (duo && duoPageTraits(this.pageNow).craftTab) || (place && this.craftPanel ? this.craftPanel.tab() : 'items');
+    const where = place ?? 'list';
+    const key = `${this.tabNow}|${tansu}|${duo}|${pad}|${kind}|${where}`;
     if (key === this.hintsKey) return;
     this.hintsKey = key;
     this.hintsEl.hidden = this.tabNow !== 'items';
-    this.hintsEl.replaceChildren(...buildHintChips({ tansu, duo, pad, kind }));
+    this.hintsEl.replaceChildren(...buildHintChips({ tansu, duo, pad, kind, where }));
   }
 
   /** 最後に さわったのが パッドか（2P は いつも パッド） */
@@ -363,23 +381,31 @@ export class InventoryScreen {
     return this.padNow() ? (padBindsFor(this.who) ?? DEFAULT_PLAY_BINDS) : null;
   }
 
+  /** コントローラーで えらんでいる 要素（2P は PadNav、1P は この 画面の 中の DOM の フォーカス） */
+  private padFocusEl(): HTMLElement | null {
+    if (this.nav) return this.nav.currentEl();
+    const a = document.activeElement;
+    return a instanceof HTMLElement && this.el.contains(a) ? a : null;
+  }
+
+  /** コントローラーの「もどる」: せつめいの 中に いる ときは えらんでいる マスへ もどって true（とじない） */
+  padBack(): boolean {
+    if (!this.open || !this.padNow() || !this.craftPanel || craftPlace(this.padFocusEl()) !== 'detail') return false;
+    const tile = this.craftPanel.selectedTileEl();
+    if (!tile) return false;
+    if (this.nav) return this.nav.select(focusName(tile) ?? '');
+    tile.focus();
+    return true;
+  }
+
   /** パッドで えらんでいる マス・カードの ツールチップ（マウスの hover が 先。変わった ときだけ 出しなおす） */
   private syncPadTip(): void {
     const tip = this.tooltip;
     if (!tip) return;
-    let key: string | null = null;
-    let target: HoverTarget | null = null;
-    let el: HTMLElement | null = null;
-    if (this.padNow()) {
-      const a = document.activeElement;
-      el = a instanceof HTMLElement && this.el.contains(a) ? a : null;
-      const name = focusName(el);
-      if (name !== null) {
-        const [kind, id = ''] = [name.slice(0, name.indexOf(':')), name.slice(name.indexOf(':') + 1)];
-        target = kind === 'slot' ? Number(id) : kind === 'equip' ? id : kind === 'tile' ? `card:${id}` : null;
-        if (target !== null) key = name;
-      }
-    }
+    const el = this.padNow() ? this.padFocusEl() : null;
+    const name = focusName(el);
+    const target = padTipTarget(name, this.layoutNow === 'duo' && duoPageTraits(this.pageNow).craftTab !== null);
+    const key = target === null ? null : name;
     if (key === this.padTipKey) return;
     this.padTipKey = key;
     tip.hover(target, key === null ? null : el);
@@ -649,6 +675,7 @@ export class InventoryScreen {
     if (kind === 'look') return (a as ItemId) || null; // HOUSE-2C: 案の ボタン
     if (kind === 'material') return (b as ItemId) || null;
     if (kind === 'fuel') return (a as ItemId) || null;
+    if (t.startsWith('tansu:')) return this.tansuSlots?.()?.[Number(a)]?.item ?? null;
     return null;
   }
 
@@ -656,6 +683,7 @@ export class InventoryScreen {
   private resolveHoverStack(t: HoverTarget): ItemStack | null {
     if (typeof t === 'number') return this.inv.slots()[t] ?? null;
     if (t === 'head' || t === 'body' || t === 'arms' || t === 'legs') return this.m4?.armor.equippedStack?.(t) ?? null;
+    if (t.startsWith('tansu:')) return this.tansuSlots?.()?.[Number(t.slice(6))] ?? null;
     return null;
   }
 

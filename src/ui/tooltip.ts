@@ -5,6 +5,7 @@ import { rarityTier } from '../drops/rarity';
 import { anyIconUrl, itemIconUrl } from './itemIcon';
 import { withRuby } from './text';
 import { buildTooltip, rarityCss, starText, type TooltipData, type TooltipDeps } from './tooltipModel';
+import { placeBeside, type TipBox } from './padTip';
 import './tooltip.css';
 
 /**
@@ -36,6 +37,12 @@ export interface TooltipOptions extends TooltipDeps {
   cursorHeld(): boolean;
   /** コントローラーの 表示に する ときの 割り当て（キー・マウスなら null） */
   padBinds?(): Readonly<BindMap> | null;
+  /** 要素の id（2P は 'tooltip-p2'。無ければ 'tooltip'） */
+  id?: string;
+  /** false = マウス・ホイールの 聞き耳を 付けない（2P） */
+  mouse?: boolean;
+  /** 2 人用: はみ出さない 四角（その 人の 半分）。null なら 画面ぜんたい */
+  bounds?(): TipBox | null;
 }
 
 /**
@@ -66,7 +73,7 @@ export class Tooltip {
 
   constructor(parent: HTMLElement, private readonly o: TooltipOptions) {
     this.el = document.createElement('div');
-    this.el.id = 'tooltip';
+    this.el.id = o.id ?? 'tooltip';
     this.el.hidden = true;
     this.head = document.createElement('div');
     this.head.className = 'tip-head';
@@ -103,13 +110,13 @@ export class Tooltip {
       this.my = e.clientY;
       this.place();
     };
-    window.addEventListener('mousemove', this.onMove);
+    if (o.mouse !== false) window.addEventListener('mousemove', this.onMove);
     // ツールチップは マウスを通さないので、長いときは ホイールで中を動かす
     this.onWheel = (e) => {
       if (this.el.hidden || this.el.scrollHeight <= this.el.clientHeight) return;
       this.el.scrollTop += e.deltaY;
     };
-    window.addEventListener('wheel', this.onWheel, { passive: true });
+    if (o.mouse !== false) window.addEventListener('wheel', this.onWheel, { passive: true });
   }
 
   /** マウスを合わせた（null で外れた）。anchor = 十字で えらんだ 要素（あれば その 右下に 出す。マウスの ときは 付けない） */
@@ -172,6 +179,7 @@ export class Tooltip {
         img.alt = '';
         img.src = anyIconUrl(t.icons[i]);
         const span = document.createElement('span');
+        span.className = 'tip-line-text';
         span.innerHTML = withRuby(textFor(text, binds));
         row.append(img, span);
         this.body.append(row);
@@ -183,13 +191,21 @@ export class Tooltip {
 
   private place(): void {
     if (this.el.hidden) return;
+    const bounds = this.o.bounds?.() ?? null;
+    const maxWidth = bounds ? `${Math.floor(bounds.r - bounds.l)}px` : '';
+    if (this.el.style.maxWidth !== maxWidth) this.el.style.maxWidth = maxWidth; // 大きさを 測る 前に
     const w = this.el.offsetWidth;
     const h = this.el.offsetHeight;
     let mx = this.mx;
     let my = this.my;
     if (this.anchor) {
-      // 十字で えらんだ 要素の 右下（placeNear は 18px ずらす ので その ぶん 引く）
       const r = this.anchor.getBoundingClientRect();
+      if (bounds) {
+        const p = placeBeside({ l: r.left, t: r.top, r: r.right, b: r.bottom }, w, h, bounds);
+        this.moveTo(p.x, p.y);
+        return;
+      }
+      // 十字で えらんだ 要素の 右下（placeNear は 18px ずらす ので その ぶん 引く）
       mx = r.right - 12;
       my = r.bottom - 12;
       if (this.anchor.classList.contains('cp-tile')) {
@@ -199,14 +215,17 @@ export class Tooltip {
         const hints = this.el.ownerDocument.querySelector('.inv-hints')?.getBoundingClientRect(); // 下の ヒントの 上まで
         const floor = hints && hints.height > 0 ? hints.top : window.innerHeight;
         const y = Math.min(Math.max(m, r.top), Math.max(m, floor - h - m));
-        this.el.style.transform = `translate(${x}px, ${y}px)`;
+        this.moveTo(x, y);
         return;
       }
     }
-    const p = placeNear(mx, my, w, h, window.innerWidth, window.innerHeight);
-    const x = p.x;
-    const y = p.y;
-    this.el.style.transform = `translate(${x}px, ${y}px)`;
+    const p = placeNear(mx, my, w, h, bounds ? bounds.r + 4 : window.innerWidth, window.innerHeight); // placeNear は はしから 4px あける
+    this.moveTo(bounds ? Math.max(bounds.l, p.x) : p.x, p.y);
+  }
+
+  /** 小数の 位置は 字が にじむので 整数 px に */
+  private moveTo(x: number, y: number): void {
+    this.el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   dispose(): void {

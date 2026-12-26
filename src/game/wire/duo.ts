@@ -426,7 +426,9 @@ export function wireDuo(deps: WiredLoop) {
       const cmd = invPadCommand(a);
       if (cmd === null) continue;
       order.submit(2, () => {
-        if (cmd === 'close') inv2?.setOpen(false);
+        if (cmd === 'close') {
+          if (!screen.padBack()) inv2?.setOpen(false); // せつめいの 中からは えらんでいた マスへ もどるだけ
+        }
         // そうびの マスで 決める → 2P の そうび（p2.armor）へ。ほかは ふつうの 決める（COOP-1 4b）
         else if (cmd === 'press') {
           if (!pressEquip(screen.focusKey(), p2.armor)) screen.padPress();

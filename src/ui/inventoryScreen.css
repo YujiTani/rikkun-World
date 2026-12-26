@@ -179,9 +179,12 @@
 /* つかんだ 物の 名前の 札（絵の 下） */
 .inv-cursor-name {
   position: absolute;
-  left: 50%;
+  /* 絵の まん中に そろえる（translateX(-50%) は 半分の px に なって 字が にじむ） */
+  left: -200px;
+  right: -200px;
+  width: max-content;
+  margin-inline: auto;
   top: 100%;
-  transform: translateX(-50%);
   margin-top: var(--rk-sp-1);
   padding: 0 var(--rk-sp-2);
   white-space: nowrap;
@@ -190,6 +193,11 @@
   color: var(--rk-ink);
   background: var(--rk-text-sub);
   border-radius: var(--rk-r-s);
+}
+/* 黒い 字に 親の 黒い ふちが かさなると にじむ */
+.inv-cursor-name,
+.inv-cursor-name rt {
+  text-shadow: none;
 }
 .inv-cursor-name[hidden] {
   display: none;
@@ -205,7 +213,7 @@
   font-size: 13px;
 }
 .inv-hint .pad-badge:is(.pad-b-faceTop, .pad-b-faceLeft, .pad-b-faceRight, .pad-b-faceBottom) {
-  font-size: 18px;
+  width: 24px;
 }
 .inv-hint .pad-badge.pad-b-long {
   font-size: 11px;

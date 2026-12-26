@@ -10,7 +10,7 @@ function fakePanel() {
     chosen_: { craft: null, bake: null } as Record<string, string | null>,
     hovered_: null as string | null,
     dirty: false,
-    d: { isOpen: () => true, onSelect: () => undefined },
+    d: { isOpen: () => true, onSelect: () => undefined, toPress: () => void log.push('toPress') },
     tileEls: new Map(),
     stationOf: () => 'craft',
     views: () => ({ craft: ['a', 'b'].map((id) => ({ id, glowing: true, materials: [{ have: 1 }] })), bake: [] }),
@@ -67,11 +67,12 @@ describe('十字の えらびと きめる（yuzu 2026-12-26）', () => {
     expect(p.log).toEqual([]);
   });
 
-  it('コントローラーは きめる 1 回で 作る', () => {
+  it('コントローラーの きめるは マスでは 作らず「つくる」ボタンへ えらびを 移す（何回 押しても）', () => {
     const p = fakePanel();
     p.focus('b');
-    expect(p.press('b', true)).toMatchObject({ action: 'make', ok: true });
-    expect(p.log).toEqual(['make:b']);
+    expect(p.press('b', true)).toMatchObject({ action: 'select', ok: true });
+    expect(p.press('b', true)).toMatchObject({ action: 'select', ok: true });
+    expect(p.log).toEqual(['toPress', 'toPress']);
   });
 
   it('1P の マウスは 1 回目の クリックは えらぶだけ（クリックで フォーカスが 先に 来ても）', () => {

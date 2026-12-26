@@ -8,6 +8,7 @@ import type { ButtonKey } from '../craft/info';
 import { materialDotSources, type DetailView } from './craftModel';
 import { mouseEl, questionUrl, fingerUrl } from './craftPanel.art';
 import { rarityIndex } from '../drops/rarityTable';
+import { PAD_PAGE } from './craftPadFlow';
 import { createChip, createMeter, createButton, setButtonDisabled, setButtonKind, setRarity } from './theme';
 import { SPECIAL_HEAD } from '../craft/info/table';
 import { starText } from './tooltipModel';
@@ -162,6 +163,11 @@ export function createDetailEls(parent: HTMLElement, h: { onPress(): void; onEnt
   button.addEventListener('click', (e) => {
     e.stopPropagation();
     h.onPress();
+  });
+  // コントローラーの 十字の 左右（ボタンの 上）: 合わせただけの 別の マスの せつめいは 消してから ページを 送る
+  button.addEventListener(PAD_PAGE, (e) => {
+    h.onEnter();
+    h.onPage((e as CustomEvent<-1 | 1>).detail);
   });
   root.append(button);
   return {

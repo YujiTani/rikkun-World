@@ -1,3 +1,4 @@
+import { padPage } from '../craftPadFlow';
 import { RepeatCounter } from './sliderRepeat';
 
 export type FocusDir = 'up' | 'down' | 'left' | 'right';
@@ -147,6 +148,7 @@ export function handleMenuDir(root: ParentNode, dir: FocusDir): void {
       return;
     }
   }
+  if (active && root.contains(active) && padPage(active, dir)) return;
   moveFocus(root, dir);
 }
 

@@ -93,6 +93,13 @@
   line-height: 1;
   text-shadow: none;
 }
+/* × ○ □ △ の 字は 小さく 見えるので 大きく（○ は とくに） */
+.action-hint__pad[data-hint-pad^='face'] {
+  font-size: calc(var(--rk-fs-small, 16px) * 1.25);
+}
+.action-hint__pad[data-hint-pad='faceRight'] {
+  font-size: calc(var(--rk-fs-small, 16px) * 1.5);
+}
 .action-hint[data-pad='pad'] .action-hint__pad {
   display: inline-flex;
 }

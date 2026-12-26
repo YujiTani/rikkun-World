@@ -15,6 +15,8 @@ export interface StorageHost {
   setSide(side: 'craft' | 'storage'): void;
   setMarker?(m: { active(): boolean; toggle(i: number): void; has(i: number): boolean } | null): void;
   refresh?(): void;
+  /** 説明ポップアップ用に 開いている たんすの 中身を 渡す */
+  setTansuSlots?(f: () => ReturnType<TansuApi['openSlots']>): void;
   /** 2P の 画面: ボタンに id を 付けない（1P の 画面と 重なるので） */
   noIds?: boolean;
   /** 画面の 形（2 人用は「えらんだ もの を しまう」を 出さない。1P も 2P も 同じ 3 つ。なければ 全面） */
@@ -87,6 +89,8 @@ export class StorageScreen {
       toggle: (i) => this.storage.mark(i),
       has: (i) => this.storage.marks().includes(i),
     });
+
+    host.setTansuSlots?.(() => this.storage.openSlots());
 
     const grid = document.createElement('div');
     grid.className = 'tansu-grid';

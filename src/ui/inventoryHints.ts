@@ -14,18 +14,23 @@ export interface HintOptions {
   pad?: boolean;
   /** どの ページか（ふだんは 'items'） */
   kind?: HintKind;
+  /** つくる・やく の ときの えらびの 場所（パッドの 帯を かえる） */
+  where?: 'list' | 'detail';
   /** パッドで すてられるか（ふだんは true。false の ときは すてる ボタンを 出さない） */
   drop?: boolean;
 }
 
 const DPAD = badgeHtml(['dpadUp', 'dpadDown', 'dpadLeft', 'dpadRight']);
+const DPAD_SIDE = badgeHtml(['dpadLeft', 'dpadRight']);
 const BTN = (f: 'faceBottom' | 'faceTop' | 'faceLeft' | 'faceRight' | 'r3') => badgeHtml([f]);
 
 /** パッド用の ひとこと（印, ことば）。2 人用は 半分の はばに 入る ように 短い ことばだけ */
 function padRows(o: HintOptions): [string, string][] {
   const close = `${BTN('faceLeft')}${BTN('faceRight')}`;
   if (o.kind === 'craft' || o.kind === 'bake') {
-    return [[DPAD, 'えらぶ'], [BTN('faceBottom'), o.kind === 'bake' ? 'やく' : 'つくる'], [close, 'とじる']];
+    return o.where === 'detail'
+      ? [[DPAD_SIDE, 'ページ'], [BTN('faceBottom'), o.kind === 'bake' ? 'やく' : 'つくる'], [close, 'もどる']]
+      : [[DPAD, 'えらぶ'], [BTN('faceBottom'), 'きめる'], [close, 'とじる']];
   }
   return [
     [DPAD, 'えらぶ'],
