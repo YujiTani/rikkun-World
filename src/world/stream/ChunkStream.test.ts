@@ -11,7 +11,7 @@ import {
 import { R_DRAW, R_DRAW_DROP, R_GEN, R_KEEP, R_LIGHT, canLight, canMesh, cheb, colKey, compareNear, ringColumns, ringCount } from './ring';
 
 /** 偽の世界・光・メッシュ・保存。three も本当の時間も使わない（rule #130） */
-function harness(opts: { saved?: Array<[number, number]>; broken?: Array<[number, number]>; async?: boolean; holdLight?: (cx: number, cz: number) => boolean; required?: () => Array<{ cx: number; cz: number }>; clock?: { t: number; cost: number; log: number[] } } = {}) {
+function harness(opts: { saved?: Array<[number, number]>; broken?: Array<[number, number]>; async?: boolean; holdLight?: (cx: number, cz: number) => boolean; required?: () => Array<{ cx: number; cz: number }>; clock?: { t: number; cost: number; log: number[] }; frameClock?: 'count' } = {}) {
   const cols = new Map<number, ChunkColumn>();
   const dirty = new Set<number>();
   const lit = new Set<number>();
@@ -115,7 +115,7 @@ function harness(opts: { saved?: Array<[number, number]>; broken?: Array<[number
     saving: () => false,
   };
   let t = 0;
-  const stream = new ChunkStream({ world, light, mesh, io, now: opts.clock ? () => opts.clock!.t : () => (t += 0.01), holdLight: opts.holdLight, required: opts.required });
+  const stream = new ChunkStream({ world, light, mesh, io, now: opts.clock ? () => opts.clock!.t : () => (t += 0.01), holdLight: opts.holdLight, required: opts.required, clock: opts.frameClock });
   return { stream, cols, dirty, lit, meshed, saved, log, state };
 }
 
@@ -361,5 +361,68 @@ describe('コマの終わりに 光・生成を始めない（#202）', () => {
       started += clock.log.length;
     }
     expect(started).toBeGreaterThan(10);
+  });
+});
+
+describe('重い ときは 輪の 仕事を 1 コマに 1 回（PERF-DUO-1 A4）', () => {
+  const COST = 3.5; // 1 つの 仕事の 時間（ms）
+  /** そろえてから 中心を ずらして、仕事が たくさん 待っている ようすに する */
+  function busy(frameClock?: 'count') {
+    const clock = { t: 0, cost: COST, log: [] as number[] };
+    const h = harness({ clock, frameClock });
+    h.stream.restart(0, 0, 'boot');
+    settle(h);
+    h.stream.setWork(null);
+    h.stream.setCenter(2, 0); // 東へ 2 列（捨てる 列は まだ 出ない）
+    /** この update で した 仕事の 数 */
+    const jobs = (step?: number): number => {
+      const t0 = clock.t;
+      h.stream.update(step);
+      return Math.round((clock.t - t0) / COST);
+    };
+    return { h, jobs };
+  }
+
+  it('1 コマ 5 ステップでも 仕事を するのは 1 ステップ目だけ', () => {
+    const { jobs } = busy();
+    expect(jobs(0)).toBeGreaterThan(0);
+    for (let step = 1; step < 5; step++) expect(jobs(step), `${step + 1} ステップ目`).toBe(0);
+  });
+
+  it('引数を 省くと 今までどおり 仕事を する', () => {
+    const { jobs } = busy();
+    expect(jobs()).toBeGreaterThan(0);
+    expect(jobs()).toBeGreaterThan(0);
+  });
+
+  it('足もとの メッシュが 待つ ときは 2 ステップ目も する。3 ステップ目 からは しない', () => {
+    const { h, jobs } = busy();
+    for (const [cx, cz] of [[2, 0], [1, 0], [3, 0], [2, 1], [2, -1]] as const) h.meshed.delete(colKey(cx, cz));
+    expect(jobs(0)).toBeGreaterThan(0);
+    expect(jobs(1)).toBeGreaterThan(0);
+    for (let step = 2; step < 5; step++) expect(jobs(step), `${step + 1} ステップ目`).toBe(0);
+  });
+
+  it('じゅんびちゅうは 毎ステップ する', () => {
+    const { h, jobs } = busy();
+    h.stream.restart(40, 40, 'wait');
+    for (let step = 0; step < 5; step++) expect(jobs(step)).toBeGreaterThan(0);
+  });
+
+  it('count の 時計と setWork は 毎ステップ する', () => {
+    const count = busy('count');
+    for (const step of [4, 3]) expect(count.jobs(step), 'count').toBeGreaterThan(0); // count は 1 回で 多く 進むので 2 回だけ 見る
+    const fixed = busy();
+    fixed.h.stream.setWork(2);
+    for (let step = 0; step < 5; step++) expect(fixed.jobs(step), 'setWork').toBe(2);
+  });
+
+  it('仕事を しない ステップでも 保存は 始める', () => {
+    const { h } = busy();
+    h.stream.setCenter(4, 0);
+    h.dirty.add(colKey(-8, 0)); // 中心が (4, 0) なので 輪の 外
+    h.stream.update(3);
+    expect(h.log.flushes).toBe(1);
+    expect(h.stream.info().unloadPending).toBeGreaterThan(0);
   });
 });

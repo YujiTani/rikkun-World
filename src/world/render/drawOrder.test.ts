@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sectionSortKey, stableOpaqueSort, type SortItem } from './drawOrder';
+import { lodSortKey, sectionSortKey, stableOpaqueSort, type SortItem } from './drawOrder';
 
 const item = (o: Partial<SortItem> & { id: number }): SortItem => ({
   groupOrder: 0,
@@ -40,5 +40,27 @@ describe('描く順番（機械の速さで 変わらない）', () => {
     const keys = new Set<number>();
     for (let cx = 0; cx < 8; cx++) for (let cz = 0; cz < 8; cz++) for (let sy = 0; sy < 12; sy++) for (const kind of [0, 1, 2] as const) keys.add(sectionSortKey(cx, sy, cz, kind));
     expect(keys.size).toBe(8 * 8 * 12 * 3);
+  });
+});
+
+describe('手前から 描く（PERF-DUO-1 A1）', () => {
+  const at = (id: number, z: number, key?: number) => item({ id, z, object: { userData: key === undefined ? {} : { sortKey: key } } });
+  const order = (xs: SortItem[]) => [...xs].sort(stableOpaqueSort).map((x) => x.id);
+
+  it('セクションは 近い 順、LOD は セクションの あと（近い 順）、鍵なしは その あと', () => {
+    const farSec = at(1, 30, sectionSortKey(0, 0, 0, 0));
+    const nearSec = at(2, 5, sectionSortKey(9, 3, 9, 0));
+    const nearLod = at(3, 1, lodSortKey(0, 9, false));
+    const farLod = at(4, 80, lodSortKey(0, 0, false));
+    const plain = at(5, -1);
+    expect(order([plain, farLod, farSec, nearLod, nearSec])).toEqual([2, 1, 3, 4, 5]);
+  });
+
+  it('近さが 同じなら 鍵の 順。入力の 並びを かえても 同じ 結果', () => {
+    const xs = [at(1, 4, 30), at(2, 4, 10), at(3, 4, 20), at(4, 9, lodSortKey(2, 0, false)), at(5, 9, lodSortKey(1, 0, false))];
+    const want = [2, 3, 1, 5, 4];
+    expect(order(xs)).toEqual(want);
+    expect(order([...xs].reverse())).toEqual(want);
+    expect(order([xs[3]!, xs[0]!, xs[4]!, xs[2]!, xs[1]!])).toEqual(want);
   });
 });
