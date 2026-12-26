@@ -34,6 +34,10 @@ export interface ScreenLock {
   allowNextUnload(): void;
   /** ON/OFF が かわったら 呼ぶ */
   onChange(fn: (on: boolean) => void): void;
+  /** いま 全画面か */
+  isFullscreen(): boolean;
+  /** 全画面に 入った・とけたら 呼ぶ */
+  onFullscreenChange(fn: () => void): void;
   /** とく ための 長押しを 数えはじめた・やめた */
   onHold(fn: (holding: boolean) => void): void;
 }
@@ -53,6 +57,7 @@ const ignore = (): void => {};
 export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   const { win, doc, store } = deps;
   const changeFns: Array<(on: boolean) => void> = [];
+  const fullFns: Array<() => void> = [];
   const holdFns: Array<(holding: boolean) => void> = [];
   let on = false;
   let passUnload = false;
@@ -157,6 +162,7 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   // 全画面に 入る 返事より 先に OFF に された とき
   doc.addEventListener('fullscreenchange', () => {
     if (!on && doc.fullscreenElement) exit();
+    for (const fn of fullFns) fn();
   });
 
   if (read()) apply(true);
@@ -169,6 +175,8 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
       passUnload = true;
     },
     onChange: (fn) => void changeFns.push(fn),
+    isFullscreen: () => Boolean(doc.fullscreenElement),
+    onFullscreenChange: (fn) => void fullFns.push(fn),
     onHold: (fn) => void holdFns.push(fn),
   };
 }
