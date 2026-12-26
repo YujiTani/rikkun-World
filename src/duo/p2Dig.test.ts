@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { BlockId, LockStatus, PlayerState, Vec3, VoxelWorld } from '../contracts';
 import { DigSystemImpl } from '../dig/DigSystem';
@@ -525,6 +526,39 @@ describe('4d-2: 2P の ふりわけ（1P と 同じ routeAttackInput）: ZR だ�
     r.step(3);
     expect(r.legend.legend.state().charge, 'ためは 始まらない').toBeNull();
     expect(r.legend.legend.state().move).toBeNull();
+  });
+});
+
+describe('2P の ホットバー: L1/R1 を 1 回 押すと 1 マス だけ 進む（動かすのは 1P と 同じ DigSystem だけ）', () => {
+  function tap(r: Rig, act: string): void {
+    r.press(r.a2, act);
+    r.step(1);
+    r.release(r.a2, act);
+    r.step(1);
+  }
+
+  it('hotbarNext で 0→1→2、hotbarPrev で もどる。0 の 前は 8、8 の つぎは 0', () => {
+    const r = rig();
+    const sel = () => r.p2.inventory.selected();
+    expect(sel()).toBe(0);
+    tap(r, 'hotbarNext');
+    expect(sel()).toBe(1);
+    tap(r, 'hotbarNext');
+    expect(sel()).toBe(2);
+    tap(r, 'hotbarPrev');
+    tap(r, 'hotbarPrev');
+    expect(sel()).toBe(0);
+    tap(r, 'hotbarPrev');
+    expect(sel()).toBe(8);
+    tap(r, 'hotbarNext');
+    expect(sel()).toBe(0);
+    expect(r.inv1.selected(), '1P の えらびは かわらない').toBe(0);
+  });
+
+  // wireDuo は 画面の 部品が いるので ユニットでは 動かせない。duo.ts に 2 つ目の えらび処理が ないことは 字で 見る
+  it('wire/duo.ts は ホットバーを 自分で 動かさない（dig.update と 2 重に なると 1 回で 2 マス 進み、手に もてない マスが できる）', () => {
+    const src = readFileSync(new URL('../game/wire/duo.ts', import.meta.url), 'utf8');
+    expect(src).not.toMatch(/selectNext|['"]hotbar(Next|Prev|[1-9])['"]|HOTBAR_KEYS/);
   });
 });
 
