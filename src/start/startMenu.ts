@@ -19,7 +19,8 @@ const markImgs = (n: number, cls = 'sm-mk'): string =>
   Array.from({ length: n }, () => `<img class="${cls}" src="${markUrl('karakasa')}" alt="">`).join('');
 const weightMarks = (n: number): string => `<span class="sm-w">${'✦'.repeat(n)}</span>`;
 /** 5 つを 1 行に 入れるので、長い 名前は 2 行に わける */
-const WEIGHT_LABEL: Record<Weight, string> = { min: 'いちばん<br>かるい', xlight: 'とても<br>かるい', light: 'かるい', normal: 'ふつう', fine: 'きれい' };
+/** おもさの 名前（長い 物は ことばの 区切りで 2 行。1 行ずつ 別の span） */
+const WEIGHT_LABEL: Record<Weight, readonly string[]> = { min: ['いちばん', 'かるい'], xlight: ['とても', 'かるい'], light: ['かるい'], normal: ['ふつう'], fine: ['きれい'] };
 const LEVEL_MARKS: Record<StrengthLevel, number> = { easy: 1, normal: 2, hard: 3 };
 const LEVEL_LABEL: Record<StrengthLevel, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
 
@@ -55,7 +56,7 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
   }
   <div class="sm-row" style="margin-top:${charRow ? 16 : 24}px"><span class="sm-lab">おもさ</span>
     ${WEIGHTS.map(
-      (w, i) => `<button type="button" class="sm-btn" data-g="w" data-testid="start-weight-${w}" data-press="weight-${w}" aria-pressed="false">${weightMarks(i + 1)}<span class="sm-wl">${WEIGHT_LABEL[w]}</span></button>`,
+      (w, i) => `<button type="button" class="sm-btn" data-g="w" data-testid="start-weight-${w}" data-press="weight-${w}" aria-pressed="false">${weightMarks(i + 1)}${WEIGHT_LABEL[w].map((t) => `<span class="sm-wl">${t}</span>`).join('')}</button>`,
     ).join('\n    ')}
   </div>
 </div>
