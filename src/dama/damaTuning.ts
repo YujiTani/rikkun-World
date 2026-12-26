@@ -1,4 +1,4 @@
-import type { MedalTier, YokaiTitle } from '../contracts';
+import type { YokaiTitle } from '../contracts';
 
 /**
  * ようかいダマの 数の 表（TOWN-1 §4.1。数は ここ 1 か所。テストも 画面も ここを 読む。#304・#311）。
@@ -14,8 +14,6 @@ export const DAMA = {
   gashadokuro: 300,
   /** 4 大妖怪を たおした 数（こ。#334 で 入る とき つかう。先に 表に 置く） */
   daiyokai4: 50,
-  /** 実績の メダルごとに もらう 数（こ。1 だんだけの シリーズは きん） */
-  medal: { bronze: 2, silver: 5, gold: 10, rainbow: 20 } satisfies Record<MedalTier, number>,
   /** しずかに とる 実績（ロード時・はじまりの はらっぱの「きた！」）の 数（こ） */
   quiet: 0,
   /** しずかに とる 実績の 記録の なまえ（stat）。ロード時に 見つける はじまりの はらっぱ。あずかりの 計算でも 数えない */
@@ -42,8 +40,8 @@ export const DAMA_HOUR = {
   yokai: 25,
   /** 1 時間に たおす 二つ名つきの 妖怪（ひき。ほとんど おやぶん） */
   titled: 1,
-  /** 1 時間に とる 実績（こ）と その へいきん（ようかいダマ） */
-  achievement: { count: 5, average: 5 },
+  /** 1 時間に とる 実績（こ）と その へいきん（ようかいダマ）。2 時間目 いこうの 見つもり。実績の 数は achieveDama.ts */
+  achievement: { count: 8, average: 5 },
   /** 1 時間に できる めあて（こ）と ごほうびの へいきん（ようかいダマ。合計 200 ÷ 22 こ の 少なめの 見つもり） */
   meate: { count: 3, average: 8 },
   /** 1 時間に つかう 数（ようかいダマ）。食事 ＝ ごはん 1 回 3 ＋ だんご 2 回 1×2、おふだ 1 まい 3 */

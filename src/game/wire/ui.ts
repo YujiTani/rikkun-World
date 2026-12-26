@@ -68,7 +68,7 @@ import { FarmAimHud } from '../../ui/farmAim';
 import { NO_COMBAT, NO_SWINGS, NO_DIG } from './shared';
 import type { WiredAnimalView } from './creatures';
 import { modalLock } from './modalLock';
-import { damaForMedal } from '../../dama/dama';
+import { damaForAchievement } from '../../dama/achieveDama';
 
 export function wireHud(deps: WiredAnimalView) {
   const {
@@ -532,7 +532,7 @@ export function wireAchievements(deps: WiredWeaponFx) {
     itemIconUrl,
     achievement: (id: AchievementId) => {
       const d = defById.get(id)!;
-      return { name: d.name, tier: d.medal, artUrl: achievementArtUrl(d) ?? markUrl('medal'), dama: damaForMedal(d.medal) };
+      return { name: d.name, tier: d.medal, artUrl: achievementArtUrl(d) ?? markUrl('medal'), dama: damaForAchievement(d.id) };
     },
     levelUpShowing: () => levelHud.celebrating(),
     // WEAPON-7: ヌシの「あらわれた！」が 出ている 間は 上の 帯の ほかの ものを 待たせる

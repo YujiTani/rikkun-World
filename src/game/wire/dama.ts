@@ -48,7 +48,7 @@ export function invOpenOf(s: Shared): (who: 1 | 2) => boolean {
 /** 前の セーブで とって ある 実績の 行（あずかりの 計算）。しずかに とる 実績は quiet */
 export function legacyList(sys: Pick<AchievementSystem, 'list'>): LegacyAch[] {
   const quiet = new Map(ACHIEVEMENT_DEFS.map((a) => [a.id, DAMA.quietStats.includes(a.stat)]));
-  return sys.list().map((a) => ({ id: a.id, medal: a.medal, unlocked: a.unlocked, quiet: quiet.get(a.id) ?? false }));
+  return sys.list().map((a) => ({ id: a.id, unlocked: a.unlocked, quiet: quiet.get(a.id) ?? false }));
 }
 
 /** もちもの画面の 上の 数（開いて いない 時 null。1 人 ＝ 字つき「ようかいダマ 1,234」・2 人 ＝ 数だけ） */

@@ -75,7 +75,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     if (pad === 'pad' && game.tick % 30 === 0) actionHint.setFaces(...faceArts(reader.getBinds()));
   };
   return (dt: number): void => {
-    streamFrame();
+    streamFrame(game.frameStep);
     audioStep();
     applyUiAlpha(craft2Settings);
     time.update();

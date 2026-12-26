@@ -88,7 +88,7 @@ import { DUO_TUNING } from './tuning';
  *     - 試験の 口 `duo.thunder(who): ThunderHook | null`（`thunderFx.hook({ renderer, camera })` の 2P 版。2P が いなければ who 2 は null）。
  *   入力の ふりわけ（パリィ・ため・ふつうの 刀）: 2P も 1P と **同じ** DigSystemImpl・digInput.ts（`routeAttackInput`）を 使う ので 新しく 書かない。`LegendStepCtx.startOk` も 同じ 部品が 決める。
  *     後から マージする 方（4d-1 か 4d-2）が src/duo/p2Dig.test.ts に 1 本 足す: 「刀〈雷神剣〉を 持って ZR だけ → ため。run ＋ ZR → パリィで ためは 始まらない
- *     （legend.state().charge が null のまま）」。duo.ts の 2P の ホットバー操作の **あとに** `selLock.step(p2legend.locked(), p2.inventory)` を 呼ぶ 順（legendLock.test.ts）。
+ *     （legend.state().charge が null のまま）」。duo.ts で 2P の dig.update の 前に `selLock.step(p2legend.locked(), p2.inventory)` を 呼ぶ 順（legendLock.test.ts）。
  *     P2BladeNow = { item: ItemId | null; tech: BladeTech | null; phase: string; frame: number; startup: number; dirDeg: number }   （2P の blade.state() から。真空波〈風神剣の ふつうの わざ〉用）
  *   入力の ふりわけ（パリィ・ため・ふつうの 刀）は 4d-1 と 重なる つなぎ目: `LegendStepCtx.startOk` は 呼ぶ 側（2P の DigSystem の digInput）が 決める。このファイルは 見ない。
  *   p2CombatKit.ts の makeP2Combat は `ports?: { takenMul?; noFall? }` を 足した（PlayerCombatImpl の 既存の 口）。

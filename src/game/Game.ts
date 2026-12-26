@@ -75,6 +75,10 @@ export class Game {
   /** 全面の 光の 道（worldPass）で 描いた コマの 数（COOP-1 4d-0 の 試験の 口 `duo.state().fullPass` が 引き算で 読む） */
   worldPassFrames = 0;
   private worldPass: { active(): boolean; render(r: THREE.WebGLRenderer, s: THREE.Scene, c: THREE.PerspectiveCamera): void } | null = null;
+  /** 覚えた 画面の 大きさ（viewSize）。false の sizeKnown は 次に 読みなおす */
+  private readonly size = { w: 0, h: 0 };
+  private sizeKnown = false;
+  private frameSteps = 0;
 
   constructor(private readonly container: HTMLElement) {
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
@@ -151,6 +155,16 @@ export class Game {
     this.viewPass = p;
   }
 
+  /** このコマを 区画を わけて 描くか（全面の 光の 道が 先。PERF-DUO-1 A2） */
+  drawsPanes(): boolean {
+    return !this.worldPass?.active() && (this.viewPass?.active() ?? false);
+  }
+
+  /** 実時間の このコマで 何ステップ目か（0 から。世界が 進んだ ステップだけ 数える）。step() の 中では いつも 0（PERF-DUO-1 A4） */
+  get frameStep(): number {
+    return this.frameSteps;
+  }
+
   private drawWorld(): void {
     const wp = this.worldPass;
     const vp = this.viewPass;
@@ -185,7 +199,12 @@ export class Game {
   /** 決まった回数だけ更新して描画する（テスト用） */
   step(count = 1): void {
     this.idleDrawn = false;
-    for (let i = 0; i < count; i++) this.update();
+    this.sizeKnown = false;
+    for (let i = 0; i < count; i++) {
+      this.frameSteps = 0;
+      this.update();
+    }
+    this.frameSteps = 0;
     // 描画はまとめる: step を何千回も呼ぶテストで毎回描かない。
     // 次のコマ（一時停止中でも）か getRenderStats() で、たまっていれば 1 回だけ描く
     this.renderDirty = true;
@@ -212,6 +231,7 @@ export class Game {
 
   /** いま 1 回 描く（テスト用: 画素を読む前に最新の絵にする） */
   renderNow(): void {
+    this.sizeKnown = false;
     this.render();
   }
 
@@ -235,6 +255,8 @@ export class Game {
     this.rafId = requestAnimationFrame(this.frame);
     const elapsed = now - this.lastTime;
     this.lastTime = now;
+    this.sizeKnown = false;
+    this.frameSteps = 0;
     if (this.paused) {
       this.flushRender();
       return;
@@ -275,6 +297,7 @@ export class Game {
     for (const fn of this.frameUpdaters) fn(Math.min(elapsed / 1000, 0.1), scale > 0);
     const n = this.clock.advance(elapsed / 1000, scale);
     for (let i = 0; i < n; i++) this.update();
+    this.frameSteps = 0;
     this.render();
     this.frameStats.add(Math.max(elapsed, performance.now() - start));
   };
@@ -300,6 +323,7 @@ export class Game {
     for (const fn of this.updaters) fn(FIXED_DT);
     this.input.endFrame();
     this.tick++;
+    this.frameSteps++;
   }
 
   private render(): void {
@@ -319,9 +343,18 @@ export class Game {
     this.drawWorld();
   }
 
-  /** 今の 画面の 大きさ（CSS px）。resize を 待たずに わかる（キャンバスの style は あとから かわる） */
-  viewSize(out?: { w: number; h: number }): { w: number; h: number } {
-    return liveViewSize(this.container, window, out);
+  /**
+   * 今の 画面の 大きさ（CSS px）。resize を 待たずに わかる（キャンバスの style は あとから かわる）。
+   * 読むと レイアウトの 計算が 走るので 1 コマに 1 回だけ 読む（実時間の コマ・step()・resize・renderNow() で 読みなおす。PERF-DUO-1 A3）
+   */
+  viewSize(out: { w: number; h: number } = { w: 0, h: 0 }): { w: number; h: number } {
+    if (!this.sizeKnown) {
+      liveViewSize(this.container, window, this.size);
+      this.sizeKnown = true;
+    }
+    out.w = this.size.w;
+    out.h = this.size.h;
+    return out;
   }
 
   /** がめんの こまかさ: pixelRatio の 上限を かえて、画面の 大きさの 作りなおしと 同じ 流れで 描きなおす（GFX-1） */
@@ -336,6 +369,7 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.renderer.setSize(w, h);
+    this.sizeKnown = false;
     this.idleDrawn = false;
     this.worldStale = true;
   };

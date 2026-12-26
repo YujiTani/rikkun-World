@@ -14,8 +14,8 @@ import { makeP2 } from './p2LegendRig';
  *     1P の step.ts に 直接 書いて ある `nijiLockSel`（「シャイニング中は ホットバーの えらびを かえさせない」）を 1 つの 部品に した もの。1P も 2P も これを 使う（式の コピーなし）。
  *     locked が false→true に なった ステップに その ときの `inv.selected()` を おぼえ、true の あいだ 毎ステップ えらびが ちがえば `inv.select(おぼえた 番号)` で もどす。
  *     locked が false に なったら わすれる（その ステップから えらびを かえてよい）。locked が false の ときは inv に さわらない。
- *     2P の 配線: `selLock.step(p2legend.locked(), p2.inventory)` を 2P の ホットバー操作の あと（duo.ts の step 内）に 1 回。
- *     **順番**: 2P の ホットバー操作（数字キー・ホイール・持ちかえ）が えらびを かえる → そのあとで selLock.step。先に 呼ぶと その ステップの かえが 1 ステップ だけ 通る。
+ *     2P の 配線: `selLock.step(p2legend.locked(), p2.inventory)` を duo.ts の step 内で 1 回。
+ *     **順番**: 1P と 同じ selLock.step → dig.update（ホットバー操作は DigSystem だけ）。かえは 1 ステップ だけ 通って、次の ステップで もどる。
  *     入力の ふりわけ（ZR だけ → ため・run＋ZR → パリィ）は 1P と 同じ DigSystemImpl/digInput.ts（routeAttackInput）を 使う ので 新しく 書かない。
  *     後から マージする 方（4d-1 か 4d-2）が src/duo/p2Dig.test.ts に 1 本 足す（p2Legend.test.ts の 頭 参照）。
  *   src/duo/invRules.ts        invMayOpen(i: { down: boolean; legendLocked: boolean }): boolean
