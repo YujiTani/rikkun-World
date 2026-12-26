@@ -20,9 +20,9 @@ const BOW_AUTO_AIM = {
   /** 追う 段で 1 ステップに 回る 上限（単位: 度） */
   followMaxDeg: 12,
   /** 相手が 目から 水平に これより 近ければ 目から 向きを 計算（単位: マス。肩は yaw と いっしょに 回るので、近いと 合う 向きが ない） */
-  nearEyeDist: 1.2,
+  nearEyeDist: 0.9,
   /** ここから 先は ＋の 線の 出どころから 計算（単位: マス。間は なめらかに 混ぜる） */
-  farOriginDist: 2,
+  farOriginDist: 1.2,
   /** 1 回の 引きの 自分の 視点操作が この 合計を こえたら 止まる（単位: 度） */
   manualStopDeg: 1,
   /** 先読みに 使う 妖怪の 速さの 上限（単位: マス/秒。こえたら 瞬間移動と みて 0） */
@@ -134,7 +134,7 @@ export class BowAutoAim {
       const done = smooth((this.k - 1) / n);
       rate = (smooth(this.k / n) - done) / (1 - done);
     }
-    // 近い 相手は 目から（1.2〜2.0 マスで 目から 出どころへ なめらかに 混ぜる）
+    // 近い 相手は 目から（0.9〜1.2 マスで 目から 出どころへ なめらかに 混ぜる）
     const eye = input.eye;
     const near = BOW_AUTO_AIM.nearEyeDist;
     const w = smooth(Math.min(1, Math.max(0, (Math.hypot(c.x - eye.x, c.z - eye.z) - near) / (BOW_AUTO_AIM.farOriginDist - near))));

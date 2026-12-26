@@ -246,12 +246,8 @@ describe('2P: 本物の p2CameraPose の 肩の 点を 出どころに する', 
         t.step(1);
       }
       shoulder();
-      // 水平 1.2〜2.0 マスは 目から 肩へ 混ぜた 点から ねらう
-      const w = Math.min(1, Math.max(0, (flat - 1.2) / 0.8));
-      const k = w * w * (3 - 2 * w);
-      const from = { x: EYE.x + (origin.x - EYE.x) * k, z: EYE.z + (origin.z - EYE.z) * k };
       const c = center(b);
-      const want = Math.atan2(c.x - from.x, -(c.z - from.z)) / DEG;
+      const want = Math.atan2(c.x - origin.x, -(c.z - origin.z)) / DEG;
       expect(Math.abs(((want - t.look.yawDeg + 540) % 360) - 180)).toBeLessThanOrEqual(2);
     });
   }
