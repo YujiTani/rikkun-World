@@ -1,16 +1,18 @@
 /**
  * せっていの「がめん」タブの 中身（GFX-1。docs/tickets/GFX-1.md §3）。
- * おもさ 4 つ（とても かるい・かるい・ふつう・きれい）と、「くわしく」（かげ・がめんの こまかさ・ちかくの こまかさ）。
+ * おもさ 5 つ（いちばん かるい・とても かるい・かるい・ふつう・きれい）と、
+ * 「くわしく」（かげ・がめんの こまかさ・ちかくの こまかさ・ブロックの ぬりかた・じどうで さげる）。
  * 実際に 変える 所は GfxPort（src/start/gfxController.ts。wire/gfx.ts が 作る）。ここは 画面だけ。
  */
-import { MICRO_CHOICES, RES_CHOICES, WEIGHTS, type Res, type Weight } from '../../start/gfxPref';
+import { MICRO_CHOICES, PAINT_CHOICES, RES_CHOICES, WEIGHTS, type Paint, type Res, type Weight } from '../../start/gfxPref';
 import type { GfxPort } from '../../start/gfxController';
 import './graphicsPanel.css';
 
-/** おもさの ボタンの 名前（✦ の 数 = ならび 順の 1〜4） */
-const WEIGHT_LABEL: Record<Weight, string> = { xlight: 'とても かるい', light: 'かるい', normal: 'ふつう', fine: 'きれい' };
+/** おもさの ボタンの 名前（✦ の 数 = ならび 順の 1〜5） */
+const WEIGHT_LABEL: Record<Weight, string> = { min: 'いちばん かるい', xlight: 'とても かるい', light: 'かるい', normal: 'ふつう', fine: 'きれい' };
 /** ちかくの こまかさの ボタンの 文字 */
 const microLabel = (r: number): string => (r === 0 ? 'なし' : String(r));
+const PAINT_LABEL: Record<Paint, string> = { 0: 'ふつう', 1: 'かんたん', 2: 'もっと かんたん' };
 /** testid に 使う 名前（1.5 は 1_5） */
 const resId = (r: Res): string => String(r).replace('.', '_');
 
@@ -31,6 +33,10 @@ export function createGraphicsPanel(port: () => GfxPort | null): GraphicsPanel {
     .join('');
   const ress = RES_CHOICES.map((r) => `<button type="button" class="set-text-btn gfx-btn" data-testid="gfx-res-${resId(r)}" data-help="ui:gfxRes" data-menu-item aria-pressed="false">${r}</button>`).join('');
   const micros = MICRO_CHOICES.map((r) => `<button type="button" class="set-text-btn gfx-btn" data-testid="gfx-micro-${r}" data-help="ui:gfxMicro" data-menu-item aria-pressed="false">${microLabel(r)}</button>`).join('');
+  const paints = PAINT_CHOICES.map((p) => `<button type="button" class="set-text-btn gfx-btn" data-testid="gfx-paint-${p}" data-help="ui:gfxPaint" data-menu-item aria-pressed="false">${PAINT_LABEL[p]}</button>`).join('');
+  const autos = [['on', 'オン'], ['off', 'オフ']]
+    .map(([k, t]) => `<button type="button" class="set-text-btn gfx-btn" data-testid="gfx-auto-${k}" data-help="ui:gfxAuto" data-menu-item aria-pressed="false">${t}</button>`)
+    .join('');
   el.innerHTML =
     `<h3 class="set-h">おもさ</h3>` +
     `<p class="set-lead">ゲームの おもさを えらぶよ。うごきが おもい ときは かるく してね。</p>` +
@@ -41,6 +47,9 @@ export function createGraphicsPanel(port: () => GfxPort | null): GraphicsPanel {
     `<div class="gfx-row" data-testid="gfx-shadow-row"><span class="gfx-lab">かげ</span>${shadows}</div>` +
     `<div class="gfx-row"><span class="gfx-lab">がめんの こまかさ</span>${ress}</div>` +
     `<div class="gfx-row"><span class="gfx-lab">ちかくの こまかさ</span>${micros}</div>` +
+    `<div class="gfx-row"><span class="gfx-lab">ブロックの ぬりかた</span>${paints}</div>` +
+    `<p class="gfx-hint">ちかくの こまかさが なし、かげが オフの ときに きくよ</p>` +
+    `<div class="gfx-row"><span class="gfx-lab">おもい ときに じどうで さげる</span>${autos}</div>` +
     `</div>` +
     `<p class="gfx-note" data-testid="gfx-ring-note" role="status" hidden>とおくの ひろさは つぎに あそぶ ときから かわるよ</p>`;
   const q = (id: string): HTMLButtonElement => el.querySelector<HTMLButtonElement>(`[data-testid="${id}"]`)!;
@@ -59,6 +68,9 @@ export function createGraphicsPanel(port: () => GfxPort | null): GraphicsPanel {
     shadowRow.hidden = !s.shadowAllowed;
     for (const r of RES_CHOICES) q(`gfx-res-${resId(r)}`).setAttribute('aria-pressed', String(s.res === r));
     for (const r of MICRO_CHOICES) q(`gfx-micro-${r}`).setAttribute('aria-pressed', String(s.microR === r));
+    for (const p of PAINT_CHOICES) q(`gfx-paint-${p}`).setAttribute('aria-pressed', String(s.paint === p));
+    q('gfx-auto-on').setAttribute('aria-pressed', String(s.auto));
+    q('gfx-auto-off').setAttribute('aria-pressed', String(!s.auto));
     note.hidden = !s.ringNote;
   };
   const act = (id: string, fn: (p: GfxPort) => void): void => {
@@ -73,6 +85,9 @@ export function createGraphicsPanel(port: () => GfxPort | null): GraphicsPanel {
   act('gfx-shadow-off', (p) => p.setShadow(false));
   for (const r of RES_CHOICES) act(`gfx-res-${resId(r)}`, (p) => p.setRes(r));
   for (const r of MICRO_CHOICES) act(`gfx-micro-${r}`, (p) => p.setMicro(r));
+  for (const v of PAINT_CHOICES) act(`gfx-paint-${v}`, (p) => p.setPaint(v));
+  act('gfx-auto-on', (p) => p.setAuto(true));
+  act('gfx-auto-off', (p) => p.setAuto(false));
   more.addEventListener('click', () => {
     detail.hidden = !detail.hidden;
     more.setAttribute('aria-expanded', String(!detail.hidden));

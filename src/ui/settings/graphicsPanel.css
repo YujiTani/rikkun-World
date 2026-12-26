@@ -6,6 +6,12 @@
   gap: 8px;
   margin: 0 0 8px;
 }
+.gfx-hint {
+  margin: -4px 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--rk-text-300, #cfd8dc);
+}
 .gfx-lab {
   min-width: 168px;
   font-size: 20px;

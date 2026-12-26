@@ -250,8 +250,10 @@ describe('AC8 1 枚目 ― キャラ・おもさ', () => {
     t.press('char-girl');
     expect(t.s().char).toBe('girl');
   });
-  it('おもさ: かるい・ふつう・きれい', () => {
+  it('おもさ: いちばん かるい〜きれいの 5 つ', () => {
     const t = setup();
+    t.press('weight-min');
+    expect(t.s().weight).toBe('min');
     t.press('weight-xlight');
     expect(t.s().weight).toBe('xlight');
     t.press('weight-light');

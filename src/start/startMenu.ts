@@ -3,6 +3,7 @@
 import './startMenu.css';
 import { markUrl } from '../ui/medalArt';
 import type { StrengthLevel } from '../yokai/stats';
+import { WEIGHTS, type Weight } from './gfxPref';
 import type { StartButton, StartModel, StartViewState } from './startModel';
 
 export interface StartMenuView {
@@ -17,6 +18,8 @@ export interface StartMenuView {
 const markImgs = (n: number, cls = 'sm-mk'): string =>
   Array.from({ length: n }, () => `<img class="${cls}" src="${markUrl('karakasa')}" alt="">`).join('');
 const weightMarks = (n: number): string => `<span class="sm-w">${'✦'.repeat(n)}</span>`;
+/** 5 つを 1 行に 入れるので、長い 名前は 2 行に わける */
+const WEIGHT_LABEL: Record<Weight, string> = { min: 'いちばん<br>かるい', xlight: 'とても<br>かるい', light: 'かるい', normal: 'ふつう', fine: 'きれい' };
 const LEVEL_MARKS: Record<StrengthLevel, number> = { easy: 1, normal: 2, hard: 3 };
 const LEVEL_LABEL: Record<StrengthLevel, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
 
@@ -51,10 +54,9 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
       : ''
   }
   <div class="sm-row" style="margin-top:${charRow ? 16 : 24}px"><span class="sm-lab">おもさ</span>
-    <button type="button" class="sm-btn" data-g="w" data-testid="start-weight-xlight" data-press="weight-xlight" aria-pressed="false">${weightMarks(1)}<span>とてもかるい</span></button>
-    <button type="button" class="sm-btn" data-g="w" data-testid="start-weight-light" data-press="weight-light" aria-pressed="false">${weightMarks(2)}<span>かるい</span></button>
-    <button type="button" class="sm-btn" data-g="w" data-testid="start-weight-normal" data-press="weight-normal" aria-pressed="false">${weightMarks(3)}<span>ふつう</span></button>
-    <button type="button" class="sm-btn" data-g="w" data-testid="start-weight-fine" data-press="weight-fine" aria-pressed="false">${weightMarks(4)}<span>きれい</span></button>
+    ${WEIGHTS.map(
+      (w, i) => `<button type="button" class="sm-btn" data-g="w" data-testid="start-weight-${w}" data-press="weight-${w}" aria-pressed="false">${weightMarks(i + 1)}<span class="sm-wl">${WEIGHT_LABEL[w]}</span></button>`,
+    ).join('\n    ')}
   </div>
 </div>
 <div class="sm-panel" data-testid="start-new-screen" hidden>
@@ -117,10 +119,7 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
       setPressed('start-char-girl', s.char === 'girl');
       setPressed('start-char-boy', s.char === 'boy');
     }
-    setPressed('start-weight-xlight', s.weight === 'xlight');
-    setPressed('start-weight-light', s.weight === 'light');
-    setPressed('start-weight-normal', s.weight === 'normal');
-    setPressed('start-weight-fine', s.weight === 'fine');
+    for (const w of WEIGHTS) setPressed(`start-weight-${w}`, s.weight === w);
     // 2 枚目
     seedEl.textContent = s.seedText === '' ? '20261012' : s.seedText;
     seedEl.classList.toggle('ph', s.seedText === '');

@@ -2,11 +2,11 @@ import { expect, test, type Page } from '@playwright/test';
 import { isPressed, openMenu, startState, tid } from './helpers/start';
 
 /**
- * GFX-1（docs/tickets/GFX-1.md）: おもさ 4 だん・せっていの「がめん」。
+ * GFX-1（docs/tickets/GFX-1.md）・PERF-DUO-1 B・C: おもさ 5 だん・せっていの「がめん」。
  *   G3 おもさを 押すと すぐ microR・かげ・がめんが かわり、保存される
  *   G4 くわしくを 1 つずつ 変えられ、保存され、次の 起動で 使われる
  *   G5 かるいで 始めて かげを オンに すると その場で 影の しくみが 作られる
- *   G7 スタートメニューで 4 つ えらべる
+ *   G7 スタートメニューで 5 つ えらべる
  * （G1・G2・G6 は ユニット src/start/gfxPref.test.ts・weightPref.test.ts・gfxController.test.ts）
  * E2E のサーバーは VITE_SHADOW_DEFAULT=off・VITE_MICRO_DEFAULT=off・VITE_RING_DEFAULT=small なので、
  * 「はじめ」の かげ・microR・ring は 環境変数が 勝つ（おもさ・保存より 先）。おもさを 押した あとは 押した とおりに なる。
@@ -30,6 +30,8 @@ interface Gfx {
   ring: string;
   ringNext: string;
   ringNote: boolean;
+  paint: number;
+  auto: boolean;
 }
 const gfx = (page: Page): Promise<Gfx> => page.evaluate(() => (window as any).__rikkun.gfx.state());
 const ls = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
@@ -51,7 +53,7 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     // 保存が ないとき は かるい
     expect(await pressed(page, 'gfx-weight-light')).toBe(true);
     expect((await gfx(page)).weight).toBe('light');
-    for (const w of ['xlight', 'normal', 'fine']) expect(await pressed(page, `gfx-weight-${w}`)).toBe(false);
+    for (const w of ['min', 'xlight', 'normal', 'fine']) expect(await pressed(page, `gfx-weight-${w}`)).toBe(false);
     expect((await gfx(page)).pixelRatio).toBe(1.5);
 
     // 表: きれい = 28・かげ オン・がめん 2
@@ -67,6 +69,13 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     s = await gfx(page);
     expect(s).toMatchObject({ weight: 'xlight', microR: 0, shadow: false, res: 1, pixelRatio: 1 });
     expect(await ls(page, KEY_WEIGHT)).toBe('xlight');
+
+    // いちばん かるい = 0・かげ オフ・がめん 0.75・ぬりかた かんたん
+    await page.getByTestId('gfx-weight-min').click();
+    s = await gfx(page);
+    expect(s).toMatchObject({ weight: 'min', microR: 0, shadow: false, res: 0.75, pixelRatio: 0.75, paint: 1 });
+    expect(await pressed(page, 'gfx-weight-min')).toBe(true);
+    expect(await ls(page, KEY_WEIGHT)).toBe('min');
 
     // ふつう = 24・かげ オン・がめん 2
     await page.getByTestId('gfx-weight-normal').click();
@@ -106,7 +115,7 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     await page.getByTestId('gfx-more').click();
     await expect(page.getByTestId('gfx-detail')).toBeVisible();
     await expect(page.getByTestId('gfx-detail')).toContainText('おうちの ひと むけ');
-    for (const id of ['gfx-shadow-on', 'gfx-shadow-off', 'gfx-res-1', 'gfx-res-1_5', 'gfx-res-2', 'gfx-micro-0', 'gfx-micro-8', 'gfx-micro-12', 'gfx-micro-16', 'gfx-micro-24', 'gfx-micro-28']) {
+    for (const id of ['gfx-shadow-on', 'gfx-shadow-off', 'gfx-res-0_5', 'gfx-res-0_75', 'gfx-res-1', 'gfx-res-1_5', 'gfx-res-2', 'gfx-micro-0', 'gfx-micro-8', 'gfx-micro-12', 'gfx-micro-16', 'gfx-micro-24', 'gfx-micro-28', 'gfx-paint-0', 'gfx-paint-1', 'gfx-paint-2', 'gfx-auto-on', 'gfx-auto-off']) {
       await expect(page.getByTestId(id), id).toBeVisible();
     }
     await page.getByTestId('gfx-more').click();
@@ -163,6 +172,29 @@ test.describe('GFX-1 せっていの「がめん」', () => {
     expect(await gfx(page)).toMatchObject({ weight: 'normal', res: 2, pixelRatio: 2 });
   });
 
+  test('G4: ぬりかた・じどうで さげる・こまかい がめんは 保存され、次の 起動で 使われる', async ({ page }) => {
+    await openScreenTab(page);
+    await page.getByTestId('gfx-more').click();
+    await page.getByTestId('gfx-res-0_5').click();
+    expect(await gfx(page)).toMatchObject({ res: 0.5, pixelRatio: 0.5 });
+    await page.getByTestId('gfx-res-0_75').click();
+    await page.getByTestId('gfx-paint-2').click();
+    await page.getByTestId('gfx-auto-off').click();
+    expect(await gfx(page)).toMatchObject({ weight: 'light', res: 0.75, paint: 2, auto: false });
+    expect(await pressed(page, 'gfx-paint-2')).toBe(true);
+    expect(await pressed(page, 'gfx-auto-off')).toBe(true);
+    expect(JSON.parse((await ls(page, KEY_GFX))!)).toEqual({ res: 0.75, paint: 2, auto: false });
+
+    await page.reload();
+    await page.waitForFunction(() => (window as any).__rikkun?.ready === true, null, { timeout: 60_000 });
+    expect(await gfx(page)).toMatchObject({ weight: 'light', res: 0.75, pixelRatio: 0.75, paint: 2, auto: false });
+    await page.getByTestId('settings-open').click();
+    await page.getByTestId('tab-screen').click();
+    await page.getByTestId('gfx-more').click();
+    expect(await pressed(page, 'gfx-paint-2')).toBe(true);
+    expect(await pressed(page, 'gfx-auto-off')).toBe(true);
+  });
+
   test('G5: かるいで 始めて かげを オンに すると、その場で 影の しくみが 作られて 効く', async ({ page }) => {
     await openScreenTab(page);
     let s = await gfx(page);
@@ -200,11 +232,11 @@ test.describe('GFX-1 せっていの「がめん」', () => {
 });
 
 test.describe('GFX-1 スタートメニュー', () => {
-  test('G7: おもさが 4 つ。はじめは かるい。どれでも えらべて、保存される', async ({ page }) => {
+  test('G7: おもさが 5 つ。はじめは かるい。どれでも えらべて、保存される', async ({ page }) => {
     await openMenu(page, '?menu=1');
-    const ids = ['xlight', 'light', 'normal', 'fine'];
+    const ids = ['min', 'xlight', 'light', 'normal', 'fine'];
     for (const w of ids) await expect(tid(page, `start-weight-${w}`)).toHaveCount(1);
-    expect(await Promise.all(ids.map((w) => isPressed(page, `start-weight-${w}`)))).toEqual([false, true, false, false]);
+    expect(await Promise.all(ids.map((w) => isPressed(page, `start-weight-${w}`)))).toEqual([false, false, true, false, false]);
     expect((await startState(page)).weight).toBe('light');
     for (const w of ids) {
       await tid(page, `start-weight-${w}`).click();
@@ -212,15 +244,16 @@ test.describe('GFX-1 スタートメニュー', () => {
       expect(await Promise.all(ids.map((x) => isPressed(page, `start-weight-${x}`)))).toEqual(ids.map((x) => x === w));
       expect(await ls(page, KEY_WEIGHT)).toBe(w);
     }
-    // ✦ の 数 1〜4
+    // ✦ の 数 1〜5
     for (const [i, w] of ids.entries()) expect(await tid(page, `start-weight-${w}`).textContent()).toContain('✦'.repeat(i + 1));
-    // 4 つ とも パネル（はば 648）の 中に 入る
+    // 5 つ とも パネル（はば 648）の 中に 入る
     const panel = (await tid(page, 'start-menu').boundingBox())!;
     for (const w of ids) {
       const b = (await tid(page, `start-weight-${w}`).boundingBox())!;
       expect(b.x, w).toBeGreaterThanOrEqual(panel.x);
       expect(b.x + b.width, w).toBeLessThanOrEqual(panel.x + panel.width);
       expect(b.height, w).toBeGreaterThanOrEqual(64);
+      expect(b.y, w).toBe((await tid(page, 'start-weight-min').boundingBox())!.y); // 1 行に ならぶ
     }
   });
 
