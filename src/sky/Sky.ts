@@ -82,13 +82,14 @@ export class Sky {
     this.place(this.moon, pose.moon, camera);
   }
 
-  /** かすみの 近さ: far = どこまで みえるか、near は その 半分（40 / 80 の 比）。夜は nightFogMul を かける。世界が 止まって いる 間の コマでも 呼ぶ */
+  /** かすみの 近さ: far = どこまで みえるか、near は その 半分（40 / 80 の 比。40 まで）。夜は nightFogMul を かける。世界が 止まって いる 間の コマでも 呼ぶ */
   applyFog(): void {
     const fog = this.d.scene.fog;
     if (!(fog instanceof THREE.Fog)) return;
     const k = 1 + (SCENERY_CONFIG.nightFogMul - 1) * skyDarkness.night;
     const far = this.d.viewFar?.() ?? SCENERY_CONFIG.fogFar;
-    fog.near = far * (SCENERY_CONFIG.fogNear / SCENERY_CONFIG.fogFar) * k;
+    // near は far の 半分。ただし 80 より 遠くを えらんでも 40 より 先には しない
+    fog.near = Math.min(far, SCENERY_CONFIG.fogFar) * (SCENERY_CONFIG.fogNear / SCENERY_CONFIG.fogFar) * k;
     fog.far = far * k;
   }
 

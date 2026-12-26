@@ -54,7 +54,7 @@ const DEFAULT_PAINT: Paint = 1;
 export class WorldRenderer {
   readonly group = new Group();
   /** F3 の設定などで書きかえる（毎コマ読む） */
-  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R, paint: DEFAULT_PAINT, viewDist: LodLimit.DEFAULT_VIEW };
+  readonly config: WorldRenderConfig = { microRadius: DEFAULT_MICRO_R, paint: DEFAULT_PAINT, viewDist: LodLimit.DEFAULT_VIEW, viewFloor: 0, skyDiscs: [] };
   private readonly lodLimit = new LodLimit();
   /** セクションのジオメトリの合計の上限（バイト） */
   geometryBytesLimit = GEOMETRY_BYTES_LIMIT;
@@ -668,7 +668,7 @@ export class WorldRenderer {
    * 2 人の 画面は カメラごとに 呼ぶ（それぞれの 穴だけ 残す）。
    */
   applyView(cam: PerspectiveCamera): CaveStats {
-    return this.caves.apply(this.cols, this.world, cam, this.visEpoch, this.config.viewDist);
+    return this.caves.apply(this.cols, this.world, cam, this.visEpoch, this.config);
   }
 
   /** applyView で かくした セクションも 一時 見せて fn を 呼ぶ（影の 地図・調べる用の 別の カメラ） */

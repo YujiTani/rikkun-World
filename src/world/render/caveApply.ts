@@ -4,7 +4,9 @@ import { SEALS } from '../voxelColumn';
 import {
   CaveSearch, CLOSED_GRAPH, OPEN_GRAPH, buildFaceGraph, type CaveStats, type Projected,
 } from './caveCull';
+import { viewFarOf } from './config';
 import { FarCull } from './farCull';
+import type { WorldRenderConfig } from './rendererTypes';
 import { CLS_AIR, CLS_HIDDEN, type Cls, type ColState, type SecState } from './sectionState';
 
 /** セクションの 面の つながりを 作り直す（メッシュを 作るとき。中身が 同じなら 空気・ふさがった は 表を 見ない） */
@@ -57,11 +59,11 @@ export class CaveView {
     return this.search.stats();
   }
 
-  /** far = どこまで みえるか（ブロック）。地下の さがしを しなおさない コマでも 効かせる */
-  apply(cols: ReadonlyMap<number, ColState>, world: ArrayVoxelWorld, cam: PerspectiveCamera, epoch: number, far: number): CaveStats {
+  /** config の どこまで みえるか・太陽と 月は、地下の さがしを しなおさない コマでも 効かせる */
+  apply(cols: ReadonlyMap<number, ColState>, world: ArrayVoxelWorld, cam: PerspectiveCamera, epoch: number, config: WorldRenderConfig): CaveStats {
     cam.updateMatrixWorld();
     const stats = this.applyCave(cols, world, cam, epoch);
-    this.far.apply(cols, cam, far, stats);
+    this.far.apply(cols, cam, viewFarOf(config), config.skyDiscs, stats);
     return stats;
   }
 

@@ -1,3 +1,4 @@
+import type { Object3D } from 'three';
 import type { Paint } from '../../start/gfxPref';
 /** WorldRenderer が外に返す答えの形（WorldRenderer.ts から再び export する。4-7） */
 
@@ -73,6 +74,10 @@ export interface WorldRenderConfig {
   paint: Paint;
   /** どこまで みえるか（ブロック。かすみの far。今の 輪で とどく 値。PERF-DUO-1 D） */
   viewDist: number;
+  /** 一時の 下限（ブロック）。家を 建てる 上空の 視点で 描く 間だけ 80、ふだんは 0 */
+  viewFloor: number;
+  /** 空の 太陽・月（地形に 切りぬかれる 物。重なる 所は 遠くても 描く） */
+  skyDiscs: readonly Object3D[];
   /** 小ブロックの 1 セクションを 途中で止められる仕事に分けて作るか（既定 true。?meshSlice=off で false。見くらべと perf 用。PERF-2） */
   meshSlice?: boolean;
 }

@@ -50,6 +50,7 @@ export function wireGfx(d: {
       },
       view: (v) => {
         d.renderer.config.viewDist = v; // かすみ（Sky）と 描かない 判定（caveApply）が 読む
+        d.game.redrawWorld(); // せっていを 開いて 世界が 止まって いても、すぐ 画面に 出す
       },
       autoRes,
       shadow: (on, persist) => d.setShadow(on, persist),

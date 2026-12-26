@@ -85,7 +85,7 @@ describe('Sky', () => {
     expect([scene.fog!.near, scene.fog!.far]).toEqual([SCENERY_CONFIG.fogNear, SCENERY_CONFIG.fogFar]);
     expect(sky.sun.visible).toBe(true);
   });
-  it('PERF-DUO-1 D2: かすみは えらんだ 距離（near は 半分）。夜は そこへ 1/3 を 1 回だけ', () => {
+  it('PERF-DUO-1 D2: かすみは えらんだ 距離（near は 半分。ただし 40 まで）。夜は そこへ 1/3 を 1 回だけ', () => {
     const scene = new THREE.Scene();
     scene.fog = new THREE.Fog(0x8fd3ff, 40, 80);
     const time = new TimeOfDayImpl();
@@ -99,7 +99,7 @@ describe('Sky', () => {
     for (const v of [32, 48, 64, 96]) {
       view = v;
       sky.applyFog(); // 世界が 止まって いる 間も すぐ 効く
-      expect([fog.near, fog.far]).toEqual([v / 2, v]);
+      expect([fog.near, fog.far]).toEqual([Math.min(v / 2, 40), v]);
     }
     view = 48;
     time.set(60000);

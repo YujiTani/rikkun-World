@@ -1,8 +1,9 @@
-import { PerspectiveCamera, Scene, type Mesh } from 'three';
+import { Object3D, PerspectiveCamera, Scene, type Mesh } from 'three';
 import { describe, expect, it, vi } from 'vitest';
 import { CaveSearch } from './caveCull';
 import { ArrayVoxelWorld } from '../VoxelWorld';
 import { WorldRenderer } from './WorldRenderer';
+import { viewFarOf } from './config';
 
 /** 光と メッシュが 落ちつくまで 進める */
 function settle(r: WorldRenderer): void {
@@ -161,5 +162,52 @@ describe('PERF-DUO-1 D3 遠くを 描かない', () => {
     settle(r);
     r.applyView(cam);
     for (const m of lodMeshes(scene, cam)) expect(m.on).toBe(m.depth <= 32);
+  });
+
+  /** 太陽・月の 代わり: カメラから dir の 向きへ 200 */
+  function disc(cam: PerspectiveCamera, dx: number, dy: number): Object3D {
+    const o = new Object3D();
+    const k = 200 / Math.hypot(dx, dy, 1);
+    o.position.set(cam.position.x + dx * k, cam.position.y + dy * k, cam.position.z + k);
+    return o;
+  }
+
+  it('太陽・月の 円と 画面で 重なる 物は かくさない（地形に 切りぬかれる 見え方を たもつ）', () => {
+    const { r, scene, cam } = flat();
+    r.config.viewDist = 32;
+    r.update();
+    const sun = disc(cam, 0, 0); // まっすぐ 前 = 地平線の 上
+    r.config.skyDiscs = [sun];
+    r.applyView(cam);
+    for (const m of lodMeshes(scene, cam)) expect(m.on, `前 depth ${m.depth}`).toBe(true);
+    sun.visible = false; // しずんで いる
+    r.applyView(cam);
+    for (const m of lodMeshes(scene, cam)) expect(m.on, `見えない 太陽 depth ${m.depth}`).toBe(m.depth <= 32);
+    r.config.skyDiscs = [disc(cam, 0, 1)]; // 高い 空
+    r.applyView(cam);
+    for (const m of lodMeshes(scene, cam)) expect(m.on, `高い depth ${m.depth}`).toBe(m.depth <= 32);
+    r.config.skyDiscs = [disc(cam, 0, 0.001), disc(cam, 0.26, 0)];
+    (r.config.skyDiscs[0] as Object3D).visible = false;
+    r.applyView(cam);
+    const side = lodMeshes(scene, cam); // 横に よった 円: 近い 物だけ 重なる（画面の はし 8/depth >= 0.144）
+    expect(side.some((m) => m.depth === 48)).toBe(true);
+    expect(side.some((m) => m.depth >= 64)).toBe(true);
+    for (const m of side) expect(m.on, `横 depth ${m.depth}`).toBe(m.depth <= 48);
+  });
+  it('上空の 間の 下限（viewFloor）: えらんだ 距離と 大きい 方。もどせば もとどおり', () => {
+    const { r, scene, cam } = flat();
+    r.applyView(cam);
+    const all = drawn(scene);
+    r.config.viewDist = 32;
+    r.update();
+    r.config.viewFloor = 80;
+    expect(viewFarOf(r.config)).toBe(80);
+    r.applyView(cam);
+    expect(drawn(scene)).toBe(all);
+    r.config.viewFloor = 0;
+    expect(viewFarOf(r.config)).toBe(32);
+    r.applyView(cam);
+    expect(drawn(scene)).toBeLessThan(all);
+    expect(viewFarOf({ ...r.config, viewDist: 96, viewFloor: 80 })).toBe(96);
   });
 });
