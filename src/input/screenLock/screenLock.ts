@@ -30,6 +30,8 @@ export interface ScreenLock {
   isOn(): boolean;
   set(on: boolean): void;
   toggle(): void;
+  /** 次の 1 回の beforeunload は 確認を 出さない（ゲーム自身が 読みこみ直す 直前に 呼ぶ。ON/OFF は かえない） */
+  allowNextUnload(): void;
   /** ON/OFF が かわったら 呼ぶ */
   onChange(fn: (on: boolean) => void): void;
   /** とく ための 長押しを 数えはじめた・やめた */
@@ -53,6 +55,7 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   const changeFns: Array<(on: boolean) => void> = [];
   const holdFns: Array<(holding: boolean) => void> = [];
   let on = false;
+  let passUnload = false;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
   const read = (): boolean => {
@@ -89,6 +92,10 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   };
 
   const onBeforeUnload = (e: Event): void => {
+    if (passUnload) {
+      passUnload = false;
+      return;
+    }
     e.preventDefault();
     (e as BeforeUnloadEvent).returnValue = '';
   };
@@ -102,6 +109,7 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
 
   const apply = (next: boolean): void => {
     on = next;
+    passUnload = false;
     if (on) win.addEventListener('beforeunload', onBeforeUnload);
     else {
       win.removeEventListener('beforeunload', onBeforeUnload);
@@ -157,6 +165,9 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
     isOn: () => on,
     set,
     toggle: () => set(!on),
+    allowNextUnload: () => {
+      passUnload = true;
+    },
     onChange: (fn) => void changeFns.push(fn),
     onHold: (fn) => void holdFns.push(fn),
   };

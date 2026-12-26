@@ -155,6 +155,23 @@ describe('がめんを こてい', () => {
     expect(t.screenLock.isOn()).toBe(false);
   });
 
+  it('ゲーム自身の 読みこみ直しは 1 回だけ 確認を 出さない。保存は ON の まま', () => {
+    const t = setup();
+    t.screenLock.set(true);
+    t.screenLock.allowNextUnload();
+    expect(t.asks()).toBe(false);
+    expect(t.screenLock.isOn()).toBe(true);
+    expect(t.data.get(SCREEN_LOCK_CONFIG.storageKey)).toBe('1');
+    expect(t.asks()).toBe(true);
+  });
+
+  it('OFF の ときに 呼んでも、あとで ON に したら 確認を 出す', () => {
+    const t = setup();
+    t.screenLock.allowNextUnload();
+    t.screenLock.set(true);
+    expect(t.asks()).toBe(true);
+  });
+
   it('状態が かわると 知らせる', () => {
     const t = setup();
     const seen: boolean[] = [];

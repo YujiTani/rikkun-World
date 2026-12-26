@@ -16,6 +16,7 @@ Mac のブラウザで遊んでいるとき、オプションで ON にしたら
    - `document.documentElement.requestFullscreen()` で全画面にし、`navigator.keyboard?.lock()` でキーを受け取る（ない・失敗したときは何もしない。エラーを出さない）。
    - `beforeunload` で「とじますか？」の確認を出す（`e.preventDefault()` と `returnValue = ''`）。
    - 全画面がブラウザ側でとけた（Chrome の Esc 2 秒長押しなど）ときも、固定は ON のまま。次のクリック（pointerdown）でもう一度全画面と keyboard lock をかける。
+   - ゲーム自身の読みこみ直し（タイトルにもどる・セーブの読みこみ）では確認を出さない。
 4. 解除: **Esc を 3 秒（3000 ms）押しつづけた**ら OFF（全画面をぬける・keyboard.unlock・beforeunload を外す）。押している間は画面の上に小さな案内「Esc を おしつづけると こていが とけるよ」を出す（data-testid="screen-lock-hint"）。3 秒より前にはなしたら何もしない。短い Esc は今までどおりメニューを閉じる（Action の closeMenu はそのまま）。keydown のくりかえし（e.repeat）で時間をのばしなおさない。
 5. OFF のあいだ: 何もしない（全画面・keyboard lock・beforeunload をかけない）。
 6. ON/OFF は localStorage（キー `rikkun.screenLock`、'1' / '0'）に保存。開いたときに ON なら、最初のクリックで全画面に入る（ブラウザのきまりで、操作なしでは全画面にできないため）。

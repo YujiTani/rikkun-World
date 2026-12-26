@@ -51,7 +51,7 @@ export function wireSave(deps: WiredAchievements) {
     strengthToWrite, screenSettings, combat, time, craft, armor, level, storage, achievements,
     countryWatch, animals, deliverAnimalEvents, legendBook, ninjaBook, kodachi, ninjaHave, samuraiBook,
     samuraiHave, farm, saveOptions, island, hud, renderer, frameClock, raiseAboveBlocks, startPoint,
-    playOverlay, m7, celebrate, lock, book, screen, inventoryScreen, toItemsTab, house, setTitleReturn, shafts,
+    playOverlay, m7, celebrate, lock, book, screen, inventoryScreen, toItemsTab, house, setTitleReturn, shafts, screenLock,
   } = deps;
   // MINE-1C: ShaftWorld は 世界ごとに 1 つ〔wireBoot が 作り、生成・先読み・実績・surface・置きもの・窓口が みんな 同じ ものを 見る〕
   shafts.warm([spawnPlain()], SHAFT_CONFIG.plan.prepWarmMs); // はじめの 場所の まわりの 区画を じゅんびちゅうに 先に 計画する
@@ -270,6 +270,11 @@ export function wireSave(deps: WiredAchievements) {
     craft.closeFurnace();
     save.saveIfChanged();
   });
+  // ゲーム自身の 読みこみ直し（LOCK-1: がめんを こてい が ON でも とじる 確認を 出さない）
+  const reloadPage = (): void => {
+    screenLock.allowNextUnload();
+    location.reload();
+  };
   // 成功しても「ほぞんした」とは言わない。失敗したら読みこまない（呼び出し側が文を出す）。読みなおす 直前に 2P を やめさせる（COOP-1 AC71）
   setTitleReturn(() =>
     runTitleReturn({
@@ -287,7 +292,7 @@ export function wireSave(deps: WiredAchievements) {
         };
       },
       leaveDuo: (reason) => shared.leaveDuo(reason),
-      reload: () => location.reload(),
+      reload: reloadPage,
     }),
   );
   save.bindPageEvents(window, document);
@@ -314,7 +319,7 @@ export function wireSave(deps: WiredAchievements) {
             store?.removeItem(PENDING_KEY);
           },
           leaveDuo: (reason) => shared.leaveDuo(reason), // 2P の 持ち物は 保存に 書かない（ファイルの p2 を のこす。COOP-1 AC72）
-          reload: () => location.reload(),
+          reload: reloadPage,
           alert: (m) => window.alert(m),
         });
       },
