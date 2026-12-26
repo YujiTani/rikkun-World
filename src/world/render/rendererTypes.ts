@@ -1,3 +1,4 @@
+import type { Paint } from '../../start/gfxPref';
 /** WorldRenderer が外に返す答えの形（WorldRenderer.ts から再び export する。4-7） */
 
 export interface RebuildStats {
@@ -68,6 +69,8 @@ export interface RebuildLogEntry {
 export interface WorldRenderConfig {
   /** 小ブロックの半径（16 / 24 / 32。ほかは近い値になる） */
   microRadius: number;
+  /** ブロックの ぬりかた（0 = ふつう、1 = かんたん、2 = もっと かんたん。半径 0・かげなしの ときだけ 効く） */
+  paint: Paint;
   /** 小ブロックの 1 セクションを 途中で止められる仕事に分けて作るか（既定 true。?meshSlice=off で false。見くらべと perf 用。PERF-2） */
   meshSlice?: boolean;
 }

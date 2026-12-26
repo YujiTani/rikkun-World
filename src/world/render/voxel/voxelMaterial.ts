@@ -13,7 +13,7 @@ import { FADE_FAR, FADE_NEAR, GRAIN_BODY_TILE, GRAIN_NEAR, KINDS, srgbToLinear, 
 import { MAX_GRAINS, grainList } from '../looks';
 import { SWIRL_FPS, SWIRL_FRAMES } from '../../blocks/waterfallTextures';
 import { seamAxisGlsl } from './seamGrow';
-import { SIMPLE_FRAG_BODY, SIMPLE_FRAG_DECL, isSimpleVoxel, simpleVertBody, simpleVertDecl } from './simpleVoxel';
+import { activePaint, simpleFragBody, simpleFragDecl, simpleVertBody, simpleVertDecl } from './simpleVoxel';
 
 /**
  * 小ブロック・箱のメッシュ用の材料（TEX-A）。色 = 16×16 の絵（atlas）の画素 × 面の明るさ × 角の暗がり（AO）× 光。
@@ -270,12 +270,10 @@ function tables(): { tab: DataTexture; grain: Vector4[] } {
 /**
  * 材料を 1 つ作る。ao = そのセクションの うまりのテクスチャ（無ければ AO なし）。
  * どの材料も 同じ プログラム（customProgramCacheKey）を 使う。セクションごとに 1 つ作る（テクスチャが ちがうため）。
- * 箱の段の材料だけは、setSimpleVoxel(材料, true) の あいだ 軽い 塗り方の プログラムに なる（simpleVoxel.ts。影ありの ときは 今の まま）。
+ * 箱の段の材料だけは、setSimpleVoxel(材料, 1 か 2) の あいだ 軽い 塗り方の プログラムに なる（simpleVoxel.ts。かげが オンの ときは 今の まま）。
  */
 export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | null): MeshBasicMaterial {
   const m = new MeshBasicMaterial({});
-  // 影ありの ときは 影の 差し込み先が いる ので 今の 材料の まま
-  const simpleNow = (): boolean => !shadowPatch.active && isSimpleVoxel(m);
   m.userData.noDim = true; // sky/Lighting では暗くしない（ここで明るさを決める）
   const t = tables();
   m.onBeforeRender = (renderer) => syncSeamViewport(renderer as WebGLRenderer);
@@ -297,16 +295,19 @@ export function createVoxelMaterial(shared: VoxelShared, ao: Data3DTexture | nul
     shader.uniforms.uAoOn = aoUniforms.on;
     shader.uniforms.uAoFade = aoUniforms.fade;
     shader.uniforms.uAoCenter = aoUniforms.center;
-    const simple = simpleNow();
+    const paint = activePaint(m);
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\n${simple ? simpleVertDecl(VERT_HEAD) : VERT_DECL}`)
-      .replace('#include <color_vertex>', `#include <color_vertex>\n${simple ? simpleVertBody(VERT_SEAM) : VERT_BODY}`)
+      .replace('#include <common>', `#include <common>\n${paint ? simpleVertDecl(VERT_HEAD, paint) : VERT_DECL}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n${paint ? simpleVertBody(VERT_SEAM, paint) : VERT_BODY}`)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed += voxGrow;');
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${simple ? SIMPLE_FRAG_DECL : FRAG_DECL}`)
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${simple ? SIMPLE_FRAG_BODY : FRAG_BODY}`);
-    if (shadowPatch.active) patchVoxelShader(shader); // SHADOW-1: 光に影をかける（作らないときは今のまま）
+      .replace('#include <common>', `#include <common>\n${paint ? simpleFragDecl(paint) : FRAG_DECL}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n${paint ? simpleFragBody(paint) : FRAG_BODY}`);
+    if (shadowPatch.active && !paint) patchVoxelShader(shader); // SHADOW-1: 光に影をかける（作らないときは今のまま。軽い 塗り方は かげが オフの ときだけ）
   };
-  m.customProgramCacheKey = () => `rikkun-voxel-tex${simpleNow() ? '-simple' : ''}${shadowCacheKey()}`;
+  m.customProgramCacheKey = () => {
+    const paint = activePaint(m);
+    return `rikkun-voxel-tex${paint ? `-simple${paint}` : ''}${shadowCacheKey()}`;
+  };
   return m;
 }

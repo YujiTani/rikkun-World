@@ -14,6 +14,7 @@ import { snapMapCenter, lightAxes } from './shadowCamera';
 import { shadowLight, type ShadowLightInfo } from './shadowLight';
 import { patchSpriteMaterial, shadowPatch } from './shadowPatch';
 import { assignTorchSlots, hashStep, pickNearestIndices, pickNearestTorches, pickRedrawTorch, shouldRedrawTorch, torchCenter, torchKey, type TorchCandidate } from './shadowTorch';
+import { requestedPaint } from '../voxel/simpleVoxel';
 
 /** 影の中の明るさ（オーナーの決定 0.55） */
 export const SHADOW_DARKNESS = 0.55;
@@ -195,6 +196,7 @@ export class ShadowSystem {
       this.torchDirty = true;
       this.meshChanged(cx, cz);
     };
+    shadowPatch.on = true;
     // もう作ってあるブロックの材料は 影つきのプログラムで 作りなおす
     for (const m of d.worldRenderer.materials()) m.needsUpdate = true;
   }
@@ -204,6 +206,11 @@ export class ShadowSystem {
   }
   set enabled(v: boolean) {
     this._enabled = v;
+    if (shadowPatch.on === v) return;
+    shadowPatch.on = v;
+    // 箱の段の 軽い 塗り方は かげが オフの ときだけ（PERF-DUO-1 C）→ 見分けが かわる ので 作りなおす
+    const box = this.d.worldRenderer.materials()[0]!;
+    if (requestedPaint(box)) box.needsUpdate = true;
   }
 
   // ------------------------------------------------------------------ キャラの板

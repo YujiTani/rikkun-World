@@ -5,6 +5,7 @@ import { applyWaterFlow, applyWaterWave } from './waterWave';
 import { setAoRadius } from './voxel/aoUniforms';
 import { createVoxelMaterial, createVoxelShared, type VoxelShared } from './voxel/voxelMaterial';
 import { setSimpleVoxel } from './voxel/simpleVoxel';
+import type { Paint } from '../../start/gfxPref';
 
 /** WorldRenderer が使う絵の材料（WorldRenderer.ts から分けた。4-7） */
 export interface RenderMaterials {
@@ -19,18 +20,21 @@ export interface RenderMaterials {
   lodWaterMaterial: MeshBasicMaterial;
 }
 
-/** 小ブロックの半径を 材料に 伝える（はじめと、遊び中に 変わった とき）。0 = 箱の段だけ → 箱の段の材料は 軽い 塗り方（PERF-DUO-1 C） */
-export function applyMicroR(boxMaterial: MeshBasicMaterial, microR: number): void {
+/**
+ * 小ブロックの半径と ぬりかたを 材料に 伝える（はじめと、遊び中に 変わった とき）。
+ * 箱の段の材料の 軽い 塗り方は 半径 0（箱の段だけ）の ときだけ（PERF-DUO-1 C。かげが オンの ときは 材料の 中で 効かせない）
+ */
+export function applyBoxLook(boxMaterial: MeshBasicMaterial, microR: number, paint: Paint): void {
   setAoRadius(microR);
-  setSimpleVoxel(boxMaterial, microR === 0);
+  setSimpleVoxel(boxMaterial, microR === 0 ? paint : 0);
 }
 
 /** 材料を作る。microR: はじめの小ブロックの半径（角の暗がりの半径にも渡す） */
-export function createRenderMaterials(microR: number): RenderMaterials {
+export function createRenderMaterials(microR: number, paint: Paint): RenderMaterials {
   const atlas = createAtlasTexture();
   const voxelShared = createVoxelShared(atlas);
   const boxMaterial = createVoxelMaterial(voxelShared, null);
-  applyMicroR(boxMaterial, microR);
+  applyBoxLook(boxMaterial, microR, paint);
   // alphaTest: 作物などの十字の板の すきとおる所を切りぬく
   const opaqueMaterial = new MeshBasicMaterial({ map: atlas, vertexColors: true, alphaTest: 0.5 });
   const waterMaterial = new MeshBasicMaterial({

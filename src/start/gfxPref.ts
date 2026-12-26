@@ -56,7 +56,7 @@ export interface GfxStore {
   removeItem?(key: string): void;
 }
 
-/** くわしくの 保存（がめんの こまかさ・ちかくの こまかさ）。localStorage `rikkun.gfx.v1`（JSON） */
+/** くわしくの 保存（がめんの こまかさ・ちかくの こまかさ・ぬりかた・じどう）。localStorage `rikkun.gfx.v1`（JSON） */
 export const GFX_STORAGE_KEY = 'rikkun.gfx.v1';
 export interface GfxSaved {
   res?: Res;
@@ -71,17 +71,19 @@ export function readGfxSaved(store: GfxStore | null): GfxSaved {
   try {
     const raw = store?.getItem(GFX_STORAGE_KEY) ?? null;
     if (raw === null) return {};
-    const o = JSON.parse(raw) as { res?: unknown; micro?: unknown } | null;
+    const o = JSON.parse(raw) as { res?: unknown; micro?: unknown; paint?: unknown; auto?: unknown } | null;
     const out: GfxSaved = {};
     if (o && isRes(o.res)) out.res = o.res;
     if (o && isMicro(o.micro)) out.micro = o.micro;
+    if (o && isPaint(o.paint)) out.paint = o.paint;
+    if (o && typeof o.auto === 'boolean') out.auto = o.auto;
     return out;
   } catch {
     return {}; // 読めなくても 遊べる
   }
 }
 
-/** 1 つだけ 書きかえて 保存する（もう 1 つは そのまま） */
+/** 1 つだけ 書きかえて 保存する（ほかは そのまま） */
 export function saveGfxPart(store: GfxStore | null, patch: GfxSaved): void {
   try {
     store?.setItem(GFX_STORAGE_KEY, JSON.stringify({ ...readGfxSaved(store), ...patch }));
@@ -110,16 +112,30 @@ export function decideRes(search: string, saved: GfxSaved, weight: Weight): Res 
   return saved.res ?? WEIGHT_SPEC[weight].res;
 }
 
+/** はじめの ぬりかた: URL `?paint=0|1|2` ＞ くわしくの 保存 ＞ おもさ */
+export function decidePaint(search: string, saved: GfxSaved, weight: Weight): Paint {
+  const raw = new URLSearchParams(search).get('paint');
+  if (raw !== null && raw.trim() !== '') {
+    const n = Number(raw);
+    if (isPaint(n)) return n;
+  }
+  return saved.paint ?? WEIGHT_SPEC[weight].paint;
+}
+
 /** 画面の こまかさの 倍率の 固定（試し・見くらべ用）: URL `?resScale=1|0.85|0.75`。ほかは null（固定 しない） */
 export function decideResScale(search: string): ResScale | null {
   const n = Number(new URLSearchParams(search).get('resScale'));
   return RES_SCALER.steps.find((s) => s === n) ?? null;
 }
 
-/** 倍率を 自動で 上げ下げ するか。?nosave=1（perf の 前提）・count の 時計（E2E）では しない（PERF-DUO-1 B） */
-export function decideAutoRes(search: string, clock: FrameClock, weight: Weight): boolean {
-  if (new URLSearchParams(search).get('nosave') === '1' || clock === 'count') return false;
-  return WEIGHT_SPEC[weight].autoRes;
+/** 倍率を 自動で 変えて よい 起動か。?nosave=1（perf の 前提）・count の 時計（E2E）では しない（PERF-DUO-1 B） */
+export function autoResAllowed(search: string, clock: FrameClock): boolean {
+  return new URLSearchParams(search).get('nosave') !== '1' && clock !== 'count';
+}
+
+/** 倍率を 自動で 上げ下げ するか: 起動が ゆるす ときだけ、くわしくの 保存 ＞ おもさ */
+export function decideAutoRes(search: string, clock: FrameClock, saved: GfxSaved, weight: Weight): boolean {
+  return autoResAllowed(search, clock) && (saved.auto ?? WEIGHT_SPEC[weight].autoRes);
 }
 
 /** 輪の お知らせを 出すか: 今の 輪と、この おもさの 輪が ちがう ときだけ */

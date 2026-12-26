@@ -5,7 +5,7 @@ import { GFX_STORAGE_KEY, readGfxSaved } from './gfxPref';
 import { createGfx } from './gfxController';
 import { WEIGHT_STORAGE_KEY } from './weightPref';
 
-function setup(o: { weight?: 'xlight' | 'light' | 'normal' | 'fine'; ring?: 'small' | 'full'; allowed?: boolean; saved?: Record<string, string> } = {}) {
+function setup(o: { weight?: 'min' | 'xlight' | 'light' | 'normal' | 'fine'; ring?: 'small' | 'full'; allowed?: boolean; saved?: Record<string, string> } = {}) {
   const data = new Map(Object.entries(o.saved ?? {}));
   const store = {
     getItem: (k: string) => data.get(k) ?? null,
@@ -18,6 +18,8 @@ function setup(o: { weight?: 'xlight' | 'light' | 'normal' | 'fine'; ring?: 'sma
     store,
     weight: o.weight ?? 'light',
     res: 1.5,
+    paint: 1,
+    auto: true,
     ring: o.ring ?? 'small',
     shadowAllowed: o.allowed ?? true,
     live: { micro: () => live.micro, shadow: () => live.shadow },
@@ -27,7 +29,8 @@ function setup(o: { weight?: 'xlight' | 'light' | 'normal' | 'fine'; ring?: 'sma
         calls.push(`micro${r}`);
       },
       res: (r) => calls.push(`res${r}`),
-      autoRes: (w) => calls.push(`auto:${w}`),
+      paint: (v) => calls.push(`paint${v}`),
+      autoRes: (on) => calls.push(`auto:${on}`),
       shadow: (on, persist) => {
         live.shadow = on;
         calls.push(`shadow${on ? 'On' : 'Off'}${persist ? '' : '-nosave'}`);
@@ -42,14 +45,19 @@ describe('G3 おもさを 押すと すぐ そろい、保存される', () => {
   it('きれい: 28・かげ オン・がめん 2 が すぐ 効き、おもさが 保存される', () => {
     const t = setup();
     t.gfx.setWeight('fine');
-    expect(t.calls).toEqual(['micro28', 'auto:fine', 'res2', 'shadowOn-nosave']);
+    expect(t.calls).toEqual(['micro28', 'paint0', 'auto:false', 'res2', 'shadowOn-nosave']);
     expect(t.data.get(WEIGHT_STORAGE_KEY)).toBe('fine');
-    expect(t.gfx.state()).toMatchObject({ weight: 'fine', microR: 28, res: 2, shadow: true });
+    expect(t.gfx.state()).toMatchObject({ weight: 'fine', microR: 28, res: 2, shadow: true, paint: 0, auto: false });
   });
   it('とても かるい: 0・かげ オフ・がめん 1', () => {
     const t = setup({ weight: 'fine' });
     t.gfx.setWeight('xlight');
     expect(t.gfx.state()).toMatchObject({ weight: 'xlight', microR: 0, res: 1, shadow: false });
+  });
+  it('いちばん かるい: 0・かげ オフ・がめん 0.75・かんたん・じどう', () => {
+    const t = setup({ weight: 'fine' });
+    t.gfx.setWeight('min');
+    expect(t.gfx.state()).toMatchObject({ weight: 'min', microR: 0, res: 0.75, shadow: false, paint: 1, auto: true });
   });
   it('おもさを 押すと くわしくの 保存（gfx・かげ）は 消える', () => {
     const t = setup({ saved: { [GFX_STORAGE_KEY]: '{"res":1,"micro":8}', [SHADOW_STORAGE_KEY]: 'on' } });
@@ -86,6 +94,14 @@ describe('G4 くわしくは 1 つずつ 変わり、保存される（おもさ
     t.gfx.setShadow(true);
     expect(t.data.get(SHADOW_STORAGE_KEY)).toBe('on');
     expect(t.gfx.state()).toMatchObject({ shadow: true, weight: 'light' });
+  });
+  it('ぬりかた・じどうは 1 つずつ 保存して すぐ 効く', () => {
+    const t = setup();
+    t.gfx.setPaint(2);
+    t.gfx.setAuto(false);
+    expect(t.calls).toEqual(['paint2', 'auto:false']);
+    expect(readGfxSaved(t.store)).toEqual({ paint: 2, auto: false });
+    expect(t.gfx.state()).toMatchObject({ weight: 'light', paint: 2, auto: false, res: 1.5 });
   });
   it('F4 で かわった 今の microR を state が 読む', () => {
     const t = setup();

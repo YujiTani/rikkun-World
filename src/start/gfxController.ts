@@ -40,20 +40,25 @@ export function createGfx(d: {
   store: GfxStore | null;
   weight: Weight;
   res: Res;
+  paint: Paint;
+  auto: boolean;
   ring: RingKind;
   shadowAllowed: boolean;
   live: { micro(): number; shadow(): boolean };
   apply: {
     micro(r: number): void;
     res(r: Res): void;
-    /** おもさを 押した: 画面の こまかさの 倍率を 1 に もどして 数えなおす（PERF-DUO-1 B） */
-    autoRes(w: Weight): void;
+    paint(p: Paint): void;
+    /** こまかさの 自動の オン・オフ。画面の こまかさの 倍率は 1 に もどして 数えなおす（PERF-DUO-1 B） */
+    autoRes(on: boolean): void;
     /** persist = false は おもさで そろえる とき（かげの 保存は おもさの ほうで 消す） */
     shadow(on: boolean, persist: boolean): void;
   };
 }): GfxPort {
   let weight = d.weight;
   let res = d.res;
+  let paint = d.paint;
+  let auto = d.auto;
   /** 遊びの 途中で おもさを 押した（押すまでは お知らせを 出さない） */
   let pressed = false;
   return {
@@ -63,6 +68,8 @@ export function createGfx(d: {
       shadowAllowed: d.shadowAllowed,
       res,
       microR: d.live.micro(),
+      paint,
+      auto,
       ring: d.ring,
       ringNext: WEIGHT_SPEC[weight].ring,
       ringNote: pressed && ringNoteNeeded(d.ring, weight),
@@ -74,8 +81,11 @@ export function createGfx(d: {
       clearGfxDetail(d.store, SHADOW_STORAGE_KEY);
       const spec = WEIGHT_SPEC[w];
       res = spec.res;
+      paint = spec.paint;
+      auto = spec.autoRes;
       d.apply.micro(spec.microR);
-      d.apply.autoRes(w);
+      d.apply.paint(spec.paint);
+      d.apply.autoRes(spec.autoRes);
       d.apply.res(spec.res);
       if (d.shadowAllowed) d.apply.shadow(spec.shadow, false);
     },
@@ -90,6 +100,16 @@ export function createGfx(d: {
     setMicro(r) {
       saveGfxPart(d.store, { micro: r });
       d.apply.micro(r);
+    },
+    setPaint(p) {
+      paint = p;
+      saveGfxPart(d.store, { paint: p });
+      d.apply.paint(p);
+    },
+    setAuto(on) {
+      auto = on;
+      saveGfxPart(d.store, { auto: on });
+      d.apply.autoRes(on);
     },
   };
 }

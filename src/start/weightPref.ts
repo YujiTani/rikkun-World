@@ -1,9 +1,9 @@
-// START-1 §4.4・GFX-1: おもさ（とても かるい・かるい・ふつう・きれい）。この パソコンの 設定（localStorage `rikkun.weight.v1`）。
+// START-1 §4.4・GFX-1: おもさ（いちばん かるい・とても かるい・かるい・ふつう・きれい）。この パソコンの 設定（localStorage `rikkun.weight.v1`）。
 // おもさの 表は gfxPref.ts。ここは「はじめに どう 決まるか」と おぼえ方。
 import { SHADOW_STORAGE_KEY, type ShadowStart } from '../world/render/shadow/shadowPref';
 import { decideMicroR } from '../world/render/voxel/tier';
 import { RING_FULL, RING_SMALL, decideRing, type RingSpec } from '../world/stream/ring';
-import { DEFAULT_WEIGHT, WEIGHT_SPEC, decideRes, isWeight, readGfxSaved, type GfxStore, type Res, type Weight } from './gfxPref';
+import { DEFAULT_WEIGHT, WEIGHT_SPEC, decidePaint, decideRes, isWeight, readGfxSaved, type GfxStore, type Paint, type Res, type Weight } from './gfxPref';
 
 export type { Weight } from './gfxPref';
 
@@ -36,11 +36,15 @@ export interface WeightedStart {
   shadow: ShadowStart;
   /** がめんの こまかさの 上限 */
   res: Res;
+  /** ブロックの ぬりかた */
+  paint: Paint;
+  /** おもい ときに じどうで さげる の 設定（?nosave=1・count の 時計で 効かせない のは wire/gfx.ts） */
+  autoRes: boolean;
   /** かげを あとから 作って よいか（?shadow=0 は 作らない） */
   shadowAllowed: boolean;
 }
 
-/** 決める 順（かげ・microR・ring・res それぞれ）: URL ＞ E2E の 環境変数 ＞ くわしくの 保存 ＞ おもさ */
+/** 決める 順（かげ・microR・ring・res・paint それぞれ。じどうは 保存 ＞ おもさ）: URL ＞ E2E の 環境変数 ＞ くわしくの 保存 ＞ おもさ */
 export function decideWeightedStart(o: {
   search: string;
   weight: Weight;
@@ -77,5 +81,7 @@ export function decideWeightedStart(o: {
   else on = spec.shadow;
   // オンの ときだけ 作る（オフで 始めても、あとで オンに したら その場で 作る。wire/gfx.ts）
   const shadow: ShadowStart = { build: on, on };
-  return { microR, ring, shadow, res: decideRes(o.search, saved, o.weight), shadowAllowed: param !== '0' };
+  const res = decideRes(o.search, saved, o.weight);
+  const paint = decidePaint(o.search, saved, o.weight);
+  return { microR, ring, shadow, res, paint, autoRes: saved.auto ?? spec.autoRes, shadowAllowed: param !== '0' };
 }

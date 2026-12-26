@@ -1,11 +1,11 @@
 // GFX-1: せっていの「がめん」の 窓口を つなぐ。おもさ・かげ・がめんの こまかさ・ちかくの こまかさを、
-// その場で 効かせる（Game.setResolution・renderer.config.microRadius・影の しくみを あとから 作る）。
+// その場で 効かせる（Game.setResolution・setAutoRes・renderer.config の microRadius と paint・影の しくみを あとから 作る）。
 import type { Game } from '../Game';
 import type { WorldRenderer } from '../../world/render/WorldRenderer';
 import { createGfx, type GfxPort } from '../../start/gfxController';
 import { normalizeMicroR } from '../../world/render/voxel/tier';
 import { RING_SMALL } from '../../world/stream/ring';
-import { decideAutoRes, type GfxStore, type Weight } from '../../start/gfxPref';
+import { autoResAllowed, type GfxStore, type Weight } from '../../start/gfxPref';
 import type { FrameClock } from '../../world/frameClock';
 import type { WeightedStart } from '../../start/weightPref';
 
@@ -22,12 +22,15 @@ export function wireGfx(d: {
   shadowOn: () => boolean;
 }): GfxPort {
   d.game.setResolution(d.weighted.res); // はじめの がめんの こまかさ（起動の とき 1 回）
-  const autoRes = (w: Weight): void => d.game.setAutoRes(decideAutoRes(d.search, d.clock, w));
-  autoRes(d.weight);
+  d.renderer.config.paint = d.weighted.paint;
+  const autoRes = (on: boolean): void => d.game.setAutoRes(on && autoResAllowed(d.search, d.clock));
+  autoRes(d.weighted.autoRes);
   return createGfx({
     store: d.store,
     weight: d.weight,
     res: d.weighted.res,
+    paint: d.weighted.paint,
+    auto: d.weighted.autoRes,
     ring: d.weighted.ring === RING_SMALL ? 'small' : 'full',
     shadowAllowed: d.weighted.shadowAllowed,
     live: { micro: () => normalizeMicroR(d.renderer.config.microRadius), shadow: d.shadowOn },
@@ -36,6 +39,9 @@ export function wireGfx(d: {
         d.renderer.config.microRadius = r; // F4 と 同じ 先
       },
       res: (r) => d.game.setResolution(r),
+      paint: (p) => {
+        d.renderer.config.paint = p;
+      },
       autoRes,
       shadow: (on, persist) => d.setShadow(on, persist),
     },
