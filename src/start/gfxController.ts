@@ -1,6 +1,6 @@
 // GFX-1: せっていの「がめん」が 呼ぶ 窓口。おもさ・くわしくを かえて、保存して、すぐ 効かせる。
 // 効かせる 先（renderer・Game・ShadowSystem）は apply で 受ける（three に 依らない ので ユニットテストできる）。
-import { clearGfxDetail, ringNoteNeeded, saveGfxPart, WEIGHT_SPEC, type GfxStore, type Res, type RingKind, type Weight } from './gfxPref';
+import { clearGfxDetail, ringNoteNeeded, saveGfxPart, WEIGHT_SPEC, type GfxStore, type Paint, type Res, type RingKind, type Weight } from './gfxPref';
 import { SHADOW_STORAGE_KEY } from '../world/render/shadow/shadowPref';
 import { saveWeight } from './weightPref';
 
@@ -14,6 +14,10 @@ export interface GfxState {
   res: Res;
   /** 今の ちかくの こまかさ（F4 で かわった 値も 読む） */
   microR: number;
+  /** ブロックの ぬりかた（えらんだ 値。効いて いるとは かぎらない） */
+  paint: Paint;
+  /** おもい ときに じどうで さげる（オン = true） */
+  auto: boolean;
   /** 今の 輪（起動の とき 決まった） */
   ring: RingKind;
   /** つぎに あそぶ ときの 輪（今の おもさの 輪） */
@@ -28,6 +32,8 @@ export interface GfxPort {
   setShadow(on: boolean): void;
   setRes(r: Res): void;
   setMicro(r: number): void;
+  setPaint(p: Paint): void;
+  setAuto(on: boolean): void;
 }
 
 export function createGfx(d: {

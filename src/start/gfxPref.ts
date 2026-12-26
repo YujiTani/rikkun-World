@@ -5,14 +5,17 @@ import type { FrameClock } from '../world/frameClock';
 import { DEFAULT_MICRO_R, MICRO_RADII } from '../world/render/voxel/tier';
 
 /** おもさ（保存の 値）。とても かるい ＜ かるい ＜ ふつう ＜ きれい */
-export type Weight = 'xlight' | 'light' | 'normal' | 'fine';
-export const WEIGHTS: readonly Weight[] = ['xlight', 'light', 'normal', 'fine'];
+export type Weight = 'min' | 'xlight' | 'light' | 'normal' | 'fine';
+export const WEIGHTS: readonly Weight[] = ['min', 'xlight', 'light', 'normal', 'fine'];
 /** 保存が ない・読めない ときの おもさ（?nosave=1 は 'fine'。weightPref.decideWeight） */
 export const DEFAULT_WEIGHT: Weight = 'light';
 
 /** がめんの こまかさ（pixelRatio の 上限） */
-export type Res = 1 | 1.5 | 2;
-export const RES_CHOICES: readonly Res[] = [2, 1.5, 1];
+export type Res = 0.5 | 0.75 | 1 | 1.5 | 2;
+export const RES_CHOICES: readonly Res[] = [2, 1.5, 1, 0.75, 0.5];
+/** ブロックの ぬりかた（0 = ふつう、1 = かんたん、2 = もっと かんたん〔遠くは 絵を 引かない〕）。1・2 は 小ブロックなし・かげなしの ときだけ 効く（PERF-DUO-1 C） */
+export type Paint = 0 | 1 | 2;
+export const PAINT_CHOICES: readonly Paint[] = [0, 1, 2];
 /** 「ちかくの こまかさ」で えらべる 値（0 = 小ブロックなし）。画面の ならびは この 順 */
 export const MICRO_CHOICES: readonly number[] = [0, ...MICRO_RADII];
 
@@ -29,18 +32,22 @@ export interface WeightSpec {
   res: Res;
   /** 重い ときだけ こまかさを 自動で 下げるか（game/resScaler.ts。PERF-DUO-1 B） */
   autoRes: boolean;
+  /** ブロックの ぬりかた */
+  paint: Paint;
 }
 
 /** おもさの 表（GFX-1 §1）。数は ここだけに 書く */
 export const WEIGHT_SPEC = {
-  xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true },
-  light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true },
-  normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false },
-  fine: { microR: DEFAULT_MICRO_R, ring: 'full', shadow: true, res: 2, autoRes: false },
+  min: { microR: 0, ring: 'small', shadow: false, res: 0.75, autoRes: true, paint: 1 },
+  xlight: { microR: 0, ring: 'small', shadow: false, res: 1, autoRes: true, paint: 1 },
+  light: { microR: 12, ring: 'small', shadow: false, res: 1.5, autoRes: true, paint: 1 },
+  normal: { microR: 24, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0 },
+  fine: { microR: DEFAULT_MICRO_R, ring: 'full', shadow: true, res: 2, autoRes: false, paint: 0 },
 } as const satisfies Record<Weight, WeightSpec>;
 
 export const isWeight = (v: unknown): v is Weight => typeof v === 'string' && (WEIGHTS as readonly string[]).includes(v);
-const isRes = (v: unknown): v is Res => v === 1 || v === 1.5 || v === 2;
+const isRes = (v: unknown): v is Res => (RES_CHOICES as readonly unknown[]).includes(v);
+export const isPaint = (v: unknown): v is Paint => (PAINT_CHOICES as readonly unknown[]).includes(v);
 const isMicro = (v: unknown): v is number => typeof v === 'number' && MICRO_CHOICES.includes(v);
 
 export interface GfxStore {
@@ -54,6 +61,10 @@ export const GFX_STORAGE_KEY = 'rikkun.gfx.v1';
 export interface GfxSaved {
   res?: Res;
   micro?: number;
+  /** ブロックの ぬりかた */
+  paint?: Paint;
+  /** おもい ときに じどうで さげる */
+  auto?: boolean;
 }
 
 export function readGfxSaved(store: GfxStore | null): GfxSaved {
