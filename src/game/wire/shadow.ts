@@ -19,6 +19,8 @@ export function wireShadow(d: {
   deps: () => ShadowDeps;
   /** キャラの 板の 絵（あれば 影を つなぐ） */
   sprite: () => Object3D | undefined;
+  /** 板の ほかに 影を 落とす 形（3D の キャラ） */
+  caster?: () => Object3D | undefined;
   /** 影の しくみを 作った とき（起動の ときも あとからも）1 回 */
   onBuilt: (s: ShadowSystem) => void;
 }): { setShadow: (on: boolean, persist?: boolean) => void; isOn: () => boolean } {
@@ -35,6 +37,7 @@ export function wireShadow(d: {
     sys.enabled = on;
     const sprite = d.sprite();
     if (sprite) sys.attachSprite(sprite as Mesh);
+    sys.extraCaster = d.caster?.() ?? null;
     game.onBeforeRender(() => sys.preRender());
     window.addEventListener('pagehide', () => sys.dispose());
     system = sys;

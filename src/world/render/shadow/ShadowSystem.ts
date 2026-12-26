@@ -12,9 +12,10 @@ import type { TimeSettings } from '../../../time/config';
 import type { WorldRenderer } from '../WorldRenderer';
 import { snapMapCenter, lightAxes } from './shadowCamera';
 import { shadowLight, type ShadowLightInfo } from './shadowLight';
-import { patchSpriteMaterial, shadowPatch } from './shadowPatch';
+import { patchBasicMaterial, patchSpriteMaterial, shadowPatch } from './shadowPatch';
 import { assignTorchSlots, hashStep, pickNearestIndices, pickNearestTorches, pickRedrawTorch, shouldRedrawTorch, torchCenter, torchKey, type TorchCandidate } from './shadowTorch';
 import { requestedPaint } from '../voxel/simpleVoxel';
+import { drawCaster } from './shadowCaster';
 
 /** 影の中の明るさ（オーナーの決定 0.55） */
 export const SHADOW_DARKNESS = 0.55;
@@ -149,6 +150,8 @@ export class ShadowSystem {
   private torchFrameInfo = { redrawn: 0, draws: 0, triangles: 0 };
   private readonly torchDist: THREE.ShaderMaterial;
   private cardDist: THREE.Mesh | null = null;
+  /** 板の ほかに 動く物の 地図へ 描く 形（3D の キャラ。たいまつの 影は まだ） */
+  extraCaster: THREE.Object3D | null = null;
   private readonly tmpMovers: THREE.Vector3[] = [];
   /** 1 本の たいまつから 動く物（キャラ・妖怪）までの 距離（毎コマ使い回す） */
   private readonly torchDists: number[][] = [[], []];
@@ -412,27 +415,11 @@ void main() {
     r.clear(false, true, false);
     let calls = 0;
     let triangles = 0;
-    const swapped = this.yokaiSwap;
-    swapped.length = 0;
-    this.d.yokaiGroup.traverse((o) => {
-      const m = o as THREE.Mesh;
-      if (!m.isMesh) return;
-      const mat = m.material as THREE.Material;
-      swapped.push([m, m.material, m.visible]);
-      // 透明・うら面・光る部品は 影にしない
-      if (Array.isArray(m.material) || mat.transparent || mat.side === THREE.BackSide || (mat as THREE.MeshBasicMaterial).fog === false) m.visible = false;
-      else m.material = this.depthBasic;
-    });
-    try {
-      r.render(this.d.yokaiGroup, c.cam);
-      calls += r.info.render.calls;
-      triangles += r.info.render.triangles;
-    } finally {
-      for (const [m, mat, vis] of swapped) {
-        m.material = mat;
-        m.visible = vis;
-      }
-      swapped.length = 0;
+    for (const root of [this.d.yokaiGroup, this.extraCaster]) {
+      if (!root) continue;
+      const k = drawCaster(this.d.renderer, root, c.cam, this.depthBasic, this.yokaiSwap, root === this.extraCaster ? patchBasicMaterial : undefined);
+      calls += k.calls;
+      triangles += k.triangles;
     }
     const card = this.cardCall(c.cam);
     calls += card.calls;

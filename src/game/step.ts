@@ -40,7 +40,7 @@ import { feedArrowEvents } from '../duo/p2Feed';
 export function createStep(deps: WiredFrame): (dt: number) => void {
   const footsteps = createFootsteps(deps.fxSound);
   const {
-    shared, game, water, streamFrame, audioStep, craft2Settings, time, dig, sprite, armor, parry, blade, tools,
+    shared, game, water, streamFrame, audioStep, craft2Settings, time, dig, sprite, char3d, armor, parry, blade, tools,
     legend, controller, w2, inventory, rig, combat, timeSettings, worldReady, yokaiM, animals, waveSys,
     coopMenu, itadakimasu, deliverAnimalEvents, animalFx, animalViews, pendingDust, animalHint, arrowRelay,
     screen, kodachi, geta, craft, furnaceWorld, storage, dropController, farm, renderer, m7, trackOldFarmSeeds,
@@ -236,6 +236,11 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
             ? { drawing: bowPose.drawing, drawTicks: bowPose.drawTicks, shot: arrowEvents.some((e) => e.type === 'arrowShot') }
             : null,
       });
+    }
+    if (char3d) {
+      const s = controller.state;
+      const b = blade.state();
+      char3d.step({ velocity: s.velocity, onGround: s.onGround, running: s.running, facingDeg: s.facingDeg, yawDeg: s.yawDeg, tech: b.tech, techFrame: b.frame });
     }
     // NINJA-1: 小太刀の 追い打ちは 先に 1 ステップ すすめ、このステップの 当たりは あとで 入れる（当てた ステップを 0 に する ため）
     kodachi.step();
@@ -433,7 +438,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     levelHud.tick(dt);
     updateFurnaceFx(dt);
     // 箱人形は 白い弧・星のために残す。板の絵が出せない（たつ の絵も読めない）ときだけ からだも見せる
-    rig.doll.setBoxBody(blockDollOnly || (sprite?.needsBoxDoll() ?? false));
+    rig.doll.setBoxBody(blockDollOnly || (sprite?.needsBoxDoll() ?? false) || (char3d?.failed() ?? false));
     sprite?.render();
     {
       const playing = screen.mode() === 'play' && !rig.isOverview();

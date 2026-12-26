@@ -46,7 +46,7 @@ import { createDamaHook, invOpenOf } from '../game/wire/dama';
 
 export function installGameHook(deps: WiredVendors): void {
   const {
-    shared, game, overlay, host, startBoot, world, charCtl, controller, setShadow, seed, achievements,
+    shared, game, overlay, host, startBoot, world, charCtl, char3d, controller, setShadow, seed, achievements,
     countryWatch, renderer, island, save, blobShadow, sky, parry, thunderFx, legend, legendBook, waveSys, hammer,
     spiralDebris, chargeLight, handNow, chargeChest, slashFx, kodachiFx, nijiFx, fujinFx, windWaveFx,
     raijinFx, rainbowFx, domeGrains, w2, cameraHook, sprite, rig, dig, hudHook, inventory, screen, craft,
@@ -77,6 +77,7 @@ export function installGameHook(deps: WiredVendors): void {
     },
     gfx: { state: () => ({ ...shared.gfx!.state(), pixelRatio: game.renderer.getPixelRatio(), resScale: game.resScale, paintNow: renderer.paintNow, viewNow: renderer.config.viewDist, shadowBuilt: shared.shadowSystem !== null }) },
     char: charCtl,
+    char3d: { info: () => char3d?.info() ?? { loaded: false, clip: null, triangles: 0, drawCalls: 0 } },
     shadow: createShadowHook({
       system: () => shared.shadowSystem,
       renderer: game.renderer,

@@ -76,3 +76,26 @@ export function patchSpriteMaterial(mat: import('three').ShaderMaterial): void {
   );
   mat.needsUpdate = true;
 }
+
+/** 3D の キャラ（MeshBasicMaterial。骨で 動く）: 板の キャラと 同じ こさで 止まっている世界の影を受ける。2 回目は 何もしない */
+export function patchBasicMaterial(mat: import('three').Material): void {
+  if (mat.userData.shadowReceive) return;
+  mat.userData.shadowReceive = true;
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, shadowPatch.uniforms);
+    shader.vertexShader = mustReplace(
+      mustReplace(shader.vertexShader, '#include <common>', '#include <common>\nvarying vec3 vShW;', 'char3d 頂点 common'),
+      '#include <project_vertex>',
+      '#include <project_vertex>\nvShW = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+      'char3d 頂点 位置',
+    );
+    shader.fragmentShader = mustReplace(
+      mustReplace(shader.fragmentShader, '#include <common>', `#include <common>\nvarying vec3 vShW;\n${SHADOW_FRAG_PARS}`, 'char3d フラグメント common'),
+      '#include <opaque_fragment>',
+      'float shK = 1.0;\n  if (uShP.x > 0.001) shK = pow(mix(1.0, uShP.y, (1.0 - shSunVis(vShW, uShL, false)) * uShP.x * uShSpriteDirect), 2.2);\n  outgoingLight *= shK;\n#include <opaque_fragment>',
+      'char3d フラグメント色',
+    );
+  };
+  mat.customProgramCacheKey = () => 'char3d-sh';
+  mat.needsUpdate = true;
+}

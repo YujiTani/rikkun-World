@@ -567,6 +567,7 @@ export function wireLoop(deps: WiredFrame) {
       world,
     }),
     sprite: () => rig.doll.group.getObjectByName('charSprite'),
+    caster: () => rig.doll.group.getObjectByName('char3d'),
   });
   // GFX-1: せっていの「がめん」の 窓口（おもさ・かげ・がめんの こまかさ・ちかくの こまかさ）
   shared.gfx = wireGfx({ game, renderer, store, weighted, weight: startPlan.weight, search: location.search, clock: frameClock, worldReady, setShadow, shadowOn: isOn });

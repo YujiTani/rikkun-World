@@ -4,6 +4,7 @@ import { CameraRig } from '../../camera/CameraRig';
 import { disposeMergedHeldGeometry } from '../../camera/heldTools';
 import { useBlockDoll } from '../../debug/glbDoll';
 import { createCharSprite } from '../../char';
+import { createChar3d, wantsChar3d } from '../../char/char3d';
 import { createCharController } from '../../char/charPref';
 import { AimMarks } from '../../ui/aimMarks';
 import { createCrosshair } from '../../camera/crosshair';
@@ -259,8 +260,10 @@ export function wirePlayer(deps: WiredInput) {
     onSwitch: (kind) => sprite?.setChar(kind, charBase(kind)),
   });
   const startKind = charCtl.get().kind;
+  // 試作 ?char3d=1: 板の 代わりに 3D の キャラ（2P は 板の まま）
+  const char3d = !blockDollOnly && wantsChar3d(location.search) ? createChar3d({ parent: rig.doll.group, lighting }) : null;
   sprite =
-    blockDollOnly || startKind === 'block'
+    blockDollOnly || startKind === 'block' || char3d
       ? null
       : createCharSprite({
           parent: rig.doll.group,
@@ -283,7 +286,7 @@ export function wirePlayer(deps: WiredInput) {
   crosshair.setVisible(rig.crosshairVisible());
   return {
     spawnPlain, raiseAboveBlocks, startPoint, controller, impactBus, camFx1, camFx2, titleOfYokai, rig, blockDollOnly,
-    sprite, charCtl, blobShadow, crosshair, aimMarks,
+    sprite, char3d, charCtl, blobShadow, crosshair, aimMarks,
   };
 }
 
