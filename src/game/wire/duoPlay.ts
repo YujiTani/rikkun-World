@@ -59,6 +59,7 @@ import { wireDuoAnimals, type DuoAnimals } from './duoAnimals';
 import { createDuoGadgets, type DuoGadgets } from './duoGadgets';
 import { kiteInfo, seatInfo } from '../../duo/p2Gadgets';
 import { DUO_TUNING } from '../../duo/tuning';
+import { bowActive } from '../../camera/weaponPose';
 import { shoulderAimDeg } from '../../duo/shoulderAim';
 import type { DuoPlayHook, DuoVec3 } from '../../duo/types';
 import type { ThunderHook } from '../../fx/thunderFx';
@@ -702,6 +703,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     seatBefore: (): void => live?.gadgets.seatBefore(),
     seatAfter: (): void => live?.gadgets.seatAfter(),
     eyeDrop2: (): number => live?.gadgets.eyeDrop() ?? 0,
+    bowDrawn2: (): boolean => live !== null && bowActive(live.tools.bow().pose()), // KIDCTRL-1: 2P が 弓を 引いて いる（弓の 一人称）
     /** 2P が たんすを ねらって Y（1P の E と 同じ）。開いたら true（かまどを ねらった Y は false＝「もちもの」の ページ） */
     /** 2P の とりごやの メニューが 開いている（2P の 遊びの 入力を 止め、パッドを メニューの わりあてに する） */
     coopMenuOpen: (): boolean => live?.animals.menuOpen() ?? false,

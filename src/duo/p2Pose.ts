@@ -23,7 +23,16 @@ export interface P2Pose {
  * out に 書いて 返す（毎ステップ 呼んでも 新しい 物を 作らない）。
  * eyeDrop（マス。省くと 0）＝ すわって いる 間の `SeatSystem.eyeDrop()`。先に 足もとを その ぶん さげてから 肩の 点・うしろへの 光線を 決める（COOP-1 5e。1P の CameraRig と 同じ 考え方）。
  */
-export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0): P2Pose {
+export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0, firstPerson = false): P2Pose {
+  // KIDCTRL-1: 弓の 一人称は 目の 位置（向きは そのまま）
+  if (firstPerson) {
+    out.x = feet.x;
+    out.y = feet.y - eyeDrop + DEFAULT_CAMERA_CONFIG.eyeHeight;
+    out.z = feet.z;
+    out.yawDeg = yawDeg;
+    out.pitchDeg = pitchDeg;
+    return out;
+  }
   const yaw = yawDeg * DEG;
   const pitch = pitchDeg * DEG;
   const dx = Math.sin(yaw) * Math.cos(pitch);

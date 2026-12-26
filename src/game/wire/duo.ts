@@ -52,7 +52,7 @@ const JOIN_SIDES = [
 ] as const;
 
 export function wireDuo(deps: WiredLoop) {
-  const { shared, game, world, controller, lighting, hud, lock, gamepadApi, charCtl, blockDollOnly, combatUi, hotbar, worldReady, host, renderer, sprite, camFx2, w2 } = deps;
+  const { shared, game, world, controller, lighting, hud, lock, gamepadApi, charCtl, blockDollOnly, combatUi, hotbar, worldReady, host, renderer, sprite, camFx2, w2, rig } = deps;
   const dev = new URLSearchParams(location.search).get('duo') === 'dev';
   const router = gamepadApi.router;
   const p2Actions = gamepadApi.slots.get(1);
@@ -238,6 +238,9 @@ export function wireDuo(deps: WiredLoop) {
     beforePane: (c, who, pane) => {
       // 区画ごとに その カメラから 見える 地下だけ 残す（画面が 2 つでも 見えない 坑道は 描かない）
       renderer.applyView(c as THREE.PerspectiveCamera);
+      // KIDCTRL-1: 弓の 一人称の 人は 自分の 区画だけ 体を 出さない（相手の 区画には 見える）
+      rig.paneDoll(who);
+      body.setPaneHidden(who === 2 && viewIn.p2FirstPerson);
       sprite?.render(c);
       body.faceCamera(c);
       deps.animalRenderer.placeCarriedFor(c); // COOP-1 5c: だっこ中の 羽を この 区画の カメラで 置きなおす
@@ -247,12 +250,14 @@ export function wireDuo(deps: WiredLoop) {
     afterPane: (c) => {
       deps.thunderFx.renderInPane(game.renderer, c);
       play.renderInPane(game.renderer, c);
+      rig.paneDoll(null);
+      body.setPaneHidden(false);
     },
     clockSize: (who) => halves.clockSize(who),
   });
   const view = views.hud;
   /** views.update に 毎ステップ 渡す 入力（使いまわす） */
-  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
+  const viewIn: DuoViewsInput = { p1: controller.state.position, p2: controller.state.position, p1YawDeg: 0, p2PitchDeg: 0, p2EyeDrop: 0, p2FirstPerson: false, distance: 0, padLost: false, panelOpen: false, panel1Open: false };
 
   const session = new DuoSession({
     p2,
@@ -513,6 +518,7 @@ export function wireDuo(deps: WiredLoop) {
       vi.p1YawDeg = controller.state.yawDeg;
       vi.p2PitchDeg = ctl2.state.pitchDeg;
       vi.p2EyeDrop = play.eyeDrop2();
+      vi.p2FirstPerson = deps.kidControls.get(2).bowFirstPerson && play.bowDrawn2();
       vi.distance = distance;
       vi.padLost = session.padLost();
       vi.panelOpen = panelOpen();

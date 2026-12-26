@@ -231,6 +231,7 @@ export function wirePlayer(deps: WiredInput) {
   // #276 手ごたえ: ヒットストップと 画面の ゆれ（ゆれは FX_SETTINGS.fxShake が 0 なら なし）
   const titleOfYokai = (id: number) => shared.yokaiManager?.list().find((q) => q.id === id)?.title ?? 'none';
   const rig = new CameraRig(game.camera, game.scene, world, () => controller.state, game.input);
+  rig.controls = deps.kidControls.get(1);
   // COOP-1 4d-0: 1 人の ときは 世界を 止めて 1P の カメラが ゆれる（今の まま）。2 人の ときは 世界は 止めず、その人の 半分の カメラだけ 止める・ゆらす
   const camFx1 = new P1CamFx({ rig, camera: game.camera, baseDistance: () => baseCamDistance(shared.duoCamDistance), joined: () => shared.duoJoined() });
   const camFx2 = new P2CamFx({ baseDistance: () => DUO_TUNING.cameraSplit });
