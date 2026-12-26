@@ -1,0 +1,45 @@
+/* LOCK-1: こてい中の アイコン。1 人は 左上（はしから 時計と 同じ すき間）。下地と 重なりは 時計と 同じ */
+#screen-lock-badge {
+  position: fixed;
+  top: var(--rk-sp-5);
+  left: var(--rk-sp-5);
+  display: flex;
+  align-items: center;
+  gap: var(--rk-sp-2);
+  padding: var(--rk-sp-2);
+  background: var(--rk-hud-bg);
+  border-radius: var(--rk-r-m);
+  pointer-events: none;
+  z-index: 5;
+}
+#screen-lock-badge[hidden] {
+  display: none;
+}
+#screen-lock-badge img {
+  display: block;
+  /* 16 ドットの 2 倍（1280 の はばで 32px） */
+  width: max(32px, calc(32 / 12.8 * 1vw));
+  height: max(32px, calc(32 / 12.8 * 1vw));
+  image-rendering: pixelated;
+}
+#screen-lock-badge .lock-badge-text {
+  padding-right: var(--rk-sp-1);
+  font-size: var(--rk-fs-small);
+  font-weight: 700;
+  line-height: var(--rk-lh);
+  white-space: nowrap;
+  color: var(--rk-text);
+  text-shadow: var(--rk-text-outline);
+}
+#screen-lock-badge .lock-badge-text[hidden] {
+  display: none;
+}
+/*
+ * 2 人の とき: 左上は 1P の 時計と ようかいダマが ある ので、画面に 1 つの 物として まん中の 距離メーターの すぐ下に 置く。
+ * 上はし = メーターの 下（上の すき間 + バッジの ぶん + 棒 + 下の すき間）+ すき間 sp-3（duoHud.css の --duo-band-top の 1 つ目の 式と 同じ）
+ */
+html[data-duo] #screen-lock-badge {
+  top: calc(var(--rk-sp-3) + var(--rk-sp-6) + var(--rk-sp-3) + var(--rk-sp-2) + var(--rk-sp-3));
+  left: 50%;
+  transform: translateX(-50%);
+}

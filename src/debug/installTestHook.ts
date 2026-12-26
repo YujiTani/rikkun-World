@@ -57,7 +57,7 @@ export function installGameHook(deps: WiredVendors): void {
     currentKitRows, animalFx, animalHint, aimPointInto, combat, lockHook, book, look, wheel, mixer, bgm,
     bgmScene, yakataScene, audioSettings, fxSound, craftConfig, toolConfig, craftUi, craft2Settings, screenSettings, m6,
     m7, hintSettings, aimCfg, live, clockPhases, timeSettings, frameClock, house, gadgets, seat, water,
-    gamepadApi, duo, mine, shafts,
+    gamepadApi, duo, mine, shafts, screenLock,
   } = deps;
   installTestHook(game, overlay, () => host.everReady, {
     start: startBoot.hook,
@@ -314,6 +314,7 @@ export function installGameHook(deps: WiredVendors): void {
         return combat.lastAssist;
       },
     },
+    screenLock: { isOn: () => screenLock.isOn() },
     lock: {
       ...lockHook,
       /** ロックが はずれた ことに する。本物の ポインターロックも はなす（テストの クリックが ロック中の 要素へ 飛ばないように） */

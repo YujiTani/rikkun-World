@@ -43,6 +43,7 @@ import { decideStrength, strengthToSave } from '../../yokai/strengthPref';
 import { playWeapon } from '../../fx/weaponSounds';
 import { bootTown, wireTownSmoke } from './town';
 import { createShared } from './shared';
+import { wireScreenLock } from './screenLock';
 import { createWaterSystem } from '../../world/water/waterSystem';
 
 export async function wireBoot() {
@@ -98,6 +99,7 @@ export async function wireBoot() {
   // IndexedDB が 開かない・返事がないときも ゲームは始める（3 秒でやめて 保存なしで遊ぶ）
   const sleepNull = () => new Promise<null>((ok) => setTimeout(() => ok(null), SAVE_BOOT_TIMEOUT_MS));
   const idbOpening = store && compressionAvailable() ? Promise.race([openIdb(), sleepNull()]) : Promise.resolve(null);
+  const screenLock = wireScreenLock(); // LOCK-1
   const startBoot = createStartBoot();
   window.__rikkun = { start: startBoot.hook } as unknown as NonNullable<typeof window.__rikkun>; // メニューの あいだは 窓口 start だけ
   const startPlan = await startBoot.run({
@@ -144,7 +146,7 @@ export async function wireBoot() {
   bootTown(seed, restored, location.search, shafts); // TOWN-1 1B-1: 最初の 列を 作る 前に 街を きめる
   return {
     shafts, shared, hud, game, audioSettings, audioPersist, mixer, bgm, bgmScene, yakataScene, fxSound, titleSound, saveOptions,
-    store, startBoot, startPlan, world, water, seed, island, saveId, idb, restored,
+    store, startBoot, startPlan, world, water, seed, island, saveId, idb, restored, screenLock,
   };
 }
 
