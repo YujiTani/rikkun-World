@@ -92,6 +92,12 @@ const hint = (page: Page) => page.getByTestId('screen-lock-hint');
 /** 何も ない 所（左上の すみ）を クリックする */
 const clickCorner = (page: Page) => page.mouse.click(10, 10);
 
+/** clickCorner の クリックで あそびが 始まると 案内画面ごと 設定の ボタンが かくれるので、設定を 開く 前に 案内画面に もどす */
+async function backToGuide(page: Page): Promise<void> {
+  await page.waitForFunction(() => document.pointerLockElement !== null);
+  await page.evaluate(() => (window as any).__rikkun.lock.simulate(false));
+}
+
 async function openScreenTab(page: Page): Promise<void> {
   await page.getByTestId('settings-open').click();
   await page.getByTestId('tab-screen').click();
@@ -182,6 +188,7 @@ test.describe('LOCK-1 全画面', () => {
     expect(await stub(page)).toMatchObject({ request: 0, exit: 0, kbLock: 0 });
 
     // 行を 押して ON
+    await backToGuide(page);
     await openScreenTab(page);
     await toggle(page).click();
     let s = await stub(page);
@@ -351,6 +358,7 @@ test.describe('LOCK-1 とじる 確認と 保存', () => {
     await clickCorner(page);
     expect((await stub(page)).requestOnRoot).toBeGreaterThan(before.requestOnRoot);
     await expect.poll(async () => (await stub(page)).kbLock).toBeGreaterThan(0);
+    await backToGuide(page);
     await openScreenTab(page);
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'true');
 
@@ -362,6 +370,7 @@ test.describe('LOCK-1 とじる 確認と 保存', () => {
     expect(await asksBeforeUnload(page)).toBe(false);
     await clickCorner(page);
     expect((await stub(page)).request).toBe(0);
+    await backToGuide(page);
     await openScreenTab(page);
     await expect(toggle(page)).toHaveAttribute('aria-pressed', 'false');
   });
