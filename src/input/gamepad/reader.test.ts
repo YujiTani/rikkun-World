@@ -289,9 +289,9 @@ describe('みる はやさの 範囲（パッド修正）', () => {
     const { GAMEPAD_CONFIG } = await import('./config');
     const { clampLook } = await import('./settingsStore');
     expect(GAMEPAD_CONFIG.lookSensitivity).toBe(8);
-    expect(GAMEPAD_CONFIG.lookMax).toBe(18);
+    expect(GAMEPAD_CONFIG.lookMax).toBe(30); // KIDCTRL-1: 上限 18 → 30
     expect(GAMEPAD_CONFIG.lookMin).toBe(0.4);
-    expect(clampLook(99)).toBe(18);
+    expect(clampLook(99)).toBe(30);
     expect(clampLook(8.5)).toBe(8.5);
   });
 });

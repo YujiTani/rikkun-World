@@ -82,9 +82,12 @@ describe('つかう コントローラー の ヘルプの文（AC62 の 文字�
     expect(new Set([table.useDecided, table.useSwapped, table.useTimeout]).size).toBe(3);
   });
 
-  it('1P の 行は「キーボードと マウスは いつも 1P」を つたえる', () => {
-    expect(table.useRowP1).toContain('キーボード');
+  // KIDCTRL-1（#507）: キーボードは 2P にも 当てられる。前の「いつも 1P」の 決まりは なくなった
+  it('行の 説明は「キーボードと マウスは いつも 1P」と 言わない。どちらの 行も キーボードに ふれる', () => {
     expect(table.useRowP1).toContain('1P');
+    for (const k of KEYS) expect(table[k], k).not.toContain('いつも 1P');
+    expect(table.useRowP1).toContain('キーボード');
+    expect(table.useRowP2).toContain('キーボード');
   });
 });
 
@@ -99,5 +102,20 @@ describe('#401 直し 3: ふだんの ヘルプ帯は 1 行に 入る みじか�
     expect(helpFor(useHelpKey('decided', false))).toBe(UI_HELP.useDecided);
     expect(helpFor(useHelpKey(null, true))).toBe(UI_HELP.useNone);
     expect(helpFor('ui:tabUse')).toBe(UI_HELP.tabUse);
+  });
+});
+
+/** KIDCTRL-1（#507）AC10・CC3: 新しい 文。キーの 名前は ここで 決めた */
+describe('子ども用の 操作の ヘルプの文', () => {
+  const KEYS = ['tabMove', 'kidWho', 'kidAlwaysRun', 'kidDigNoRepress', 'kidAutoJump', 'kidInvertX', 'kidInvertY', 'kidMouseSpeed', 'kidBowFirstPerson', 'useKeyboard', 'useNeedPad'] as const;
+  const table = UI_HELP as Record<string, string>;
+
+  it('ぜんぶ 文が あり、漢字は ルビの外に ない', () => {
+    for (const k of KEYS) {
+      expect(table[k]?.length ?? 0, k).toBeGreaterThan(3);
+      expect(kanjiOutsideRuby(table[k] ?? ''), k).toEqual([]);
+    }
+    expect(table.useNeedPad).not.toBe(table.useNone);
+    expect(table.useNeedPad).toContain('コントローラー');
   });
 });
