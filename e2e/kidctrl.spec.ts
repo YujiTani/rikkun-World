@@ -319,7 +319,7 @@ test('CC1・CC2・CC4・CC5: せっていで 2P に キーボード → すぐ �
   await expect(page.getByTestId('use-p2-kb')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('use-p1-kb')).not.toHaveAttribute('aria-pressed', 'true');
   await page.screenshot({ path: 'test-shots/KIDCTRL-1/use-keyboard.png' });
-  expect(await page.evaluate(() => (window as any).__rikkun.duo.padChoice())).toEqual({ p1: 0, p2: 'keyboard' });
+  expect(await page.evaluate(() => localStorage.getItem('rikkun.duo.keyboard.v1')), 'キーボードの 持ち主は パッドの えらびと 別').toBe('2');
   await closeSettings(page);
   await step(page, 60);
   expect(await page.evaluate(() => (window as any).__rikkun.duo.state().view), 'CC4 左右分割').toBe('split');

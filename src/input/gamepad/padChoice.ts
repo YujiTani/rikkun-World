@@ -9,6 +9,9 @@
  *   writePadChoice      決めた ときだけ 呼ぶ。storage が 投げても 投げ返さない
  *   defaultPadChoice    はじめの 動き: 1P = 番号の いちばん 小さい つながっている 物、2P = その つぎ。足りない 方は null
  *   decidePadChoice     1P か 2P に index を 決める(AC49)。相手と 同じ なら 相手は「のこりの つながっている 物の いちばん 小さい 番号」(なければ null)
+ *   KEYBOARD_SIDE_KEY   KIDCTRL-1（#507）: キーボード・マウスの 持ち主(1 か 2)の localStorage の キー。パッドの えらびとは 別の 1 つの 値
+ *   decideKeyboard      1P か 2P に キーボードを 当てる。2P で パッドが 0 本なら refused。1P に パッドが なく なる ときは 1P に 1 本 わたす
+ *   keyboardOwner       今 キー・マウスが 動かす 人。2P が 参加して いて 持ち主が 2 の ときだけ 2
  *   listPads            つながっている コントローラーの 一覧。名前は 並び(index の 小さい 順)で「コントローラー 1」「コントローラー 2」…
  */
 
@@ -23,6 +26,18 @@ export interface PadDecision {
   choice: PadChoice;
   /** もう 片方が 自動で かわった(ヘルプ帯は「1P と 2P を いれかえたよ」) */
   swapped: boolean;
+}
+
+export const KEYBOARD_SIDE_KEY = 'rikkun.duo.keyboard.v1';
+
+/** 1P か 2P */
+export type PlayerSide = 1 | 2;
+
+export interface KeyboardDecision {
+  /** パッドの えらび（かわらなければ もとと 同じ 中身） */
+  choice: PadChoice;
+  /** 当てられなかった（パッドが 0 本で 1P が 何も つかえなく なる） */
+  refused: boolean;
 }
 
 export interface PadListItem {
@@ -69,6 +84,37 @@ export function decidePadChoice(current: PadChoice, who: 1 | 2, index: number, c
   const other = before !== index ? before : (connected.find((c) => c !== index) ?? null);
   const choice: PadChoice = who === 1 ? { p1: index, p2: other } : { p1: other, p2: index };
   return { choice, swapped: other !== before };
+}
+
+/** 保存の キーボードの 持ち主。なし・こわれた・storage が 使えない → 1 */
+export function readKeyboardSide(storage: Storage | null): PlayerSide {
+  try {
+    return storage?.getItem(KEYBOARD_SIDE_KEY) === '2' ? 2 : 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function writeKeyboardSide(storage: Storage | null, side: PlayerSide): void {
+  try {
+    storage?.setItem(KEYBOARD_SIDE_KEY, String(side));
+  } catch {
+    // 書けなくても 遊びは つづける
+  }
+}
+
+export function decideKeyboard(current: PadChoice, who: PlayerSide, connected: readonly number[]): KeyboardDecision {
+  const same = { p1: current.p1, p2: current.p2 };
+  if (who === 1) return { choice: same, refused: false };
+  if (connected.length === 0) return { choice: same, refused: true };
+  if (current.p1 !== null && connected.includes(current.p1)) return { choice: same, refused: false };
+  // 1P の パッドが ない: 2P の 物で ない 1 本を わたす。それも なければ 2P の 物を 1P へ
+  const p1 = connected.find((c) => c !== current.p2) ?? connected[0]!;
+  return { choice: { p1, p2: current.p2 === p1 ? null : current.p2 }, refused: false };
+}
+
+export function keyboardOwner(side: PlayerSide, joined: boolean): PlayerSide {
+  return joined && side === 2 ? 2 : 1;
 }
 
 const PAD_NAMES = ['コントローラー 1', 'コントローラー 2', 'コントローラー 3', 'コントローラー 4'] as const;

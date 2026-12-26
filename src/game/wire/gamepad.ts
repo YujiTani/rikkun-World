@@ -3,6 +3,7 @@ import type { Game } from '../Game';
 import type { LockController, MouseLook } from '../../input';
 import { AlwaysLook, CombinedLook, DuoPadRouter, PlayerInputSlots } from '../../input/gamepad';
 import type { ActionState } from '../../input/actions';
+import { ownedLook } from '../../input/keyboardOwner';
 import { activeMenuRoot, clickFocused, handleMenuDir, SliderRepeat } from '../../ui/menu/focusNav';
 import { padSourceOf, setPadSource } from '../../ui/padSource';
 
@@ -10,8 +11,10 @@ export function wireGamepad(opts: {
   game: Game;
   lock: LockController;
   mouseLook: MouseLook;
-  /** KIDCTRL-1: マウスの はやさの 倍率 */
-  mouseScale: () => number;
+  /** KIDCTRL-1: マウスの はやさの 倍率（人ごと） */
+  mouseScale: (who: 1 | 2) => number;
+  /** slot 0 = 1P（`actions` と 同じ 物）、slot 1 = 2P */
+  slots: PlayerInputSlots;
   actions: ActionState;
   /** もちものなどが開いているか */
   menuOpen: () => boolean;
@@ -22,8 +25,12 @@ export function wireGamepad(opts: {
 }) {
   const padLook = new AlwaysLook();
   const padLook2 = new AlwaysLook(); // COOP-1: 2P の 右スティック
-  const look = new CombinedLook(opts.mouseLook, padLook, opts.mouseScale);
-  const slots = new PlayerInputSlots(opts.actions, 1); // slot 0 = 1P（キー・マウスと 同じ）、slot 1 = 2P（COOP-1）
+  const { slots } = opts;
+  // KIDCTRL-1: マウスの 動きは キーボードの 持ち主だけが 読む（router は 下で 作る。読むのは 遊びが はじまって から）
+  const owner = (): 1 | 2 => router.keyboardOwner();
+  const lookOf = (who: 1 | 2, pad: AlwaysLook) => new CombinedLook(ownedLook(opts.mouseLook, owner, who), pad, () => opts.mouseScale(who));
+  const look = lookOf(1, padLook);
+  const look2 = lookOf(2, padLook2);
   // COOP-1: パッドは ルーターが 1P・2P に 振り分ける。1P の 読み（reader）は 今までと 同じ
   // 「つかう コントローラー」は いつも つかえる（保存を 読む。作業 3d・AC65）
   const storage = typeof localStorage !== 'undefined' ? localStorage : null;
@@ -47,8 +54,9 @@ export function wireGamepad(opts: {
   };
   window.addEventListener('gamepadconnected', onConn);
   window.addEventListener('gamepaddisconnected', onDisc);
-  window.addEventListener('keydown', () => reader.noteKeyboard(), true);
-  window.addEventListener('mousemove', () => reader.noteMouse(), true);
+  const ownerReader = () => (owner() === 2 ? router.reader2 : reader);
+  window.addEventListener('keydown', () => ownerReader().noteKeyboard(), true);
+  window.addEventListener('mousemove', () => ownerReader().noteMouse(), true);
 
   opts.actions.onPress((action) => {
     if (action === 'toggleView') opts.onToggleView();
@@ -106,7 +114,7 @@ export function wireGamepad(opts: {
     setPump(fn: (active: boolean, dt: number) => boolean): void {
       pumpUi = fn;
     },
-    look2: padLook2,
+    look2,
     /** E2E: 偽パッドを差し込む */
     injectPad(pad: Gamepad | null): void {
       router.getPads = () => (pad ? [pad] : []);

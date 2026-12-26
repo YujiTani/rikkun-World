@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { PadChoice } from '../../input/gamepad/padChoice';
+import type { PadChoice, PlayerSide } from '../../input/gamepad/padChoice';
 import { fakePad } from '../../input/gamepad/testPad';
 import { PadPicker, type PadPickerHost } from './padPicker';
 
@@ -10,11 +10,12 @@ import { PadPicker, type PadPickerHost } from './padPicker';
 
 const START = 9;
 
-function make(initial: PadChoice = { p1: 0, p2: 1 }, count = 2) {
+function make(initial: PadChoice = { p1: 0, p2: 1 }, count = 2, side: PlayerSide = 1) {
   let pads: (Gamepad | null)[] = Array.from({ length: count }, (_, i) => fakePad(i));
   let choice = initial;
   const commits: PadChoice[] = [];
   let joins = 0;
+  let kb = side;
   const host: PadPickerHost = {
     getPads: () => pads,
     choice: () => choice,
@@ -24,6 +25,8 @@ function make(initial: PadChoice = { p1: 0, p2: 1 }, count = 2) {
     },
     padIndex: () => null,
     setPicking: () => {},
+    keyboardSide: () => kb,
+    setKeyboardSide: (s) => void (kb = s),
     join: () => void joins++,
   };
   const picker = new PadPicker(host);
@@ -34,12 +37,12 @@ function make(initial: PadChoice = { p1: 0, p2: 1 }, count = 2) {
     pads = pads.map((p, i) => (p && i === index ? fakePad(i, { buttons: [START] }) : p));
     picker.step();
   };
-  return { picker, commits, decide, joins: () => joins };
+  return { picker, commits, decide, joins: () => joins, side: () => kb };
 }
 
 describe('CC1: 両方の 行に キーボードの えらび', () => {
   it('どちらも 選べて、決まって いる 方だけ chosen', () => {
-    const m = make({ p1: 0, p2: 'keyboard' });
+    const m = make({ p1: 0, p2: null }, 2, 2);
     expect(m.picker.keyboard(1).chosen).toBe(false);
     expect(m.picker.keyboard(2).chosen).toBe(true);
     expect(m.picker.buttons(1).map((b) => b.index), 'パッドの ボタンは 今のまま').toEqual([0, 1]);
@@ -52,31 +55,45 @@ describe('CC1: 両方の 行に キーボードの えらび', () => {
 });
 
 describe('CC3・CC4: キーボードを 当てる', () => {
-  it('2P: すぐ 決まって、参加を 1 回 頼む', () => {
+  it('2P: すぐ 決まって、参加を 1 回 頼む（パッドの えらびは そのまま）', () => {
     const m = make();
     m.picker.start(2, 'keyboard');
-    expect(m.commits).toEqual([{ p1: 0, p2: 'keyboard' }]);
+    expect(m.side()).toBe(2);
+    expect(m.commits).toEqual([]);
     expect(m.picker.pending()).toBeNull();
     expect(m.joins()).toBe(1);
   });
-  it('1P: 決まるが 参加は 頼まない', () => {
-    const m = make();
+  it('2P: 1P に パッドが なければ 1 本 わたして 決まる', () => {
+    const m = make({ p1: null, p2: 0 }, 1);
+    m.picker.start(2, 'keyboard');
+    expect(m.commits).toEqual([{ p1: 0, p2: null }]);
+    expect(m.side()).toBe(2);
+  });
+  it('1P: 決まるが 参加は 頼まない。1P の パッドは 外れない', () => {
+    const m = make({ p1: 0, p2: 1 }, 2, 2);
     m.picker.start(1, 'keyboard');
-    expect(m.commits, '2P の パッドは 重ならないので そのまま').toEqual([{ p1: 'keyboard', p2: 1 }]);
+    expect(m.side()).toBe(1);
+    expect(m.commits).toEqual([]);
     expect(m.joins()).toBe(0);
   });
   it('パッドが 0 本: 2P に 当てられず needPad を 知らせる', () => {
     const m = make({ p1: null, p2: null }, 0);
     m.picker.start(2, 'keyboard');
-    expect(m.commits).toEqual([]);
+    expect(m.side()).toBe(1);
     expect(m.joins()).toBe(0);
     expect(m.picker.notice()).toBe('needPad');
   });
   it('もう 決まって いる 2P の キーボードを おすと、もう一度 参加を 頼む（保存は かえない）', () => {
-    const m = make({ p1: 0, p2: 'keyboard' });
+    const m = make({ p1: 0, p2: null }, 2, 2);
     m.picker.start(2, 'keyboard');
     expect(m.commits).toEqual([]);
     expect(m.joins()).toBe(1);
+  });
+  it('2P が パッドに 決めたら キーボードは 1P に もどる', () => {
+    const m = make({ p1: 0, p2: null }, 2, 2);
+    m.decide(2, 1);
+    expect(m.commits).toEqual([{ p1: 0, p2: 1 }]);
+    expect(m.side()).toBe(1);
   });
 });
 

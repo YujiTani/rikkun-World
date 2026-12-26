@@ -1,9 +1,9 @@
 /* COOP-1 作業 2.5（#401。§3.2）: せっていの「つかう コントローラー」タブ。色・角・すきまは tokens と UI の きまりから */
 .up-root { --up-1: var(--rk-xp); --up-2: var(--rk-rarity-3); }
-.up-root[hidden], .up-none[hidden], .up-rows[hidden], .up-tag[hidden] { display: none !important; }
+.up-root[hidden], .up-none[hidden], .up-tag[hidden] { display: none !important; }
 .up-head { margin: 8px 0; font-size: 24px; font-weight: 800; color: var(--rk-accent); }
 .up-rows { display: flex; flex-direction: column; gap: 8px; }
-.up-row { --up-c: var(--up-1); display: flex; align-items: center; gap: 16px; min-height: 56px; }
+.up-row { --up-c: var(--up-1); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; min-height: 56px; }
 .up-row[data-who='2'] { --up-c: var(--up-2); }
 .up-badge {
   flex: none;
@@ -32,6 +32,7 @@
   font-weight: 700;
 }
 /* 3 本から あとは 2 段に おりかえす（1 段に 2 つまで） */
+.up-btns:empty { display: none; }
 .up-btns { display: grid; grid-template-columns: repeat(2, max-content); gap: 8px 12px; }
 .up-btn {
   box-sizing: border-box;

@@ -9,7 +9,7 @@ import type { ActionState } from '../actions';
 import { GamepadReader } from './reader';
 import { GAMEPAD_CONFIG } from './config';
 import { detectMappingKind, faceTable } from './mapping';
-import { readPadChoice, writePadChoice, type PadChoice } from './padChoice';
+import { keyboardOwner, readKeyboardSide, readPadChoice, writeKeyboardSide, writePadChoice, type PadChoice, type PlayerSide } from './padChoice';
 
 export interface DuoPadRouterOptions {
   /** 1P の ActionState（slot 0。キー・マウスと 同じ 物） */
@@ -51,6 +51,10 @@ export class DuoPadRouter {
   private readonly choiceStorage: Storage | null;
   /** 決めて 保存してある えらび（なし・こわれた・つかえない → null = はじめの 動き） */
   private saved: PadChoice | null = null;
+  /** KIDCTRL-1（#507）: キーボード・マウスの 持ち主の えらび（保存）。効くのは 2P が 参加して いる あいだ（`keyboardOwner`） */
+  private side: PlayerSide = 1;
+  /** 直前の poll で ＋ を 押して 参加を 求めた パッド（NONE = なし）。2P が キーボードでも その パッドは 2P の 物に する */
+  private askedBy = NONE;
   /** 参加した 時点の はじめの 動き（参加中に 1P の パッドが ぬけても 2P の パッドを 1P に しない） */
   private joinedBase1 = NONE;
   private joinedBase2 = NONE;
@@ -76,10 +80,27 @@ export class DuoPadRouter {
   constructor(opts: DuoPadRouterOptions) {
     this.choiceStorage = opts.choiceStorage ?? null;
     this.saved = readPadChoice(this.choiceStorage);
+    this.side = readKeyboardSide(this.choiceStorage);
     this.reader1 = new GamepadReader(opts.p1, opts.look1, opts.storage);
     this.reader2 = new GamepadReader(opts.p2, opts.look2, opts.storage, undefined, GAMEPAD_CONFIG.lookKey2);
     this.reader1.getPads = () => this.windowOf(this.view1, this.p1, true);
     this.reader2.getPads = () => this.windowOf(this.view2, this.p2, false);
+  }
+
+  /** 保存してある キーボードの 持ち主（参加して いなくても その まま） */
+  keyboardSide(): PlayerSide {
+    return this.side;
+  }
+
+  /** キーボード・マウスの 持ち主を かえて 保存する。パッドの えらびは かえない */
+  setKeyboardSide(side: PlayerSide): void {
+    this.side = side;
+    writeKeyboardSide(this.choiceStorage, side);
+  }
+
+  /** 今 キー・マウスが 動かす 人（2P が いなければ 1P） */
+  keyboardOwner(): PlayerSide {
+    return keyboardOwner(this.side, this.joined);
   }
 
   /** index の 場所だけ 本物、あとは null の 配列（作りなおさず 使いまわす） */
@@ -100,8 +121,9 @@ export class DuoPadRouter {
       this.base1 = toIdx(this.saved.p1);
       this.base2 = toIdx(this.saved.p2);
       if (this.joined && this.base2 === NONE) {
+        // 2P が キーボードの ときは のこりの パッドを さがさない（KIDCTRL-1）
         // 2P が パッドなしで 参加中: 2P の パッドが きまる まで 候補を さがし、きまったら そこから 動かさない
-        if (this.joinedBase2 === NONE) this.joinedBase2 = this.firstOther(pads, this.base1);
+        if (this.joinedBase2 === NONE && this.keyboardOwner() === 1) this.joinedBase2 = this.firstOther(pads, this.base1);
         this.base2 = this.joinedBase2;
       }
       return;
@@ -110,7 +132,7 @@ export class DuoPadRouter {
       // 2P の パッドが まだ きまっていない（パッドなしで 参加した）あいだは 2P の 候補だけ さがす。1P は 一度 きまったら 動かさない（AC73）
       if (this.joinedBase2 === NONE) {
         if (this.joinedBase1 === NONE) this.firstTwo(pads);
-        else this.joinedBase2 = this.firstOther(pads, this.joinedBase1);
+        else if (this.keyboardOwner() === 1) this.joinedBase2 = this.firstOther(pads, this.joinedBase1);
       }
       this.base1 = this.joinedBase1;
       this.base2 = this.joinedBase2;
@@ -189,7 +211,8 @@ export class DuoPadRouter {
 
   /** 参加中の 2P の パッドの 番号（えらび。パッドなしなら 候補） */
   private target2(pads: Pads): number {
-    return this.base2 >= 0 ? this.base2 : this.candidate(pads);
+    if (this.base2 >= 0) return this.base2;
+    return this.keyboardOwner() === 2 ? NONE : this.candidate(pads);
   }
 
   /** 2P の パッドを 決める。かわったら 読みを やりなおす。かわった なら true */
@@ -226,6 +249,7 @@ export class DuoPadRouter {
     this.assign(pads);
     this.reader1.poll(nowMs);
     this.out.joinRequested = false;
+    this.askedBy = NONE;
     const c = this.candidate(pads);
     this.out.candidate = c;
     this.out.candidatePressed = c >= 0 && this.anyButton(pads[c]!);
@@ -239,6 +263,7 @@ export class DuoPadRouter {
       const start = c >= 0 && this.startPressed(pads[c]!);
       this.out.joinRequested = start && !this.startWas && !picking;
       this.startWas = start;
+      if (this.out.joinRequested) this.askedBy = c;
       return this.out;
     }
     this.assign2(pads);
@@ -345,6 +370,7 @@ export class DuoPadRouter {
       const pads = this.getPads();
       if (this.saved) this.joinedBase2 = NONE; // 保存で 2P が パッドなしなら、参加中に きまった 物で 固定する(resolveBase)
       else this.firstTwo(pads); // 参加中は はじめの 動きを 固定する
+      if (this.askedBy >= 0 && (this.saved?.p2 ?? null) === null) this.joinedBase2 = this.askedBy; // ＋ で 参加した パッドは 2P の 物
       this.assign(pads);
       this.p2 = NONE;
       this.assign2(pads);
@@ -393,8 +419,8 @@ export class DuoPadRouter {
     return out;
   }
 
-  /** 参加中で 2P の パッドが ない（つなぎ直して 何か 押すと false。AC5） */
+  /** 参加中で 2P の パッドが ない（つなぎ直して 何か 押すと false。AC5）。2P が キーボードでも 遊べる ときは false */
   padLost(): boolean {
-    return this.joined && this.lost;
+    return this.joined && this.lost && this.keyboardOwner() === 1;
   }
 }

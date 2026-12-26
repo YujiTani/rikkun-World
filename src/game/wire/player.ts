@@ -24,6 +24,8 @@ import { TITLE_RETURN_STAY } from '../../ui/menu/titleReturn';
 import { ruby } from '../../ui/text';
 import { isBodyPlaceable } from '../../save';
 import { bindKeyboardAndMouse } from '../../input/actions';
+import { KeyboardRouter } from '../../input/keyboardOwner';
+import { PlayerInputSlots } from '../../input/gamepad';
 import { wireGamepad } from './gamepad';
 import { KidControlsStore, mouseLookScale } from '../../input/kidControls';
 import { createGameModal } from './modalTick';
@@ -48,15 +50,33 @@ export function wireInput(deps: WiredRender) {
 
   // 入力・スタート画面
   const lock = new LockController();
-  const wheel = new WheelAccumulator(game.input, () => lock.playInputEnabled());
+  // KIDCTRL-1: キーボード・マウスは 1P か 2P の どちらか。せってい・一時停止の 画面（Esc）と 2P が いない あいだは 1P
+  let gamepadApi: ReturnType<typeof wireGamepad> | null = null;
+  const slots = new PlayerInputSlots(game.input, 1); // slot 0 = 1P、slot 1 = 2P（COOP-1）
+  const keyOwner = (): 1 | 2 => (lock.overlayVisible() ? 1 : (gamepadApi?.router.keyboardOwner() ?? 1));
+  const keys = new KeyboardRouter(game.input, slots.get(1), keyOwner);
+  // 2P の マウス・ホイールは 1P の もちもの画面が 開いて いても 効く（lock.playInputEnabled は 1P の 画面で false）
+  const mouseEnabled = (): boolean => (keyOwner() === 2 ? lock.realtimeAllowed() : lock.playInputEnabled());
+  const wheel = new WheelAccumulator(keys, mouseEnabled);
   // 本（BOOK-1）が 出ている間だけ Backspace を 止める（ブラウザの「前のページへ」にならないように）
   let bookRef: Book | null = null;
-  bindKeyboardAndMouse(window, game.input, wheel, { preventExtra: () => bookRef?.active() === true });
-  const mouseLook = new MouseLook(lock);
-  const pointerLock = bindPointerLock(document, window, game.renderer.domElement, lock, mouseLook, game.input);
+  bindKeyboardAndMouse(window, keys, wheel, { preventExtra: () => bookRef?.active() === true });
+  window.addEventListener('blur', () => game.input.releaseAll()); // keys.releaseAll は キーの 分だけ。ほかの 画面へ 行ったら 1P は 全部 はなす（今までと 同じ）
+  const mouseLook = new MouseLook({
+    locked: () => lock.locked(),
+    overlayVisible: () => lock.overlayVisible(),
+    realtimeAllowed: () => lock.realtimeAllowed(),
+    playInputEnabled: mouseEnabled,
+  });
+  const pointerLock = bindPointerLock(document, window, game.renderer.domElement, lock, mouseLook, {
+    // 1P の 画面の 開け閉めで 2P の キーは はなさない
+    releaseAll: () => {
+      game.input.releaseAll();
+      if (keyOwner() === 1) keys.releaseAll();
+    },
+  });
   // GAMEPAD-1: パッド＋合成 look（下で panel を案内に載せるため playOverlay のあとで wire）
   let look: import('../../contracts').LookSource = mouseLook;
-  let gamepadApi: ReturnType<typeof wireGamepad> | null = null;
   // BOOK-1: あそびかたの 3D の 本。出ている間は 世界が 止まり、景色は 描きなおさない
   const book = new Book({
     parent: document.body,
@@ -97,7 +117,8 @@ export function wireInput(deps: WiredRender) {
     game,
     lock,
     mouseLook,
-    mouseScale: () => mouseLookScale(kidControls.get(1)),
+    mouseScale: (who) => mouseLookScale(kidControls.get(who)),
+    slots,
     actions: game.input,
     menuOpen: () => {
       const settingsOn = settingsGate.open();
@@ -136,6 +157,7 @@ export function wireInput(deps: WiredRender) {
       onAudio: () => audioSync(),
       dialogs,
       router: gamepadApi.router,
+      join: () => gamepadApi?.duo.onJoinRequested(),
       onClosed: () => shared.settingsClosed(),
       gfx: () => shared.gfx,
     },

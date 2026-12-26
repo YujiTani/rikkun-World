@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ActionState } from '../actions';
 import { GAMEPAD_CONFIG } from './config';
 import { DuoPadRouter } from './duoPads';
-import { PAD_CHOICE_KEY, decidePadChoice, keyboardOwner, readPadChoice } from './padChoice';
+import { KEYBOARD_SIDE_KEY, decideKeyboard, keyboardOwner, readKeyboardSide } from './padChoice';
 import { AlwaysLook } from './reader';
 import { FakeStorage, fakePad } from './testPad';
 
@@ -40,44 +40,40 @@ describe('AC9: みる はやさは 人ごと', () => {
   });
 });
 
-describe('CC3: えらびの 決まり', () => {
-  it('2P に キーボード → 1P は パッド', () => {
-    expect(decidePadChoice({ p1: 0, p2: 1 }, 2, 'keyboard', [0, 1]).choice).toEqual({ p1: 0, p2: 'keyboard' });
-    expect(decidePadChoice({ p1: 0, p2: null }, 2, 'keyboard', [0]).choice).toEqual({ p1: 0, p2: 'keyboard' });
-    expect(decidePadChoice({ p1: null, p2: 0 }, 2, 'keyboard', [0]).choice).toEqual({ p1: 0, p2: 'keyboard' });
+describe('CC3: キーボードの 持ち主の 決まり（パッドの えらびとは 別の 1 つの 値。PO の 決め）', () => {
+  it('2P に キーボード → 1P は パッド（パッドの えらびは そのまま）', () => {
+    expect(decideKeyboard({ p1: 0, p2: 1 }, 2, [0, 1])).toEqual({ choice: { p1: 0, p2: 1 }, refused: false });
+    expect(decideKeyboard({ p1: 0, p2: null }, 2, [0]).choice).toEqual({ p1: 0, p2: null });
+  });
+  it('1P に パッドが なければ 1 本 わたす（2P の 物しか なければ 1P へ 移す）', () => {
+    expect(decideKeyboard({ p1: null, p2: 0 }, 2, [0]).choice).toEqual({ p1: 0, p2: null });
+    expect(decideKeyboard({ p1: null, p2: 0 }, 2, [0, 1]).choice).toEqual({ p1: 1, p2: 0 });
   });
   it('パッドが 0 本なら 2P に キーボードは 当てられない（refused。えらびは そのまま）', () => {
-    const d = decidePadChoice({ p1: null, p2: null }, 2, 'keyboard', []);
+    const d = decideKeyboard({ p1: null, p2: null }, 2, []);
     expect(d.refused).toBe(true);
     expect(d.choice).toEqual({ p1: null, p2: null });
   });
-  it('1P に キーボードを もどす → 2P は パッド。2P が キーボードの とき 1P の パッドを かえても 2P は そのまま', () => {
-    expect(decidePadChoice({ p1: 0, p2: 'keyboard' }, 1, 'keyboard', [0]).choice).toEqual({ p1: 'keyboard', p2: 0 });
-    expect(decidePadChoice({ p1: 0, p2: 'keyboard' }, 1, 1, [0, 1]).choice).toEqual({ p1: 1, p2: 'keyboard' });
-    const back = decidePadChoice({ p1: 0, p2: 'keyboard' }, 2, 0, [0]).choice;
-    expect(back.p2).toBe(0);
-    expect(keyboardOwner(back, true)).toBe(1);
+  it('1P に キーボードを もどしても パッドの えらびは そのまま', () => {
+    expect(decideKeyboard({ p1: 0, p2: 1 }, 1, [0, 1])).toEqual({ choice: { p1: 0, p2: 1 }, refused: false });
   });
-  it('持ち主: 2P が 参加して いて 2P の えらびが キーボードの ときだけ 2。ほかは 1', () => {
-    expect(keyboardOwner(null, true)).toBe(1);
-    expect(keyboardOwner({ p1: 0, p2: 1 }, true)).toBe(1);
-    expect(keyboardOwner({ p1: 'keyboard', p2: 0 }, true)).toBe(1);
-    expect(keyboardOwner({ p1: 0, p2: 'keyboard' }, true)).toBe(2);
-    expect(keyboardOwner({ p1: 0, p2: 'keyboard' }, false)).toBe(1);
+  it('持ち主: 2P が 参加して いて 2P の キーボードの ときだけ 2。ほかは 1', () => {
+    expect(keyboardOwner(1, true)).toBe(1);
+    expect(keyboardOwner(2, true)).toBe(2);
+    expect(keyboardOwner(2, false)).toBe(1);
   });
-  it('保存: 片方の keyboard は 読める。両方・1P が 何もなし は こわれた 値', () => {
-    const read = (raw: string) => readPadChoice(new FakeStorage({ [PAD_CHOICE_KEY]: raw }));
-    expect(read('{"p1":0,"p2":"keyboard"}')).toEqual({ p1: 0, p2: 'keyboard' });
-    expect(read('{"p1":"keyboard","p2":1}')).toEqual({ p1: 'keyboard', p2: 1 });
-    expect(read('{"p1":"keyboard","p2":"keyboard"}')).toBeNull();
-    expect(read('{"p1":null,"p2":"keyboard"}')).toBeNull();
+  it('保存: なし・こわれた 値は 1', () => {
+    expect(readKeyboardSide(new FakeStorage())).toBe(1);
+    expect(readKeyboardSide(new FakeStorage({ [KEYBOARD_SIDE_KEY]: 'x' }))).toBe(1);
+    expect(readKeyboardSide(new FakeStorage({ [KEYBOARD_SIDE_KEY]: '2' }))).toBe(2);
   });
 });
 
 describe('CC2: ルーター', () => {
-  it('2P が キーボード: 2P は パッドを 読まない（ぬけた ことに しない）。1P は パッドで 動く', () => {
+  it('2P が キーボード: 2P は のこりの パッドを さがさない（ぬけた ことに しない）。1P は パッドで 動く', () => {
     const m = make();
-    expect(m.router.setChoice({ p1: 0, p2: 'keyboard' })).toBe(true);
+    expect(m.router.setChoice({ p1: 0, p2: null })).toBe(true);
+    m.router.setKeyboardSide(2);
     expect(m.router.keyboardOwner(), '参加 前は 1P').toBe(1);
     m.router.setJoined(true);
     expect(m.router.keyboardOwner()).toBe(2);
@@ -94,16 +90,30 @@ describe('CC2: ルーター', () => {
     m.router.setJoined(false);
     expect(m.router.keyboardOwner(), 'ぬけたら 1P に もどる').toBe(1);
   });
-  it('2 人 同時には 当てられない', () => {
+  it('2P の パッドの えらびは のこる: 2P は パッドでも 動き、ぬけても キーボードで 遊べる', () => {
     const m = make();
-    expect(m.router.setChoice({ p1: 'keyboard', p2: 'keyboard' })).toBe(false);
-    expect(m.router.setChoice({ p1: null, p2: 'keyboard' })).toBe(false);
-    expect(m.router.choice()).toBeNull();
+    m.router.setChoice({ p1: 0, p2: 1 });
+    m.router.setKeyboardSide(2);
+    m.router.setJoined(true);
+    m.router.poll(0);
+    expect(m.router.padIndex(2)).toBe(1);
+    m.set(fakePad(0));
+    m.router.poll(16);
+    expect(m.router.padLost()).toBe(false);
   });
-  it('1P が キーボードだけ: 1P は パッドを 読まない。読みなおしても のこる', () => {
+  it('2P が キーボードの まま ＋ で 参加した パッドは 2P の 物', () => {
     const m = make();
-    expect(m.router.setChoice({ p1: 'keyboard', p2: 0 })).toBe(true);
-    expect(m.router.padIndex(1)).toBeNull();
-    expect(make(m.storage).router.choice()).toEqual({ p1: 'keyboard', p2: 0 });
+    m.router.setChoice({ p1: 0, p2: null });
+    m.router.setKeyboardSide(2);
+    m.router.poll(0); // 決めた 直後の ＋ は はなすまで 数えない
+    m.set(fakePad(0), fakePad(1, { buttons: [9] }));
+    expect(m.router.poll(16).joinRequested).toBe(true);
+    m.router.setJoined(true);
+    expect(m.router.padIndex(2)).toBe(1);
+  });
+  it('持ち主は 読みなおしても のこる', () => {
+    const m = make();
+    m.router.setKeyboardSide(2);
+    expect(make(m.storage).router.keyboardSide()).toBe(2);
   });
 });

@@ -10,7 +10,7 @@ export class WheelAccumulator {
   private acc = 0;
 
   constructor(
-    private readonly actions: ActionState,
+    private readonly actions: Pick<ActionState, 'press' | 'release'>,
     private readonly enabled: () => boolean,
   ) {}
 
