@@ -185,6 +185,7 @@ describe('A7: 出る 高さは プレイヤーの 足 ±8（地上も 地下も�
 
   it('地上（足 151・夜）に いる ときも 100 体の 足が ぜんぶ y 143〜159（地面の 上だけ。2 つの 部屋には 出ない）', () => {
     const r = rig({ world: mineWorld(TWO_ROOMS), feet: GROUND + 1, phase: 'night', config: RELAXED });
+    r.config.yokaiWeights.ittan_momen = 0; // MOMEN-1: 一反木綿は 空（足 ＋12）に 出る。ここは 床に 出る 妖怪の 高さを 見る（空の 高さは momenSpawn.test.ts）
     const height = setting(r.config, 'yokaiSpawnHeight');
     const spawns = collect(r, 100);
     expect(spawns).toHaveLength(100);

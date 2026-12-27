@@ -250,12 +250,12 @@ describe('AC81: 妖怪の やかた', () => {
 });
 
 describe('AC14: ぬの', () => {
-  // CI の 1 本 5 秒に 合わせて 2,000 回 × 5 本に 分ける（乱数は 1 つの 世界で つづける）
+  // CI の 1 本 5 秒に 合わせて 1,000 回 × 10 本に 分ける（乱数は 1 つの 世界で つづける）
   const r = rig();
   const n = [0, 0, 0, 0];
-  for (let part = 0; part < 5; part++) {
-    it(`落とし物を 集める ${part + 1}/5（2,000 回）`, () => {
-      for (let i = 0; i < 2000; i++) {
+  for (let part = 0; part < 10; part++) {
+    it(`落とし物を 集める ${part + 1}/10（1,000 回）`, () => {
+      for (let i = 0; i < 1000; i++) {
         r.scattered.length = 0;
         const id = r.m.spawn(KIND, 40.5, FEET, 40.5, { ai: false, title: 'none', m: 1 });
         r.m.damage(id, 9999, { x: 39, y: FEET, z: 40.5 });
