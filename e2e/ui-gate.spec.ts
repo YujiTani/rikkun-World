@@ -12,7 +12,8 @@ import { checkLayout } from './helpers/layoutRules';
 import { checkColors, checkComponents, checkContrast, checkFontSizes, snapshotUi } from './helpers/uiRules';
 import { findUnrubiedKanji } from '../src/ui/text';
 import { openLive3 } from './helpers/live3';
-import { makeSavedWorld, openMenu as openStartMenu, pressDigits, tid as startTid, toNewScreen } from './helpers/start';
+import { makeSavedWorld, openMenu as openStartMenu, pressDigits, startState, tid as startTid, toNewScreen, typeName } from './helpers/start';
+import { KANA_BUTTON, LONG_NAME, WORLD_SCREENS, newScreenIssues, newScreenPanelH } from './helpers/worldUi';
 import { TID as HOUSE_TID, houseUiIssues, openMenuScreen } from './helpers/house';
 import { EDITOR_GATE, editorGateIssues, editorUiIssues, openEditorScreen } from './helpers/houseEditor';
 import { RECIPE_GATE, openRecipeScreen, recipeGateIssues } from './helpers/houseRecipe';
@@ -62,6 +63,8 @@ interface Screen {
   slow?: boolean;
   /** true なら くずれ（はみ出し・重なり）だけ しらべる（色・字の きまりは ほかの画面で見ている） */
   layoutOnly?: boolean;
+  /** この data-testid の ボタンは 部品の きまりの 高さ（56px）を 見ない。仕様で 低くてよい物だけ。高さは extra で 見る */
+  lowButtons?: RegExp;
   /** true なら 大きさを かえるときに ステップを 進めない（見た目を 落雷の F に 止めて 3 つの 大きさで 撮る。ART-PIPE-1 AC7） */
   freeze?: boolean;
   /** ゲームを開いたあと、この画面を出す */
@@ -1097,9 +1100,11 @@ SCREENS.push(
 );
 
 /**
- * START-1 AC12（docs/design/START-1.md §6.1）: スタートメニュー 1 枚目（保存あり・なし）と 2 枚目（おしらせあり・シード 9 けた）。
+ * START-1 AC12（docs/design/START-1.md §6.1）: スタートメニュー 1 枚目（保存あり・なし）と 2 枚目（シード 9 けた）。
  * 世界が まだ ないので `__rikkun.step` は ない（上の 描きなおしは step?.() で とばす）。
  * 保存の ある 場面は まず メニューの 通しで 保存の ある 世界（seed 1234・やさしい）を 作ってから 読み直す。
+ * WORLD-1 AC18: 2 枚目は なまえ（10 字）・カナ・シード。かなと 数字の ボタンは 48×44 で よい（§3.1・§3.3）。
+ * 「もう あるよ」の 画面（start-new-existing）は 仕様で なくなった（WORLD-1 §6）。
  */
 const START_ROOT1 = '[data-testid="start-menu"]';
 const START_ROOT2 = '[data-testid="start-new-screen"]';
@@ -1107,28 +1112,34 @@ const startSaved = async (page: Page): Promise<void> => {
   await makeSavedWorld(page, { digits: '1234', strength: 'easy' });
   await openStartMenu(page, '?menu=1');
 };
+const startNewScreen = (id: string, fill: (page: Page) => Promise<void>): Screen => ({
+  id,
+  roots: [START_ROOT2],
+  lowButtons: KANA_BUTTON,
+  open: async (page) => {
+    await openStartMenu(page, '?menu=1');
+    await toNewScreen(page);
+    await fill(page);
+  },
+  extra: newScreenIssues,
+});
 SCREENS.push(
   { id: 'start-menu-save', roots: [START_ROOT1], open: startSaved },
   { id: 'start-menu-nosave', roots: [START_ROOT1], open: (page) => openStartMenu(page, '?menu=1') },
-  {
-    id: 'start-new-existing',
-    roots: [START_ROOT2],
-    open: async (page) => {
-      await startSaved(page);
-      await toNewScreen(page);
-      await pressDigits(page, '1234');
-      await expect(startTid(page, 'start-existing')).toBeVisible();
-    },
-  },
-  {
-    id: 'start-new-nine',
-    roots: [START_ROOT2],
-    open: async (page) => {
-      await openStartMenu(page, '?menu=1');
-      await toNewScreen(page);
-      await pressDigits(page, '999999999');
-    },
-  },
+  startNewScreen('start-new-nine', async (page) => {
+    await pressDigits(page, '999999999');
+  }),
+  startNewScreen('start-new-name', async (page) => {
+    await typeName(page, LONG_NAME);
+    expect((await startState(page)).nameText).toBe(LONG_NAME);
+  }),
+  startNewScreen('start-new-kana', async (page) => {
+    await startTid(page, 'start-name').click();
+    await startTid(page, 'start-kana-toggle').click();
+    await typeName(page, LONG_NAME);
+    expect((await startState(page)).kana).toBe('kata');
+  }),
+  ...WORLD_SCREENS,
 );
 
 
@@ -1272,7 +1283,7 @@ function fromRule(kind: string, msg: string): Issue {
 }
 
 /** くずれは どの大きさでも、きまり（色・字・部品）は 1280×800（きまりの数を決めた大きさ）だけで しらべる */
-async function inspect(page: Page, roots: string[], withRules: boolean): Promise<Issue[]> {
+async function inspect(page: Page, roots: string[], withRules: boolean, lowButtons?: RegExp): Promise<Issue[]> {
   const out: Issue[] = await checkLayout(page, roots);
   if (!withRules) return out;
   for (const root of roots) {
@@ -1281,7 +1292,8 @@ async function inspect(page: Page, roots: string[], withRules: boolean): Promise
     for (const m of checkColors(snap)) out.push(fromRule('color', m));
     for (const m of checkFontSizes(snap)) out.push(fromRule('font', m));
     for (const m of checkContrast(snap)) out.push(fromRule('contrast', m));
-    for (const m of checkComponents(snap)) out.push(fromRule('parts', m));
+    const parts = lowButtons ? { ...snap, els: snap.els.map((e) => (lowButtons.test(e.testid) ? { ...e, pressable: false } : e)) } : snap;
+    for (const m of checkComponents(parts)) out.push(fromRule('parts', m));
   }
   return out;
 }
@@ -1330,7 +1342,7 @@ test.describe('UI 検査ゲート', () => {
           return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         }, !!screen.freeze);
         rootsSeen += await page.evaluate((sels) => sels.filter((q) => document.querySelector(q)).length, screen.roots);
-        const issues = [...(await inspect(page, screen.roots, s === SIZES[0] && !screen.layoutOnly)), ...((await screen.extra?.(page)) ?? [])];
+        const issues = [...(await inspect(page, screen.roots, s === SIZES[0] && !screen.layoutOnly, screen.lowButtons)), ...((await screen.extra?.(page)) ?? [])];
         for (const issue of issues) {
           const k = key(screen.id, issue);
           found.set(k, [...new Set([...(found.get(k) ?? []), `${s.w}×${s.h}: ${issue.detail}`])]);
@@ -1723,7 +1735,8 @@ test('道具が わるい例を 見つける', async ({ page }) => {
 /**
  * START-1 AC12: パネルの はば 648 ±4・上下 まん中 ±4・はみ出さない・押せる物は 高さ 64 以上・字は ひらがな・カタカナ・数字だけ・
  * えらんだ物と ほかの物の 地の 色が ちがう（3 つの 大きさ）。パネル = data-testid の 要素そのもの（仕様 §3.3）。
- * 高さは §3.3 の 536（1 枚目）・588（2 枚目）に ±8（絵文字の 行の 高さで ゆれる 分）。
+ * 高さは §3.3 の 536（1 枚目）に ±8（絵文字の 行の 高さで ゆれる 分）。
+ * WORLD-1 §3.1 で 2 枚目が 変わった: 高さは 画面の 高さ 860 以上で 828・未満で 658（±4）。2 枚目の 押せる物は 56 以上、かな・数字の ボタンは 44 以上。
  */
 test('START-1 AC12: スタートメニューの 位置・大きさ・字・えらんだ物の 色（3 つの 大きさ）', async ({ page }) => {
   test.setTimeout(300_000);
@@ -1732,21 +1745,21 @@ test('START-1 AC12: スタートメニューの 位置・大きさ・字・え�
   await makeSavedWorld(page, { digits: '1234', strength: 'easy' });
   await openStartMenu(page, '?menu=1');
 
-  const SYMBOLS = /[\p{Extended_Pictographic}\uFE0F\u200D▶◀⌫✦✨]/gu;
+  const SYMBOLS = /[\p{Extended_Pictographic}\uFE0F\u200D▶◀⌫✦✨★]/gu;
   const OK_TEXT = /^[ぁ-ゟ゠-ヿー0-9、。！？・,.\s]*$/;
   const groups = ['start-char-', 'start-weight-', 'start-strength-'];
 
-  const measure = (panelId: string, wantH: number) => async (size: { w: number; h: number }) => {
+  const measure = (panelId: string, wantH: (viewportH: number) => number, tol: number, minH: number) => async (size: { w: number; h: number }) => {
     await page.setViewportSize({ width: size.w, height: size.h });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     const m = await page.evaluate(
-      ({ panelId, groups }) => {
+      ({ panelId, groups, minH, low }) => {
         const panel = document.querySelector(`[data-testid="${panelId}"]`) as HTMLElement;
         const b = panel.getBoundingClientRect();
         const small = [...panel.querySelectorAll<HTMLElement>('button')]
           .filter((e) => e.getBoundingClientRect().width > 0)
           .map((e) => ({ id: e.getAttribute('data-testid') ?? e.textContent ?? '', h: e.getBoundingClientRect().height }))
-          .filter((e) => e.h < 64);
+          .filter((e) => e.h < (new RegExp(low).test(e.id) ? 44 : minH) - 0.5);
         const outside = [...panel.querySelectorAll<HTMLElement>('button, [data-testid]')]
           .map((e) => ({ id: e.getAttribute('data-testid') ?? '', r: e.getBoundingClientRect() }))
           .filter(({ r }) => r.width > 0 && (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5))
@@ -1765,28 +1778,27 @@ test('START-1 AC12: スタートメニューの 位置・大きさ・字・え�
         }
         return { left: b.left, top: b.top, w: b.width, h: b.height, vw: innerWidth, vh: innerHeight, small, outside, diffs, text: panel.textContent ?? '', html: panel.innerHTML, scrollW: panel.scrollWidth, clientW: panel.clientWidth };
       },
-      { panelId, groups },
+      { panelId, groups, minH, low: KANA_BUTTON.source },
     );
     const where = `${panelId} ${size.w}×${size.h}`;
     expect(Math.abs(m.w - 648), `${where}: パネルの はば ${m.w}`).toBeLessThanOrEqual(4);
     expect(Math.abs(m.left - (m.vw - m.w) / 2), `${where}: 左右 まん中 (left ${m.left})`).toBeLessThanOrEqual(4);
     expect(Math.abs(m.top - (m.vh - m.h) / 2), `${where}: 上下 まん中 (top ${m.top}, h ${m.h})`).toBeLessThanOrEqual(4);
-    expect(Math.abs(m.h - wantH), `${where}: 高さ ${m.h}（${wantH} のはず）`).toBeLessThanOrEqual(8);
-    expect(m.small, `${where}: 高さ 64 未満の ボタン`).toEqual([]);
+    expect(Math.abs(m.h - wantH(size.h)), `${where}: 高さ ${m.h}（${wantH(size.h)} のはず）`).toBeLessThanOrEqual(tol);
+    expect(m.small, `${where}: 高さが たりない ボタン`).toEqual([]);
     expect(m.outside, `${where}: 画面から はみ出す`).toEqual([]);
     expect(m.diffs, `${where}: えらんだ物の 色`).toEqual([]);
     expect(findUnrubiedKanji(m.html), `${where}: 漢字`).toEqual([]);
     expect(m.text.replace(SYMBOLS, '').replace(/\s+/g, ' '), `${where}: ひらがな・カタカナ・数字 いがいの 字`).toMatch(OK_TEXT);
   };
 
-  const first = measure('start-menu', 536);
+  const first = measure('start-menu', () => 536, 8, 64);
   for (const s of SIZES) await first(s);
 
   await page.setViewportSize({ width: SIZES[0].w, height: SIZES[0].h });
   await toNewScreen(page);
   await pressDigits(page, '1234');
-  await expect(startTid(page, 'start-existing')).toBeVisible();
-  const second = measure('start-new-screen', 588);
+  const second = measure('start-new-screen', newScreenPanelH, 4, 56);
   for (const s of SIZES) await second(s);
 
   // シード 9 けた: まどに 入りきり、パネルも かわらない

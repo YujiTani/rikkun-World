@@ -35,6 +35,8 @@ export interface StreamRestore extends RestoredSave {
   terrainRenewed?: boolean;
   /** そのとき たんすから 持ち物へ もどせず 消えた 数 */
   lostItems?: number;
+  /** true = 読みが 失敗した（WORLD-1 §5。空の 世界として 書かない） */
+  unreadable?: boolean;
   /** 保険にあるマスを持つ列（colKey → 中身） */
   pending: Map<number, PendingColumn>;
 }
@@ -105,7 +107,7 @@ export async function openStoredKeys(o: Pick<RestoreOptions, 'db' | 'store' | 's
     out.oldCols = oldColsOf(out.meta, out.keys);
     return finishStart(out, seed);
   } catch {
-    return emptyStreamRestore(); // 読めなかった: 新しい世界で始める（こわれた保存は次の保存で上書き）
+    return { ...emptyStreamRestore(), unreadable: true }; // 読めなかった: 呼ぶ 側は 保存しない（openWorld.ts）
   }
 }
 
@@ -117,7 +119,7 @@ export async function openStoredKeys(o: Pick<RestoreOptions, 'db' | 'store' | 's
 export async function openWorldKeys(o: Pick<RestoreOptions, 'db' | 'store' | 'seed' | 'saveId' | 'reset' | 'signal'>): Promise<StreamRestore> {
   const r = await openStoredKeys(o);
   const { db, store, saveId, seed } = o;
-  if (!db || !store || r.readOnly || r.meta === null || !needsTerrainRenew(r.meta)) return r;
+  if (!db || !store || o.signal?.aborted || r.readOnly || r.meta === null || !needsTerrainRenew(r.meta)) return r;
   try {
     const renewed = renewTerrainMeta(r.meta);
     await db.replaceAll(saveId, [], renewed.meta);
