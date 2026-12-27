@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { VoxelWorld, YokaiKind } from '../../contracts';
 import type { Rokurokubi } from '../models/rokurokubi';
+import { isCircler } from '../traits';
 import { AI_CONST, KIND_AI, type KindAi } from './config';
 import type { Ent, YokaiField } from './entity';
 import { obbBounds, toLocalXZ, type Aabb, type OBox } from './geometry';
@@ -39,6 +40,10 @@ export function syncTransform(e: Ent): void {
 export function boxesOf(e: Ent, out: OBox[]): OBox[] {
   out.length = 0;
   if (e.state === 'dying' || e.state === 'leaving') return out;
+  if (isCircler(e.kind)) {
+    out.push({ cx: 0, cy: 0.55, cz: 0, hx: 0.4, hy: 0.55, hz: 0.4 }); // のっぺら小僧（回りこむ なかま）
+    return out;
+  }
   switch (e.kind) {
     case 'karakasa':
       out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.75, hy: 0.9, hz: 0.75 });

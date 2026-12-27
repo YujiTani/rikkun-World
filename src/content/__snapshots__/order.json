@@ -150,6 +150,9 @@
     "defeat.tako_hachimaki.1",
     "defeat.tako_hachimaki.10",
     "defeat.tako_hachimaki.50",
+    "defeat.noppera_tsurutsuru.1",
+    "defeat.noppera_tsurutsuru.10",
+    "defeat.noppera_tsurutsuru.50",
     "defeat.low.1",
     "defeat.low.5",
     "defeat.low.20",
@@ -1151,14 +1154,16 @@
     "chochin",
     "rokurokubi",
     "nurikabe",
-    "tako_hachimaki"
+    "tako_hachimaki",
+    "noppera_tsurutsuru"
   ],
   "YOKAI_ORDER": [
     "karakasa",
     "chochin",
     "nurikabe",
     "rokurokubi",
-    "tako_hachimaki"
+    "tako_hachimaki",
+    "noppera_tsurutsuru"
   ],
   "fuelOrder": [
     "coal_ore",

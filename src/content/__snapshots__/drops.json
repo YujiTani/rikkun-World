@@ -145,6 +145,13 @@
         "max": 1
       }
     ],
+    "noppera_tsurutsuru": [
+      {
+        "chance": 1,
+        "item": "waraji",
+        "max": 1
+      }
+    ],
     "nurikabe": [
       {
         "chance": 0.7,

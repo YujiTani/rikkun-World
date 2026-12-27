@@ -27,7 +27,7 @@ export interface CountryRow {
 const BASE = yokaiCountryBase();
 const MANY = 15;
 const FEW = 5;
-const emphasis = (...kinds: YokaiKind[]): Partial<Record<YokaiKind, number>> => mapKinds((k) => BASE[k] + (kinds.includes(k) ? MANY : -FEW));
+const emphasis = (...kinds: YokaiKind[]): Partial<Record<YokaiKind, number>> => mapKinds((k) => (BASE[k] === 0 ? 0 : BASE[k] + (kinds.includes(k) ? MANY : -FEW))); // 土台 0 = 国の表に 出さない（どこの国でも の 表 yokai/everywhere.ts）。負に しない
 
 export const COUNTRY_TABLE: readonly CountryRow[] = [
   { kind: 'harappa', name: `はじまりの ${ruby('原', 'はら')}っぱ`, yomi: 'はじまりの はらっぱ', boss: 'tsuchigumo', yokai: { ...BASE } },

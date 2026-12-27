@@ -46,6 +46,7 @@
   "ATTACK_DAMAGE": {
     "chochin": 2,
     "karakasa": 2,
+    "noppera_tsurutsuru": 2,
     "nurikabe": 16,
     "rokurokubi": 2,
     "tako_hachimaki": 2
@@ -58,6 +59,7 @@
       "yokai": {
         "chochin": 25,
         "karakasa": 30,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 20,
         "rokurokubi": 25,
         "tako_hachimaki": 20
@@ -71,6 +73,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 40,
         "tako_hachimaki": 15
@@ -84,6 +87,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 40,
         "tako_hachimaki": 15
@@ -97,6 +101,7 @@
       "yokai": {
         "chochin": 40,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -110,6 +115,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 45,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 35
@@ -123,6 +129,7 @@
       "yokai": {
         "chochin": 40,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -136,6 +143,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 45,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -149,6 +157,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 45,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -162,6 +171,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -175,6 +185,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -188,6 +199,7 @@
       "yokai": {
         "chochin": 40,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -201,6 +213,7 @@
       "yokai": {
         "chochin": 20,
         "karakasa": 25,
+        "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15
@@ -225,6 +238,15 @@
       "marksHeight": 2.1,
       "radius": 0.6,
       "stepUp": 2,
+      "turnDegPerSec": 360
+    },
+    "noppera_tsurutsuru": {
+      "eyeHeight": 0.8,
+      "flies": false,
+      "height": 1.08,
+      "marksHeight": 1.55,
+      "radius": 0.35,
+      "stepUp": 1,
       "turnDegPerSec": 360
     },
     "nurikabe": {
@@ -261,6 +283,7 @@
     "xp": {
       "chochin": 2,
       "karakasa": 3,
+      "noppera_tsurutsuru": 3,
       "nurikabe": 6,
       "rokurokubi": 3,
       "tako_hachimaki": 3
@@ -379,6 +402,11 @@
         "shinobi": true,
         "sight": 18
       },
+      "noppera_tsurutsuru": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
       "nurikabe": {
         "giveUp": 18,
         "shinobi": true,
@@ -435,6 +463,15 @@
       "hp": 8,
       "reach": 2.5,
       "speed": 1.5
+    },
+    "noppera_tsurutsuru": {
+      "attackSeconds": 2.8,
+      "avoidsWater": true,
+      "cooldownSeconds": 1.5,
+      "hitSeconds": 0.6,
+      "hp": 8,
+      "reach": 1.8,
+      "speed": 4.4
     },
     "nurikabe": {
       "attackSeconds": 4,

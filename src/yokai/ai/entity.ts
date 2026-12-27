@@ -37,6 +37,37 @@ export interface SwimState {
   fleeZ: number;
 }
 
+/** 回りこみの 段: 近づく・まわる・とびこむ・はなれる・まっすぐ（まわれない とき） */
+export type CirclePhase = 'approach' | 'circle' | 'pounce' | 'leave' | 'straight';
+
+/**
+ * 回りこむ 妖怪（traits.circles）の 1 体ぶんの 状態（NOPPERA-1。ai/circle.ts が 読み書きする）。
+ * 時間は ステップ（1/60 秒）。数は ai/circleTuning.ts。
+ */
+interface CircleState {
+  phase: CirclePhase;
+  /** まわる 向き: +1 = atan2(z, x) が ふえる 向き・-1 = へる 向き */
+  side: 1 | -1;
+  /** 今の「まわる」で まわった 角度（度）と 目標 */
+  swept: number;
+  goal: number;
+  /** 今の 段に 入ってからの ステップ */
+  steps: number;
+  /** 今の「まわる」で 反対まわりに 変えたか */
+  flipped: boolean;
+  /** ふさがりを 見る 区間: ステップ数・進む はずの 長さ・進んだ 長さ（ブロック） */
+  winSteps: number;
+  winWant: number;
+  winGot: number;
+  /** 攻撃を 始めた（次に 動くときは はなれる） */
+  attacked: boolean;
+  /** あきらめる 数え始めと、最後に 動いた ステップ（YokaiField.steps） */
+  giveFrom: number;
+  lastStep: number;
+  /** この ステップまで プレイヤーに 気づかない */
+  ignoreUntil: number;
+}
+
 /**
  * 妖怪 1 体ぶんの 状態（YokaiManager が 持ち、各「係」の 部品が 1 体ずつ 受けとって 読み書きする）。
  */
@@ -120,6 +151,8 @@ export interface Ent {
   stagPhase: number;
   /** TAKO-1: およぐ 妖怪（traits.swims）だけ。ほかは null */
   swim: SwimState | null;
+  /** NOPPERA-1: 回りこむ 妖怪（traits.circles）が 追いかけ始めたら 入る。ほかは null */
+  circle: CircleState | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
   auto: boolean;
   /** MINE-1A §4.3: 出た とき、または 最後に プレイヤーを 見つけて いた ステップ（YokaiField.steps）。ここから yokaiForgetSteps たつと 去る */
