@@ -52,6 +52,17 @@ export async function canReadWorld(db: PersistBackend | null, saveId: string, mu
   }
 }
 
+/** 本体の meta の シード（読めた 前からの 世界には 必ず ある） */
+export async function seedOfStored(db: PersistBackend | null, saveId: string, timeoutMs: number): Promise<number | null> {
+  if (!db) return null;
+  try {
+    const seed = ((await late(db.readKeys(saveId), timeoutMs)).meta as { seed?: unknown } | null)?.seed;
+    return Number.isInteger(seed) ? (seed as number) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function openWorld(o: OpenWorldOptions): Promise<OpenedWorld> {
   const none = (unreadable: boolean): OpenedWorld => ({ db: null, restored: emptyStreamRestore({ ...NO_SAVE, readOnly: unreadable }), unreadable, prior: null });
   if (!o.reset && !(await canReadWorld(o.db, o.saveId, o.mustExist, o.timeoutMs))) return none(true);

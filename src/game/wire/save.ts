@@ -470,7 +470,7 @@ export function wireLoop(deps: WiredFrame) {
     shared, game, rig, overlay, frameClock, host, streamFrame, controller, renderer, world, blobShadow,
     lock, screen, parry, tools, craft, log, inventoryScreen, inventory, pickupLog, armor, storage,
     achievements, pageModel, syncPages, celebrate, dig, actionHint, yokaiFocus, combat, store, weighted,
-    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan, worldReady,
+    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan, worldReady, seed,
   } = deps;
   // ヒットストップで 世界が 止まっている 間も カメラの ゆれだけは 動く
   game.onFrozenUpdate((dt) => rig.updateFrozen(dt));
@@ -563,7 +563,7 @@ export function wireLoop(deps: WiredFrame) {
   const lockHook = createLockHook(lock);
   const combatHook = createCombatHook(combat);
   const shadowStart = weighted.shadow;
-  startBoot.setInfo({ strength: strengthLevel, microR: weighted.microR, ring: weighted.ring, shadowBuilt: shadowStart.build });
+  startBoot.setInfo({ seed, strength: strengthLevel, microR: weighted.microR, ring: weighted.ring, shadowBuilt: shadowStart.build });
   const { setShadow, isOn } = wireShadow({
     game,
     start: shadowStart,

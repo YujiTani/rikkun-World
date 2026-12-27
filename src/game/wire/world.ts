@@ -20,10 +20,10 @@ import { BgmPlayer } from '../../fx/bgm/BgmPlayer';
 import { BgmSceneTracker } from '../../fx/bgm/scene';
 import { createAudioPersistence } from '../../ui/soundSettingsModel';
 import { parseSaveOptions, compressionAvailable, openIdb, requestPersist, shouldReset } from '../../save';
-import { canReadWorld, openWorld } from '../../save/openWorld';
+import { canReadWorld, openWorld, seedOfStored } from '../../save/openWorld';
 import { saveIdFor } from '../../save/saveId';
-import type { WorldPick } from '../../save/worldTypes';
-import type { PersistBackend } from '../../save/backend';
+import { createWorldShelf, newSaveId } from '../../save/worlds';
+import { MemoryBackend, type PersistBackend } from '../../save/backend';
 import { setRing } from '../../world/stream/ring';
 import { createWorldInfo } from '../../world/gen/worldInfo';
 import { bindFarmShafts } from '../../world/gen/farmPlacement';
@@ -39,8 +39,8 @@ import { viewFarOf } from '../../world/render/config';
 import { decideFrameClock } from '../../world/frameClock';
 import { setKataTable } from '../../world/render/looks';
 import { decideKata } from '../../world/render/looks/kata';
-import { createStartBoot, type StartPlan } from '../../start/startBoot';
-import { SAVE_BOOT_TIMEOUT_MS } from '../../start/lastWorld';
+import { createStartBoot } from '../../start/startBoot';
+import { SAVE_BOOT_TIMEOUT_MS, saveLastSeed } from '../../start/lastWorld';
 import { decideWeightedStart } from '../../start/weightPref';
 import { decideStrength, strengthToSave } from '../../yokai/strengthPref';
 import { playWeapon } from '../../fx/weaponSounds';
@@ -48,14 +48,6 @@ import { bootTown, wireTownSmoke } from './town';
 import { createShared } from './shared';
 import { wireScreenLock } from './screenLock';
 import { createWaterSystem } from '../../world/water/waterSystem';
-
-/** WORLD-1 で 画面側が StartPlan に 足す 物 */
-type BootPlan = StartPlan & {
-  /** 一覧・はじめからで きまった 世界 */
-  world?: WorldPick;
-  /** えらんだ 世界が ひらけない: 一覧へ もどって、次に えらばれた 物を 返す */
-  reopen?(saveId: string): Promise<BootPlan>;
-};
 
 export async function wireBoot() {
   const shared = createShared();
@@ -113,26 +105,34 @@ export async function wireBoot() {
   const screenLock = wireScreenLock(); // LOCK-1
   const startBoot = createStartBoot();
   window.__rikkun = { start: startBoot.hook } as unknown as NonNullable<typeof window.__rikkun>; // メニューの あいだは 窓口 start だけ
-  let startPlan: BootPlan = await startBoot.run({
+  const nSections = Math.ceil(WORLD_HEIGHT / 16);
+  let startPlan = await startBoot.run({
     search: location.search,
     store,
-    db: idbOpening,
+    shelf: idbOpening.then((db) => (db && store ? createWorldShelf({ db, store, nSections }) : null)),
+    newSaveId: () => idbOpening.then((db) => newSaveId(db ?? new MemoryBackend(), Math.random)),
     envStartMenu: import.meta.env.VITE_START_MENU as string | undefined,
-    nSections: Math.ceil(WORLD_HEIGHT / 16),
     sound: (name) => (name === 'dry' ? playWeapon(fxSound, 'dry') : playCraft(fxSound, name)), // tab・sparkle = 作る音、dry = ゆみの ぽよん
     readSeed,
   });
   let idb: PersistBackend | null = await idbOpening;
-  // WORLD-1 §5: えらんだ 世界が 読めなければ 一覧へ もどる（画面側に 口が なければ、下で 保存なしに して 始める）
-  while (startPlan.world?.kind === 'continue' && startPlan.reopen && !(await canReadWorld(idb, startPlan.world.saveId, true, SAVE_BOOT_TIMEOUT_MS))) {
-    startPlan = await startPlan.reopen(startPlan.world.saveId);
+  // WORLD-1 §5: えらんだ 世界が 読めなければ 一覧へ もどる。前からの 世界の シードは 本体の meta が 正しい（一覧で 分からない 世界も ある）
+  let storedSeed: number | null = null;
+  while (startPlan.world?.kind === 'continue') {
+    const { saveId } = startPlan.world;
+    if (await canReadWorld(idb, saveId, true, SAVE_BOOT_TIMEOUT_MS)) storedSeed = await seedOfStored(idb, saveId, SAVE_BOOT_TIMEOUT_MS);
+    if (storedSeed !== null) {
+      saveLastSeed(store, storedSeed);
+      break;
+    }
+    startPlan = await startBoot.failed(saveId);
   }
   const pick = startPlan.world;
 
   // 世界: 入れ物（空）→ 列は ChunkStream が プレイヤーのまわりから 近い順に 読みこむ・捨てる（VOX-D）
   const world = new ArrayVoxelWorld({ x: 0, z: 0 });
   world.edgeClosedBelow = SEA_Y - 8; // 読みこんでいない列の横は、海ゆかより下は ふさがっているとみなす（地下の「見えない」印）
-  const seed = pick?.seed ?? startPlan.seed;
+  const seed = storedSeed ?? startPlan.seed;
   installMicroCountries(world, seed);
   // WATER-1: 水の 流れ(setBlock の フックを つなぐ。毎ステップ step.ts が update、列の 読みこみ・手放しは StreamHost が知らせる)
   // MAGMA-SPAWN: 自然の 滝の ある 生成の 列だけ わきどころを さがす

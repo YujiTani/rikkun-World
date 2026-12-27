@@ -73,7 +73,16 @@ export interface StartBoot {
   /** えらんだ 世界が 読めなかった（plan.close() の 前に 呼ぶ）: 一覧へ もどして 文を 出し、もう一度 えらばれる のを 待つ */
   failed(saveId: string): Promise<StartPlan>;
   /** 世界を 作ったあと: 窓口 info に 入れる */
-  setInfo(o: { strength: StrengthLevel; microR: number; ring: RingSpec; shadowBuilt: boolean }): void;
+  setInfo(o: WorldSetup): void;
+}
+
+/** 世界を 作った あとで 分かる 物。seed = 本体の 読みで きまった シード */
+export interface WorldSetup {
+  seed?: number;
+  strength: StrengthLevel;
+  microR: number;
+  ring: RingSpec;
+  shadowBuilt: boolean;
 }
 
 export interface BootOptions {
@@ -98,7 +107,7 @@ export function createStartBoot(mount: (model: () => StartModel) => StartMenuVie
   let view: StartMenuView | null = null;
   let last: StartHookState | null = null;
   let plan: Plan | null = null;
-  let infoRest: { strength: StrengthLevel; microR: number; ring: RingSpec; shadowBuilt: boolean } | null = null;
+  let infoRest: WorldSetup | null = null;
   let choose: ((c: StartChoice) => void) | null = null;
   const urls: string[] = [];
 
@@ -128,7 +137,7 @@ export function createStartBoot(mount: (model: () => StartModel) => StartMenuVie
     state: () => (model ? snapshot(model) : (last ?? empty())),
     info: () =>
       plan && infoRest
-        ? { from: plan.from, saveId: plan.saveId, name: plan.name, seed: plan.seed, weight: plan.weight, strength: infoRest.strength, microR: infoRest.microR, ring: infoRest.ring === RING_SMALL ? 'small' : 'full', shadowBuilt: infoRest.shadowBuilt }
+        ? { from: plan.from, saveId: plan.saveId, name: plan.name, seed: infoRest.seed ?? plan.seed, weight: plan.weight, strength: infoRest.strength, microR: infoRest.microR, ring: infoRest.ring === RING_SMALL ? 'small' : 'full', shadowBuilt: infoRest.shadowBuilt }
         : null,
   };
 

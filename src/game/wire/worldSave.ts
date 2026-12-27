@@ -1,6 +1,7 @@
 // WORLD-1: 遊んで いる 世界の 保存まわり（遊んだ 時間・サムネイル・お知らせ・空き容量・今の 世界の 書き出し）。
 import type { ColumnIO } from '../../save/columnIO';
 import type { PersistBackend } from '../../save/backend';
+import { canShoot, countsAsPlay } from '../../save/playGate';
 import type { SaveWorldHook } from '../../save/hook';
 import { downloadSave, exportFileName, packSaveFile } from '../../save/portable';
 import type { SaveManager } from '../../save/SaveManager';
@@ -50,7 +51,7 @@ export function wireWorldSave(d: {
   const screenOpen = screenOpenOf(shared, lock);
   const thumbs = createThumbTaker({
     schedule: new ThumbSchedule(),
-    ready: () => d.worldReady() && d.screen.mode() === 'play' && !screenOpen(1) && !screenOpen(2) && !d.book.active() && !shared.houseFrozen() && !d.combat.dead() && !shared.p2Down(),
+    ready: () => canShoot({ worldReady: d.worldReady(), mode: d.screen.mode(), panel1: screenOpen(1), panel2: screenOpen(2), bookOpen: d.book.active(), houseFrozen: shared.houseFrozen(), dead: d.combat.dead(), p2Down: shared.p2Down() }),
     on: () => save.isOn(),
     grab: createCanvasGrabber(() => game.renderer.domElement),
     write: async (blob) => (idb ? idb.putThumb(d.saveId, blob, recorder.info()) : false),
@@ -65,8 +66,8 @@ export function wireWorldSave(d: {
 
   let ticks = 0;
   game.onUpdate(() => {
-    // 案内画面・じゅんびちゅうは 遊んだ 時間に 数えない（本・タブを かくした 間は 更新が 来ない）
-    if (d.worldReady() && !lock.overlayVisible()) {
+    // タブを かくした 間は 更新が 来ない
+    if (countsAsPlay(d.worldReady(), lock.overlayVisible(), d.book.active())) {
       recorder.step();
       thumbs.step();
       notice?.step();

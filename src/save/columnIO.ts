@@ -20,7 +20,7 @@ export interface ColumnIODeps {
   saveOn: () => boolean;
   /** 列を読む返事を待つ上限（ミリ秒）。こえたら 保存なしの扱い（生成）。起動のキー一覧と同じ 3 秒 */
   readTimeoutMs?: number;
-  /** 読みが時間切れになった（この遊びでは 保存をやめる。保存にある列を 生成で上書きしないため） */
+  /** 読みが時間切れ・DB の例外になった（この遊びでは 保存をやめる。保存にある列を 生成で上書きしないため） */
   onReadTimeout?: () => void;
   /** いま保存を書いている最中か / 書いている列か / 保存を始めてよいか / 保存を始める */
   saving: () => boolean;
@@ -74,7 +74,10 @@ export class ColumnIO implements StreamIO {
           return null;
         }
       },
-      () => null,
+      () => {
+        this.d.onReadTimeout?.(); // DB の 例外も 時間切れと 同じ（保存に ある 列を 生成で 上書きしない）
+        return null;
+      },
     );
     // IndexedDB が止まっても ready を止めない: 返事が無ければ null（生成）。
     // 画面が 止まっていた時間（重い起動・遅い機械）は 数えない: 1 回の見はりで 進める時間に 上限を つける（#263。
