@@ -19,7 +19,7 @@ import type { YokaiBase } from '../common';
 import { createStaggerBook, type StaggerBook, type StaggerBy, type StaggerInfo } from '../stagger';
 import { YOKAI_STATS } from '../stats';
 import { KIND_TRAITS } from '../traits';
-import { boxesOf, syncTransform } from './body';
+import { boxesOf, hurtBoxesOf, syncTransform } from './body';
 import { YokaiChaser } from './chase';
 import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
@@ -37,6 +37,8 @@ import { YokaiMover } from './mover';
 import { YokaiPlacement } from './placement';
 import { YokaiPresenter } from './presenter';
 import { YokaiReeler } from './reeler';
+import { YokaiSoarer, type SoarInfo } from './soar';
+import { SoarShadows } from './soarShadow';
 import { YokaiSpawner } from './spawner';
 import { YokaiStone } from './stone';
 import { YokaiSwimmer } from './swim';
@@ -84,6 +86,8 @@ export class YokaiManager implements YokaiWorld {
   private readonly placement: YokaiPlacement;
   private readonly spawner: YokaiSpawner;
   private readonly swimmer: YokaiSwimmer;
+  private readonly soarer: YokaiSoarer;
+  private readonly shadows: SoarShadows;
 
   private readonly boxList: OBox[] = [];
   private readonly aimPool: { id: number; min: Vec3; max: Vec3 }[] = [];
@@ -138,6 +142,8 @@ export class YokaiManager implements YokaiWorld {
     const contact = (this.contact = new YokaiContact({ f, combat: target, config: this.config, events, opts, reeler, stone, fireballs }));
     this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall });
     this.swimmer = new YokaiSwimmer({ world, f, combat: target, events, group: this.group, rng, hasPartner: () => this.opts.partner?.() != null });
+    this.shadows = new SoarShadows(this.group);
+    this.soarer = new YokaiSoarer({ world, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget') });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
       world,
@@ -177,7 +183,7 @@ export class YokaiManager implements YokaiWorld {
     let n = 0;
     for (const e of this.ents) {
       syncTransform(e);
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
         b.hz += AI_CONST.hitPad;
@@ -199,7 +205,7 @@ export class YokaiManager implements YokaiWorld {
     let best: YokaiRayHit | null = null;
     for (const e of this.ents) {
       syncTransform(e);
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         // 攻撃を受ける判定だけ、左右・上下に広げる（ぶつかり・置けないの箱は広げない）
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
@@ -222,7 +228,7 @@ export class YokaiManager implements YokaiWorld {
     for (const e of this.ents) {
       syncTransform(e);
       let best = -1;
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
         b.hz += AI_CONST.hitPad;
@@ -360,6 +366,7 @@ export class YokaiManager implements YokaiWorld {
 
   private disposeEnt(e: Ent): void {
     this.group.remove(e.model.root);
+    this.shadows.remove(e.id);
     if (e.marks) {
       this.group.remove(e.marks.group);
       e.marks.dispose();
@@ -370,6 +377,7 @@ export class YokaiManager implements YokaiWorld {
   dispose(): void {
     this.clear();
     this.burst.dispose();
+    this.shadows.dispose();
     disposeHpBarMaterials();
   }
 
@@ -397,6 +405,7 @@ export class YokaiManager implements YokaiWorld {
     for (const e of f.ents) {
       aimAt(f, e);
       this.stepEntity(e, dt);
+      if (KIND_TRAITS[e.kind].soars) this.shadows.sync(e);
     }
     aim(f, 1);
     this.spawner.forgetTick();
@@ -449,15 +458,21 @@ export class YokaiManager implements YokaiWorld {
       this.reeler.pose(e);
     } else {
       this.reeler.clear(e);
-      if (e.ai) {
+      if (e.ai && !KIND_TRAITS[e.kind].soars) {
         if (KIND_TRAITS[e.kind].swims) this.swimmer.tick(e);
         else this.chaser.think(e, dt);
       }
     }
+    // MOMEN-1: 空を 飛ぶ 妖怪は ai/soar.ts が 動かす（ai を 止めた 子の attackNow・よろけ中の 落下も）。地面に 合わせない
+    const soars = KIND_TRAITS[e.kind].soars;
+    if (soars && e.state !== 'appear') this.soarer.tick(e);
     if (KIND_TRAITS[e.kind].turnsToStone && this.stone.stoneTick(e)) return;
     this.mover.applyKnock(e);
     if (KIND_TRAITS[e.kind].swims) {
       e.knockUpV = 0; // およぐ 妖怪は 落ちない・うきあがらない（高さは 水面に 合わせる = swim.ts）
+      e.airSafe = false;
+    } else if (soars) {
+      e.knockUpV = 0;
       e.airSafe = false;
     } else {
       // よろけ中の ちょうちんは その場で ふわふわ（高さも かえない）
@@ -471,7 +486,7 @@ export class YokaiManager implements YokaiWorld {
     if (e.state === 'attack') e.attackSteps++;
     syncTransform(e);
     e.model.update(dt);
-    if (e.state === 'attack' && e.model.attackPhase() === null) {
+    if (e.state === 'attack' && !soars && e.model.attackPhase() === null) {
       e.state = 'chase';
       e.attackSteps = 0;
       e.cool = Math.round(YOKAI_STATS[e.kind].cooldownSeconds * 60);
@@ -502,6 +517,13 @@ export class YokaiManager implements YokaiWorld {
     const e = this.ents.find((q) => q.id === id);
     if (!e || e.remove || !KIND_TRAITS[e.kind].circles) return null;
     return { phase: e.circle?.phase ?? 'approach', who: e.target, swept: e.circle?.swept ?? 0 };
+  }
+
+  /** テスト窓口 `yokai.soar(id)`: 空を 飛ぶ 妖怪の 段・ねらい・影。飛ばない 妖怪・いない id は null */
+  soarInfo(id: number): SoarInfo | null {
+    const e = this.ents.find((q) => q.id === id);
+    if (!e || e.remove || !KIND_TRAITS[e.kind].soars) return null;
+    return this.soarer.info(e);
   }
 
   /** 二つ名を決めなおす（体力・攻撃力・大きさを 計算しなおす。体力は割合をたもつ。§6 のきまりを通る） */
@@ -589,6 +611,11 @@ export class YokaiManager implements YokaiWorld {
     const e = f.ents.find((q) => q.id === id);
     if (!e || e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.state === 'attack' || e.remove) return null;
     aimAt(f, e);
+    if (KIND_TRAITS[e.kind].soars) {
+      const out = this.soarer.attackNow(e);
+      aim(f, 1);
+      return out;
+    }
     const dx = f.px - e.x;
     const dz = f.pz - e.z;
     const d = Math.hypot(dx, dz);

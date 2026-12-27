@@ -181,7 +181,7 @@
 
 | 項目 | 値 | 設定の名前 |
 |---|---|---|
-| ためす間かく | 300 ステップ（よる だけ） | `yokaiSpawnInterval` |
+| ためす間かく | 300 ステップ（よる だけ。→ MOMEN-1 §4.2: 昼の一反木綿だけ、別のくじで出る） | `yokaiSpawnInterval` |
 | 同時の数 | 5 体まで（ぬりかべ 1 体まで） | `yokaiMax`・`nurikabeMax` |
 | 重み | からかさ 30・ちょうちん 25・ろくろくび 25・ぬりかべ 20 | `yokaiWeights` |
 | プレイヤーからの距離 | 水平 12〜28 | `yokaiSpawnMinDist`・`yokaiSpawnMaxDist` |

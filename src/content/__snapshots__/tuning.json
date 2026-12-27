@@ -45,6 +45,7 @@
   },
   "ATTACK_DAMAGE": {
     "chochin": 2,
+    "ittan_momen": 4,
     "karakasa": 2,
     "noppera_tsurutsuru": 2,
     "nurikabe": 16,
@@ -58,6 +59,7 @@
       "name": "はじまりの <ruby>原<rt>はら</rt></ruby>っぱ",
       "yokai": {
         "chochin": 25,
+        "ittan_momen": 0,
         "karakasa": 30,
         "noppera_tsurutsuru": 0,
         "nurikabe": 20,
@@ -72,6 +74,7 @@
       "name": "<ruby>森<rt>もり</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -86,6 +89,7 @@
       "name": "<ruby>大<rt>おお</rt></ruby>きな <ruby>木<rt>き</rt></ruby>の <ruby>森<rt>もり</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -100,6 +104,7 @@
       "name": "<ruby>花畑<rt>はなばたけ</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -114,6 +119,7 @@
       "name": "<ruby>砂浜<rt>すなはま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -128,6 +134,7 @@
       "name": "すすきの <ruby>原<rt>はら</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -142,6 +149,7 @@
       "name": "<ruby>竹<rt>たけ</rt></ruby>やぶ",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -156,6 +164,7 @@
       "name": "かっぱの <ruby>沼<rt>ぬま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -170,6 +179,7 @@
       "name": "<ruby>岩山<rt>いわやま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
@@ -184,6 +194,7 @@
       "name": "<ruby>天狗<rt>てんぐ</rt></ruby>の <ruby>山<rt>やま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
@@ -198,6 +209,7 @@
       "name": "<ruby>紅葉山<rt>もみじやま</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
@@ -212,6 +224,7 @@
       "name": "<ruby>雪山<rt>ゆきやま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
@@ -228,6 +241,15 @@
       "height": 1.7,
       "marksHeight": 2.3,
       "radius": 0.4,
+      "stepUp": 0,
+      "turnDegPerSec": 180
+    },
+    "ittan_momen": {
+      "eyeHeight": 0.8,
+      "flies": true,
+      "height": 1,
+      "marksHeight": 1.9,
+      "radius": 0.5,
       "stepUp": 0,
       "turnDegPerSec": 180
     },
@@ -282,6 +304,7 @@
     "perLevel": 5,
     "xp": {
       "chochin": 2,
+      "ittan_momen": 12,
       "karakasa": 3,
       "noppera_tsurutsuru": 3,
       "nurikabe": 6,
@@ -397,6 +420,11 @@
         "shinobi": true,
         "sight": 21
       },
+      "ittan_momen": {
+        "giveUp": 32,
+        "shinobi": true,
+        "sight": 24
+      },
       "karakasa": {
         "giveUp": 24,
         "shinobi": true,
@@ -454,6 +482,15 @@
       "hp": 5,
       "reach": 8,
       "speed": 1
+    },
+    "ittan_momen": {
+      "attackSeconds": 6,
+      "avoidsWater": false,
+      "cooldownSeconds": 1,
+      "hitSeconds": 1.9,
+      "hp": 16,
+      "reach": 10,
+      "speed": 5
     },
     "karakasa": {
       "attackSeconds": 1.2,

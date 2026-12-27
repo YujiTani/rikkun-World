@@ -62,6 +62,13 @@
 
 **回りこむ 妖怪（NOPPERA-1。のっぺら小僧の なかま）**: id は `content/yokai/ids.ts` の `CIRCLING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない）。`<kind>.ts` に `traits.circles: true` と `circle`（`strike` = 攻撃の わざ、`hitBox` = 体の 当たりの 箱。ブロック）を 書く。3 つの そろいは `yokai/traits.test.ts` が 確かめる。攻撃を 始める 距離と 当たる 前の 長さは `motion.reach` の 1 か所。まわり方の 数は `yokai/ai/circleTuning.ts`（3 種 共通）。新しい わざは `types.ts` の `YokaiCircle.strike` に しゅるいを 足す。形の 土台は `yokai/models/nopperaBase.ts`。
 
+**空を 飛ぶ 妖怪（MOMEN-1。一反木綿の なかま）**: 上の 4 か所に 足して、
+1. id は `content/yokai/ids.ts` の `SOARING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので `boxesOf` の switch に case は いらない）。`<kind>.ts` に `traits.soars: true`（`content/yokai/registry.test.ts` の `traits` の 表にも 1 行）。体当たりを しないなら `traits.contactMul: 0`。動きは `yokai/ai/soar.ts`・飛び方は `soarFlight.ts`、数は `yokai/ai/soarTuning.ts` の `SOAR_TUNING`。
+2. 当たりの 箱: ぶつかる・置けない 範囲は `ai` の `radius`・`height`。見た目が 長い ときは、プレイヤーの 攻撃を 受ける 箱を `soarTuning.ts` の `SOAR_HURT_BOXES` に 足す（`satisfies Record<…>` なので 書き忘れは 型エラー）。
+3. 形の model は `setSoar(phase, step, pitch)` を 持つ（`soar.ts` が 毎ステップ 呼ぶ。見本は `yokai/models/ittan_momen.ts`）。
+4. 出し方: 国の表に 出さない（`country: { base: 0 }`）なら `yokai/everywhere.ts` の `EVERYWHERE_SPAWN.bands` に くじの 数の 帯 `{ from, to }` を 1 件（ほかの 帯・`chance` と 重ねない。空の 下・夜などの 出る 条件は `yokai/ai/spawner.ts` の `skyAt`）。
+5. 強さの 欄（`<kind>.ts`。書かない = なし）: `basis.fromFar`・`basis.outOfReach`（遠くから 来る・手が とどかない。こわさ ×2 ずつ。倍率は `yokai/stats.ts` の `FEAR_RULES`）、`attackCap: { normal, nushi }`（倍率を ぜんぶ かけた あとの 攻撃力の 上限）、`titleSpeedFixed: true`（二つ名でも 速さを かえない）。
+
 **ようかいダマの こ数を かえる**: `<kind>.ts` の `dama: { min, max }`（二つ名なしの とき。書かない = `dama/damaTuning.ts` の `DAMA.normal`）。
 
 **およぐ 妖怪（TAKO-1。タコはちまき）**: `traits.swims` の 印と `swim`（およぐ・すみ・ぺちん・けむり・画面の 暗さの 数。ぜんぶ `<kind>.ts` 1 か所）を 書く。動きは `yokai/ai/swim.ts`・水の 見方は `yokai/ai/swimTerrain.ts`、水の 列の わき方の 上限は `yokai/ai/config.ts` の `takoHachimakiMax`（陸の くじには 入らない = `countryPick.ts`）。すなはまで 多めに するのは `countryTable.ts` の `emphasis(...)` に 種類を 足す。

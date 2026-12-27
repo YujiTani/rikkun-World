@@ -114,6 +114,11 @@ function build(kind: MarkKind): Pixels {
       c.disc(8, 6, 5, C.sand).rect(6, 2, 2, 2, C.white).rect(4, 11, 8, 4, C.blue).rect(4, 13, 8, 1, C.yellow);
       c.rect(1, 9, 3, 2, C.sand).rect(12, 9, 3, 2, C.sand).rect(1, 11, 1, 3, C.red).rect(3, 11, 1, 3, C.red).rect(12, 11, 1, 3, C.red).rect(14, 11, 1, 3, C.red);
       break;
+    case 'ittan_momen': // いったんもめん: 四角い 顔 ＋ 2 本の つの ＋ うねる 長い 布（ふちは あい色・黄色い 目）
+      c.rect(6, 2, 7, 6, C.blue).rect(6, 0, 1, 2, C.purple).rect(12, 0, 1, 2, C.purple);
+      c.rect(7, 4, 2, 2, C.yellow).rect(10, 4, 2, 2, C.yellow);
+      c.rect(7, 8, 5, 3, C.blue).rect(4, 10, 6, 3, C.blue).rect(2, 12, 4, 3, C.blue).rect(1, 14, 2, 1, C.purple).rect(7, 9, 1, 2, C.purple).rect(4, 12, 3, 1, C.purple);
+      break;
     case 'heart':
       c.map(
         ['..XXX...XXX....', '.XXXXX.XXXXX...', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', '.XXXXXXXXXXX...', '..XXXXXXXXX....', '...XXXXXXX.....', '....XXXXX......', '.....XXX.......', '......X........'],

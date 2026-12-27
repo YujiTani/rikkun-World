@@ -3,7 +3,7 @@ import { NINJA_GEAR } from '../../craft/config';
 import type { Rng } from '../../world/gen/random';
 import type { Rokurokubi } from '../models/rokurokubi';
 import { YOKAI_STATS } from '../stats';
-import { KIND_TRAITS, isCircler } from '../traits';
+import { KIND_TRAITS, isCircler, isSoarer } from '../traits';
 import { syncTransform } from './body';
 import { YokaiCircler } from './circle';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
@@ -16,6 +16,7 @@ import type { YokaiMover } from './mover';
 import { findNeckRoute, type P3 } from './neckRoute';
 import { SENSE, type KindSense } from './senseTuning';
 import { canSee } from './sight';
+import { SOAR_TUNING } from './soarTuning';
 
 const tmp = { x: 0, z: 0 };
 
@@ -116,9 +117,9 @@ export class YokaiChaser {
     this.setMotion(e, moved > 1e-5 ? 'move' : 'wait');
   }
 
-  /** プレイヤーに 気づくか（高さの差・距離。忍び装束なら 距離が 半分） */
-  private notices(e: Ent, sense: KindSense, targetable: boolean, dy: number, dist: number): boolean {
-    if (!targetable || Math.abs(dy) > SENSE.sightDy || dist > sense.sight) return false;
+  /** プレイヤーに 気づくか（高さの差・距離。忍び装束なら 距離が 半分）。maxDy = 高さの 差の 上限（空を 飛ぶ 妖怪は 大きい） */
+  notices(e: Ent, sense: KindSense, targetable: boolean, dy: number, dist: number, maxDy: number = SENSE.sightDy): boolean {
+    if (!targetable || Math.abs(dy) > maxDy || dist > sense.sight) return false;
     if (e.circle && this.d.f.steps < e.circle.ignoreUntil) return false; // とどかなくて あきらめた すぐあと（NOPPERA-1）
     if (sense.shinobi && dist > sense.sight * SENSE.shinobiSightMul && this.targetBody() === NINJA_GEAR.body) return false;
     return this.sees(e);
@@ -132,7 +133,8 @@ export class YokaiChaser {
 
   /** 人 p に 気づける か（距離・高さ・見通し。忍び装束は 見ない）。2 人の ときの ねらい えらびで 使う */
   noticeable(e: Ent, p: { x: number; y: number; z: number }): boolean {
-    if (Math.abs(p.y - e.y) > SENSE.sightDy || Math.hypot(p.x - e.x, p.z - e.z) > SENSE.kinds[e.kind].sight) return false;
+    const maxDy = isSoarer(e.kind) ? SOAR_TUNING.noticeDy : SENSE.sightDy;
+    if (Math.abs(p.y - e.y) > maxDy || Math.hypot(p.x - e.x, p.z - e.z) > SENSE.kinds[e.kind].sight) return false;
     return canSee(this.isSolid, e.x, e.y, e.z, e.dims.height, p.x, p.y, p.z);
   }
 
@@ -228,6 +230,8 @@ export class YokaiChaser {
       if (m < 0) this.lose(e);
       return Math.max(0, m);
     }
+    // 空を 飛ぶ 妖怪は ここに 来ない（YokaiManager が ai/soar.ts に まかせる）
+    if (isSoarer(e.kind)) return 0;
     let moved = 0;
     let hold = 0;
     switch (e.kind) {

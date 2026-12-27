@@ -11035,6 +11035,133 @@
           "speed": 4.840000000000001
         }
       }
+    },
+    "ittan_momen": {
+      "ATTACK_DAMAGE.ittan_momen": 4,
+      "KIND_AI.ittan_momen": {
+        "eyeHeight": 0.8,
+        "flies": true,
+        "height": 1,
+        "marksHeight": 1.9,
+        "radius": 0.5,
+        "stepUp": 0,
+        "turnDegPerSec": 180
+      },
+      "SENSE.kinds.ittan_momen": {
+        "giveUp": 32,
+        "shinobi": true,
+        "sight": 24
+      },
+      "VARIANT.ittan_momen": {
+        "2": {
+          "4015510": 2388094,
+          "10267380": 9428182
+        },
+        "3": {
+          "4015510": 6239632,
+          "10267380": 13214962
+        }
+      },
+      "WEIGHTS.ittan_momen": 1,
+      "XP.ittan_momen": 12,
+      "YOKAI_DROPS.ittan_momen": [
+        {
+          "chance": 0.7,
+          "item": "cloth",
+          "max": 3
+        }
+      ],
+      "YOKAI_NAME.ittan_momen": "いったんもめん",
+      "YOKAI_STATS.ittan_momen": {
+        "attackSeconds": 6,
+        "avoidsWater": false,
+        "cooldownSeconds": 1,
+        "hitSeconds": 1.9,
+        "hp": 16,
+        "reach": 10,
+        "speed": 5
+      },
+      "countryWeights": {
+        "hana": 0,
+        "harappa": 0,
+        "iwayama": 0,
+        "kappa": 0,
+        "momiji": 0,
+        "mori": 0,
+        "ookina": 0,
+        "sunahama": 0,
+        "susuki": 0,
+        "take": 0,
+        "tengu": 0,
+        "yuki": 0
+      },
+      "strength": {
+        "easy": {
+          "attack": 2,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 8,
+          "speedMul": 1,
+          "strength": 4,
+          "xp": 12
+        },
+        "hard": {
+          "attack": 5,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 24,
+          "speedMul": 1,
+          "strength": 4,
+          "xp": 12
+        },
+        "normal": {
+          "attack": 4,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 16,
+          "speedMul": 1,
+          "strength": 4,
+          "xp": 12
+        }
+      },
+      "titles": {
+        "none": {
+          "attackSeconds": 6,
+          "avoidsWater": false,
+          "cooldownSeconds": 1,
+          "hitSeconds": 1.9,
+          "hp": 16,
+          "reach": 10,
+          "speed": 5
+        },
+        "nushi": {
+          "attackSeconds": 6,
+          "avoidsWater": false,
+          "cooldownSeconds": 1,
+          "hitSeconds": 1.9,
+          "hp": 16,
+          "reach": 10,
+          "speed": 5
+        },
+        "oyabun": {
+          "attackSeconds": 6,
+          "avoidsWater": false,
+          "cooldownSeconds": 1,
+          "hitSeconds": 1.9,
+          "hp": 16,
+          "reach": 10,
+          "speed": 5
+        },
+        "taisho": {
+          "attackSeconds": 6,
+          "avoidsWater": false,
+          "cooldownSeconds": 1,
+          "hitSeconds": 1.9,
+          "hp": 16,
+          "reach": 10,
+          "speed": 5
+        }
+      }
     }
   },
   "levelConfig": {

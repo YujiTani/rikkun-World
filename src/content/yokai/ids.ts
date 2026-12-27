@@ -10,5 +10,9 @@
  * 印（traits.circles）・わざ（circle）との そろいは yokai/traits.test.ts が 確かめる。
  */
 export const CIRCLING_YOKAI_IDS = ['noppera_tsurutsuru'] as const;
-export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', ...CIRCLING_YOKAI_IDS] as const;
+/**
+ * 空の 高い 所を 飛ぶ 妖怪（traits.soars。動かすのは ai/soar.ts）。ここに 書くと 型が せばまる（CIRCLING_YOKAI_IDS と 同じ 使い方）。
+ */
+export const SOARING_YOKAI_IDS = ['ittan_momen'] as const;
+export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', ...CIRCLING_YOKAI_IDS, ...SOARING_YOKAI_IDS] as const;
 export type YokaiKind = (typeof YOKAI_IDS)[number];

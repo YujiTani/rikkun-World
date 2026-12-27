@@ -7,7 +7,7 @@ import { SENSE } from './senseTuning';
 type SolidFn = (x: number, y: number, z: number) => boolean;
 
 /** 2 点の あいだに 固いマスが 1 つも ない（見える）か */
-function lineClear(isSolid: SolidFn, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
+export function lineClear(isSolid: SolidFn, ax: number, ay: number, az: number, bx: number, by: number, bz: number): boolean {
   let x = Math.floor(ax);
   let y = Math.floor(ay);
   let z = Math.floor(az);
