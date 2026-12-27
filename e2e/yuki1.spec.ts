@@ -110,7 +110,7 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
         h.input.press('primary');
         h.step(1);
         h.input.release('primary');
-        h.step(30);
+        h.step(35); // すでの パンチは 30 ステップ目に 当たる
       });
     for (const left of [2, 1, 0]) {
       await swing();

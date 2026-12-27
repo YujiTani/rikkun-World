@@ -85,7 +85,7 @@ moves: {
 - すでの 回数 24・やられるまで 7 回（杖 5 回）は、`yuki_jijii` だけの 例外（仕様 §4.1）。ほかの 妖怪の きまりは ゆるめない。
 - `content/yokai/registry.test.ts`: `basis` に `ranged` が 増える。「どこかの 国で 重み > 0」は、PR1 の 間 `yuki_jijii` だけ 外す（PR3 で「どこの国でも」の 割合を 見る 形に 直す）。
 - 出現の 列は 変わらない（自動で 出さない）。今の 出現の fixture は 作りなおさない。
-- 実績の ようかいダマの 表（`dama/achieveDama.ts`。タコはちまきと 同じ 段）・メダルの 絵・`content/__snapshots__/content.json` は、開発で いっしょに 直す。
+- 実績の ようかいダマの 表（`dama/achieveDama.ts`。タコはちまきと 同じ 段）・メダルの 絵・`content/__snapshots__/` の 写し（`content.json` のほか `ids`・`order`・`tuning`・`drops`・`settings`）は、開発で いっしょに 直す。
 - のっぺら小僧 PR① の 実装（72272ff）は 取りこみ ずみ（2026-12-27）。
 
 ## テストが おいて いる 前提（tester が 足した）
@@ -95,6 +95,7 @@ moves: {
 - 雪玉は 3D で まっすぐ 飛ぶ か 水平で よい（テストは、とどく 距離の 確かめで ねらう 先を 3 ブロック 高く 置く）。
 - 刀・すで・弓・ためわざ・ブロック置き・歩きから 壁への つなぎ方は 開発が きめる（`iceWallRay`・`iceWallAt`・`hitIceWall` を 使う）。E2E は `e2e/yuki1.spec.ts`。
 - ためわざは、雷神剣で 壁の 手まえ 0.5 の 床を ねらって 打つと、当たる 広さに 入った 壁が 1 回で われる（E2E で 見る）。
+- 見本ページ（`e2e/preview.spec.ts` AC3）は 7 体目に `ゆきじじい` が ならぶ。
 - 歩きが 止まる 所は、壁の マス（`cells` の はし）でも 板（`box`）でも よい（E2E は どちらでも 通る）。
 
 ## 後の PR で 足す 所
