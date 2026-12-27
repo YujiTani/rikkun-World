@@ -3,7 +3,7 @@ import { aimAtYokaiInWater } from './helpers/aim';
 import { installArena } from './helpers/arena';
 
 /**
- * NOPPERA-1（docs/design/NOPPERA-1.md §6）PR1 の E2E: AC29 の 通しだけ。
+ * NOPPERA-1（docs/design/NOPPERA-1.md §6）の E2E: AC29（PR1）と AC30（PR2）の 通し 2 本だけ。
  * 数・動き・くじ・落とし物の 確かめは ユニット（src/yokai/ai/noppera*.test.ts・src/content/yokai/noppera.test.ts。#311）。
  * 窓口（新しい物は `yokai.circle(id)` だけ。docs/tickets/NOPPERA-1-contract.md）。
  */
@@ -92,5 +92,35 @@ test.describe('NOPPERA-1 つるつるこぞう', () => {
     expect(after.onGround, 'わらじが 地面に 出る').toBe(1);
     expect(r.unlocked, 'たおす 前は 未解除').toBe(false);
     expect(after.unlocked, 'たおした 後は メダルが 解除').toBe(true);
+  });
+});
+
+test.describe('NOPPERA-1 はやてわらじ', () => {
+  test.setTimeout(120_000);
+  test('AC30: 通し はいて 前へ 歩くと、60 ステップで 進む 距離が ふつうの 1.1 倍 以上に なり、速さの アイコンが 出る', async ({ page }) => {
+    await open(page);
+    const walk = (legs: string | null) =>
+      page.evaluate(
+        ({ y, legs }) => {
+          const h = (window as any).__rikkun;
+          h.input.releaseAll();
+          h.armor.set(null, null, null, legs);
+          h.player.set({ position: { x: 24.5, y: y + 1, z: 24.5 }, velocity: { x: 0, y: 0, z: 0 } });
+          h.step(20);
+          const a = { ...h.player.get().position };
+          h.input.press('moveForward');
+          h.step(60);
+          const b = h.player.get().position;
+          h.input.release('moveForward');
+          return Math.hypot(b.x - a.x, b.z - a.z);
+        },
+        { y: FLOOR, legs },
+      );
+    const plain = await walk(null);
+    await expect(page.locator('[data-buff="speed"]')).toHaveCount(0);
+    const fast = await walk('hayate_waraji');
+    expect(plain, 'ふつうに 歩けて いる').toBeGreaterThan(3);
+    expect(fast / plain).toBeGreaterThanOrEqual(1.1);
+    await expect(page.locator('[data-buff="speed"]')).toHaveCount(1);
   });
 });

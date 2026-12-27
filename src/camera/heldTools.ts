@@ -72,6 +72,20 @@ function nijiHeld(): Part[] {
   return out;
 }
 
+/** はやてわらじ（NOPPERA-1）の 手に 持つ 形: 藍の 底・太い 赤い 鼻緒・金の むすび目・両わきの 白と 水色の はね */
+const HAYATE_WARAJI_HELD: Part[] = [
+  { size: [0.14, 0.024, 0.27], pos: [0, 0, -0.14], color: 0x2a4a9a },
+  { size: [0.11, 0.04, 0.24], pos: [0, 0, -0.14], color: 0xe8c878 },
+  { size: [0.13, 0.055, 0.035], pos: [0, 0, -0.17], color: 0xd83030 },
+  { size: [0.035, 0.065, 0.035], pos: [0, 0, -0.2], color: GOLD },
+  // はね（左右）: 外へ 行くほど うしろ（手の 側）へ ながれる
+  ...[-1, 1].flatMap((sx): Part[] => [
+    { size: [0.09, 0.025, 0.04], pos: [sx * 0.105, 0, -0.12], color: 0xfffaf0, rotY: sx * -0.5 },
+    { size: [0.08, 0.025, 0.035], pos: [sx * 0.1, 0, -0.075], color: 0xfffaf0, rotY: sx * -0.6 },
+    { size: [0.06, 0.025, 0.03], pos: [sx * 0.09, 0, -0.035], color: 0x78dcd8, rotY: sx * -0.7 },
+  ]),
+];
+
 export const HELD_MODELS: Partial<Record<ItemId, Part[]>> = {
   wood_pickaxe: pickaxe(LIGHT_WOOD),
   stone_pickaxe: pickaxe(0x9a9a9a),
@@ -82,6 +96,7 @@ export const HELD_MODELS: Partial<Record<ItemId, Part[]>> = {
   ...L4_HELD_PARTS, // LEGEND-4（黒龍）
   // LIVE-1 版 3.2
   mushi_ami: NET_HELD_PARTS,
+  hayate_waraji: HAYATE_WARAJI_HELD,
   mushi: BUG_HELD_PARTS,
   bokuto: [
     { size: [0.06, 0.06, 0.2], pos: [0, 0, 0], color: WOOD },

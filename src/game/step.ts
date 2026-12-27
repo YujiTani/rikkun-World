@@ -14,7 +14,7 @@ import { playLegend } from '../fx/legendSounds';
 import { buffsOf } from '../ui/buffIconsModel';
 import { createBuffSources } from '../ui/buffSources';
 import { SAMURAI_GEAR } from '../craft/config';
-import { legendMoveMulOf, chargeOf } from '../legend/defs';
+import { moveMulOf, chargeOf } from '../legend/defs';
 import { shiningBodyPose, lightningPoseFrame } from '../legend/pose';
 import { handleCraftEvents, playSwing, handleGuardEvents } from '../ui/craftUi';
 import { applyUiAlpha } from '../ui/theme';
@@ -100,7 +100,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const pmOn = !parry.startedNow();
       const lm = legend.motion();
       const hm = hammer.motion(); // LEGEND-4: 大地のハンマー（振る間は 歩けない・急降下は その場で 止まって まっすぐ 落ちる）
-      controller.motion.speedMul = bm.speedMul * wm.speedMul * (pmOn ? pm.speedMul : 1) * lm.speedMul * hm.speedMul * legendMoveMulOf(w2, inventory.held()?.item ?? null);
+      controller.motion.speedMul = bm.speedMul * wm.speedMul * (pmOn ? pm.speedMul : 1) * lm.speedMul * hm.speedMul * moveMulOf(w2, inventory.held()?.item ?? null, armor.equipped('legs'));
       controller.motion.jumpLocked = bm.jumpLocked || wm.jumpLocked || pm.jumpLocked || lm.jumpLocked || hm.jumpLocked;
       controller.motion.noRun = lm.noRun || hm.noRun;
       applyTenshiMotion(controller.motion, inventory.held()?.item ?? null); // LEGEND-4: 天使の弓（空中ジャンプ・ゆっくり 落ちる）

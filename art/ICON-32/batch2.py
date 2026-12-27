@@ -383,6 +383,31 @@ def waraji():
     c.shape(REDP, sphere(17, 6, 1.6), bias=0.3)
     return c
 
+def hayate_waraji():
+    """はやてわらじ（NOPPERA-1・1 つ）: わらじに 白と 水色の はね・藍の へり・太い 赤い 鼻緒と 金の むすび目・風の うず"""
+    c = Canvas(); c.ground(16, 28.5, 14, 2.8)
+    def oval(rx, ry):
+        base = sphere(0, 0, rx, ry)
+        return lambda x, y: base((x - 18.5) * .8 + (y - 15) * .6, (y - 15) * .8 - (x - 18.5) * .6)
+    rim = oval(8.6, 13.8)
+    c.extrude(BLUEP, rim, 0, 2); c.shape(BLUEP, rim, bias=0.25)                   # 藍の へり
+    s = c.shape(STRAW, oval(6.6, 11.8), bias=0.3)
+    c.put({(x, y) for (x, y) in s if y % 3 == 0 and c.c[(x, y)][1] >= 3}, 2)      # あみめ（よこの すじ）
+    c.put({(x, y) for (x, y) in s if y % 3 == 0 and c.c[(x, y)][1] <= 2 and y > 15}, 1)
+    for a, b in (((17, 19.5), (22, 7)), ((22, 7), (24.5, 17))):                      # 鼻緒（太い）
+        c.shape(REDP, tube([a, b], 1.6), bias=0.2)
+    c.shape(GOLD, sphere(22, 7.5, 2.3), bias=0.25, spec=0.05)
+    # はね: 左の へりから 左上へ 3 まい（先が わかれて 見える ように はなす）
+    c.shape(CHALK, tube([(12, 15), (7, 9), (5, 2.5)], 2.1, 0.8), bias=0.35)
+    c.shape(CHALK, tube([(12, 17), (6, 13.5), (1.5, 9)], 2.0, 0.8), bias=0.3)
+    c.shape(WIND, tube([(12, 19.5), (7, 18.5), (2.5, 15.5)], 1.7, 0.7), bias=0.35)
+    for q, v in list(c.c.items()):
+        if v[0] is CHALK and (q[1] <= 4 or q[0] <= 2): c.c[q] = [WIND, 3, v[2]]     # はねの 先は 水色
+    # 風の うず（右下）
+    c.shape(WIND, tube([(15, 29.5), (22, 28.5), (27.5, 25.5), (29.5, 21.5), (27.5, 19.5), (25.5, 21.5), (26.5, 23)], 1.0), flat=3)
+    glint(c, (21, 6), (20, 11), (19, 13))
+    return c
+
 def haniwa():
     c = Canvas(); c.ground(16, 29.5, 10, 2)
     c.shape(CLAY, tube([(16, 11), (16, 27)], 6.0, 7.0), bias=0.2)
@@ -472,5 +497,5 @@ def house_door(): return _panel('house_door')
 
 IDS = ['torch', 'lantern', 'andon', 'seed_onion', 'seed_tomato', 'seed_pumpkin', 'seed_eggplant', 'onion', 'pumpkin', 'eggplant', 'mushi', 'harapan_mimizu',
        'egg', 'kin_tamago', 'momo_nama', 'yokai_orb', 'paper', 'oil', 'string', 'cloth', 'clay', 'crystal', 'sumi', 'hemp', 'kin', 'ishibai',
-       'tansu', 'table', 'long_table', 'round_table', 'chair', 'stool', 'shelf', 'ofuro', 'futon', 'omamori', 'omamori_torn', 'waraji', 'haniwa', 'kite',
+       'tansu', 'table', 'long_table', 'round_table', 'chair', 'stool', 'shelf', 'ofuro', 'futon', 'omamori', 'omamori_torn', 'waraji', 'hayate_waraji', 'haniwa', 'kite',
        'sprinkler', 'toriya', 'sekkeizu', 'house_floor', 'house_wall', 'house_roof', 'shoji', 'house_door']

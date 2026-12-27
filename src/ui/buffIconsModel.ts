@@ -28,7 +28,7 @@ export const BUFF_POP_STEPS = 12;
 export const BUFF_POP_FROM = 0.6;
 export const BUFF_FADE_STEPS = 8;
 
-/** 手に 持つ 物の 速さの 倍率が 1 より 大きい 間だけ（今は 風神剣） */
+/** その 物の 速さの 倍率が 1 より 大きい 間だけ */
 export function buffsOfHeld(item: ItemId | null, moveMul: (item: ItemId | null) => number): BuffWanted[] {
   const mul = moveMul(item);
   return item !== null && mul > 1 ? [{ id: 'speed', item, mul }] : [];
@@ -36,18 +36,21 @@ export function buffsOfHeld(item: ItemId | null, moveMul: (item: ItemId | null) 
 
 /** `buffsOf` が 読む 倍率の 出どころ（1P・2P とも 同じ 口を わたす） */
 export interface BuffSources {
-  /** 手に 持つ 物の 速さの 倍率（`legendMoveMulOf`） */
-  moveMul(held: ItemId | null): number;
+  /** 速さの 倍率（手に 持つ 物と 足の そうびの 大きい ほう。`moveMulOf`） */
+  moveMul(held: ItemId | null, legs: ItemId | null): number;
   /** ジャンプの 高さの 倍率（手に 持つ 物 × 足の そうび。`jumpHeightWith(legs, base, held) / base`。大きい ほう 1 つ） */
   jumpMul(held: ItemId | null, legs: ItemId | null): number;
 }
 
 /**
  * 今 出す アイコン（板の 並び順 = speed → jumpUp）。同じ id は 出どころが 2 つ あっても 1 つ（黒龍 ＋ わらじ でも jumpUp 1 つ）。
+ * speed の `item` は 手に 持つ 物の 倍率の ほうが 大きければ（同じでも）手の 物、足だけなら 足の そうび。
  * jumpUp の `item` は 倍率の もとに なった 方（手に 持つ 物が 黒龍の ように 高く する ときは それ、なければ 足の そうび）
  */
 export function buffsOf(held: ItemId | null, legs: ItemId | null, src: BuffSources): BuffWanted[] {
-  const out = buffsOfHeld(held, (i) => src.moveMul(i));
+  const speed = src.moveMul(held, legs);
+  const speedItem = held !== null && src.moveMul(held, null) >= speed ? held : legs;
+  const out = buffsOfHeld(speedItem, () => speed);
   const jump = src.jumpMul(held, legs);
   if (jump > 1) out.push({ id: 'jumpUp', item: held !== null && src.jumpMul(held, null) >= jump ? held : (legs ?? held)!, mul: jump });
   for (const [item, table] of [[held, HELD_BUFFS], [legs, LEGS_BUFFS]] as const) {

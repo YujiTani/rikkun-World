@@ -108,10 +108,10 @@ export const INGOT_IDS = ['iron_ingot'] as const;
 export type IngotId = (typeof INGOT_IDS)[number];
 
 /**
- * 小物 6 つ（M4。働きは ITEM-FX-1 で 入った）＋ やぶれた おまもり（記念の品）:
- * ちょうちん・たこ・ふとん・おまもり・やぶれた おまもり・わらじ・はにわ（この順が ITEM_TYPES・作業台の カード・たいきゅうの 並び）
+ * 小物 6 つ（M4。働きは ITEM-FX-1 で 入った）＋ やぶれた おまもり（記念の品）＋ はやてわらじ（NOPPERA-1）:
+ * ちょうちん・たこ・ふとん・おまもり・やぶれた おまもり・わらじ・はやてわらじ・はにわ（この順が ITEM_TYPES・作業台の カード・たいきゅうの 並び）
  */
-export const GADGET_IDS = ['lantern', 'kite', 'futon', 'omamori', 'omamori_torn', 'waraji', 'haniwa'] as const;
+export const GADGET_IDS = ['lantern', 'kite', 'futon', 'omamori', 'omamori_torn', 'waraji', 'hayate_waraji', 'haniwa'] as const;
 export type GadgetId = (typeof GADGET_IDS)[number];
 
 /**

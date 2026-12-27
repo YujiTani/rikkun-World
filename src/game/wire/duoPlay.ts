@@ -43,7 +43,7 @@ import { createP2DigFx } from '../../duo/p2DigFx';
 import { createP2Kodachi, type P2Kodachi } from '../../duo/p2Kodachi';
 import { feedP2Impact } from '../../duo/p2Impact';
 import { createP2Partner } from '../../duo/p2Partner';
-import { p2SpeedMul } from '../../duo/p2Legend';
+import { p2JumpLocked, p2SpeedMul } from '../../duo/p2Legend';
 import { createP2Parry, type P2Parry } from '../../duo/p2Parry';
 import { createP2Wear } from '../../duo/p2Wear';
 import { createP2Feed, type P2Feed } from '../../duo/p2Feed';
@@ -117,7 +117,7 @@ interface Live {
   dig: DigSystemImpl;
   fx: DigFx;
   tools: ToolSystemImpl;
-  blade: Pick<BladeSystem, 'drainEvents' | 'shape' | 'state'>;
+  blade: Pick<BladeSystem, 'drainEvents' | 'motion' | 'shape' | 'state'>;
   /** 2P の 音（足音・こうげき・刀と 弓。COOP-1 3c） */
   sounds: P2Sounds;
   /** 足音に わたす 体の ようす（使いまわす。毎ステップ new しない） */
@@ -455,13 +455,15 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     const pin = l.dig.parryInput(tick);
     if (pin.run && pin.active && isBladeItem(pin.item)) c.preloadParry();
     l.parry.update(pin);
-    // 歩く倍率・ジャンプ止め・向き（1P の step.ts と 同じ 式。刀・弓・ためとの かけ合わせは 2P に それらの 動きの 制限が 入る とき〔4d-2〜〕）
+    // 歩く倍率・ジャンプ止め・向き（1P の step.ts と 同じ 式。刀・弓・ため・ハンマーを かけ合わせる）
     const pm = l.parry.motion();
     const lm = l.legend.p2.legend.motion(); // 4d-2: ため中の 歩き・わざの 間の 足どめ・シャイニングの うかぶ（1P の step.ts と 同じ かけ合わせ）
     const m = c.ctl2().motion;
     const hm = l.hammer.motion(); // LEGEND-4: 大地のハンマー（1P の step.ts と 同じ かけ合わせ）
-    m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null) * hm.speedMul; // 風神剣の 走る 1.2 倍も（1P の step.ts:73 と 同じ）
-    m.jumpLocked = pm.jumpLocked || lm.jumpLocked || hm.jumpLocked;
+    const bm = l.blade.motion(); // WEAPON-2: 刀の わざ（1P の step.ts と 同じ）
+    const wm = l.tools.bow().motion(); // WEAPON-2: 弓を 引いて いる
+    m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul; // 風神剣・はやてわらじの 速さも
+    m.jumpLocked = p2JumpLocked(pm.jumpLocked, lm.jumpLocked, hm.jumpLocked, wm.jumpLocked) || bm.jumpLocked;
     m.noRun = lm.noRun || hm.noRun; m.hoverY = lm.hoverY ?? hm.hoverY; m.stopNow = hm.stopNow;
     m.faceDeg = pm.jumpLocked || hm.jumpLocked ? c.ctl2().state.yawDeg : (lm.faceDeg ?? null); // パリィの あいだは 今 向いている 方を向く。わざの あいだは わざの 向き
     applyTenshiMotion(m, p2.inventory.held()?.item ?? null); // LEGEND-4: 2P の 天使の弓（のこりは 2P の 体に 1 つ）

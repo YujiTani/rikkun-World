@@ -1,3 +1,4 @@
+import { legsMoveMulOf } from '../content/items/gadgetTuning';
 import type { ItemId, LegendaryAttackFx, LegendaryCharge, LegendaryDef, NushiDropRow, W2Settings } from '../contracts';
 
 /**
@@ -22,6 +23,11 @@ export function legendMoveMulOf(S: Pick<W2Settings, 'legendary'>, item: ItemId |
   let m = 1;
   for (const p of legendDefOf(S, item)?.passive ?? []) if (p.kind === 'moveMul') m *= p.mul;
   return m;
+}
+
+/** 歩く 速さの 倍率 = 手に 持つ 物（`legendMoveMulOf`）と 足の 装備の 大きい ほう（かけない。NOPPERA-1 §4.8）。1P も 2P も これ */
+export function moveMulOf(S: Pick<W2Settings, 'legendary'>, held: ItemId | null | undefined, legs: ItemId | null): number {
+  return Math.max(legendMoveMulOf(S, held), legsMoveMulOf(legs));
 }
 
 /** ふつうの わざに 足す 真空波（なければ null） */

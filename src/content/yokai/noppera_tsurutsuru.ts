@@ -26,7 +26,10 @@ export const NOPPERA_TSURUTSURU: YokaiDef = {
     flies: false,
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
-  drops: [{ item: 'waraji', chance: 1, max: 1 }], // かならず 1 足
+  drops: [
+    { item: 'waraji', chance: 1, max: 1 }, // かならず 1 足
+    { item: 'hayate_waraji', chance: 0.05, max: 1, nushiSure: true }, // 5%。ヌシは かならず 1 足 以上
+  ],
   dama: { min: 3, max: 7 }, // こ: 二つ名なし
   // 色ちがいは 服（あさぎ・こい あさぎ・からし）だけ。はだと 爪は かえない（爪が 血の 色に ならない ように）
   colors: {

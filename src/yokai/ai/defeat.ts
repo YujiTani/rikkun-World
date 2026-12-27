@@ -41,19 +41,25 @@ export class YokaiDefeat {
     // 水の 中の 妖怪の ドロップは 水にういて ひろいにくいので、たおした ときに そのまま 持ち物に 入る（子どもが 追いかけなくていい）
     const direct = KIND_TRAITS[e.kind].swims;
     let total = 0;
+    const scatterOrAdd = (item: ItemId, count: number): void => {
+      const left = d.drops && !direct
+        ? count - d.drops.scatter({ x: e.x, y: e.y, z: e.z }, [{ item, count }], { kind: 'yokai' })
+        : d.inventory.add(item, count);
+      const added = count - left;
+      total += added;
+      d.events.emit({ type: 'drop', tick: d.events.tick(), id: e.id, kind: e.kind, item, count, added }, true);
+    };
+    // ヌシだけ: まだ 1 つも 出て いない「かならず」の 行（nushiSure）
+    const sure = byPlayer && e.title === 'nushi' ? new Set(YOKAI_DROPS[e.kind].filter((row) => row.nushiSure)) : null;
     // 二つ名は 表を引く回数がふえる（おやぶん 2・たいしょう 3・ヌシ 4）
     for (let roll = 0; roll < (byPlayer ? e.dropRolls : 0); roll++) {
       for (const row of YOKAI_DROPS[e.kind]) {
         if (d.rng() >= row.chance) continue;
-        const count = 1 + Math.floor(d.rng() * row.max);
-        const left = d.drops && !direct
-          ? count - d.drops.scatter({ x: e.x, y: e.y, z: e.z }, [{ item: row.item, count }], { kind: 'yokai' })
-          : d.inventory.add(row.item, count);
-        const added = count - left;
-        total += added;
-        d.events.emit({ type: 'drop', tick: d.events.tick(), id: e.id, kind: e.kind, item: row.item, count, added }, true);
+        sure?.delete(row);
+        scatterOrAdd(row.item, 1 + Math.floor(d.rng() * row.max));
       }
     }
+    for (const row of sure ?? []) scatterOrAdd(row.item, 1); // くじは ひかない（乱数の 列を 増やさない）
     // GOLD-1 §4.7: はらぱんみみず（地下 の 妖怪 だけ。べつ の 乱数 の 流れ）
     if (byPlayer && d.opts.harapan?.(e.y)) {
       const at = { x: e.x, y: e.y, z: e.z };

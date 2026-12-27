@@ -23,7 +23,7 @@ interface Expect {
   motion: { hitSeconds: number; attackSeconds: number; reach: number; speed: number; cooldownSeconds: number; avoidsWater: boolean };
   ai: { stepUp: number; radius: number; height: number; eyeHeight: number; turnDegPerSec: number; marksHeight: number; flies: boolean };
   sense: { sight: number; giveUp: number; shinobi: boolean };
-  drops: Array<[string, number, number]>;
+  drops: Array<[string, number, number, 'nushiSure'?]>; // 4 つ目 = ヌシは かならず 落とす（NOPPERA-1）
   colors: { 2: Record<number, number>; 3: Record<number, number> };
   head: { bandY: number; bandW: number; bandD: number; crownY: number; crownW: number; crownD: number; z?: number; k?: number };
   base: number;
@@ -113,14 +113,14 @@ const EXPECT: Record<YokaiKind, Expect> = {
       marksHeight: YOKAI_DEFS.noppera_tsurutsuru?.ai.marksHeight,
     },
     sense: { sight: 18, giveUp: 24, shinobi: true },
-    drops: [['waraji', 1, 1]],
+    drops: [['waraji', 1, 1], ['hayate_waraji', 0.05, 1, 'nushiSure']],
     colors: YOKAI_DEFS.noppera_tsurutsuru?.colors,
     head: YOKAI_DEFS.noppera_tsurutsuru?.head,
     base: 0, // 国の表には 足さない（どこの国でも の 表 = yokai/everywhere.ts）
   },
 };
 
-const dropsOf = (e: Expect) => e.drops.map(([item, chance, max]) => ({ item, chance, max }));
+const dropsOf = (e: Expect) => e.drops.map(([item, chance, max, sure]) => ({ item, chance, max, ...(sure ? { nushiSure: true } : {}) }));
 const pickOf = <T>(f: (e: Expect) => T): Record<YokaiKind, T> => mapKinds((k) => f(EXPECT[k]));
 
 describe('登録表（妖怪）', () => {
