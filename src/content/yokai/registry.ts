@@ -1,6 +1,7 @@
 import { CHOCHIN } from './chochin';
 import { YOKAI_IDS, type YokaiKind } from './ids';
 import { KARAKASA } from './karakasa';
+import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
 import { NURIKABE } from './nurikabe';
 import { ROKUROKUBI } from './rokurokubi';
 import { TAKO_HACHIMAKI } from './tako_hachimaki';
@@ -23,6 +24,7 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   nurikabe: NURIKABE,
   rokurokubi: ROKUROKUBI,
   tako_hachimaki: TAKO_HACHIMAKI,
+  noppera_tsurutsuru: NOPPERA_TSURUTSURU,
 };
 
 /** 全種類（ids.ts の 順）から { 種類: 値 } を 作る（全件そろう） */
@@ -101,6 +103,7 @@ export function yokaiTraits(): Record<YokaiKind, Required<YokaiTraits>> {
       limitedCount: t.limitedCount ?? false,
       longNeck: t.longNeck ?? false,
       swims: t.swims ?? false,
+      circles: t.circles ?? false,
       glowColors: t.glowColors ?? [],
     };
   });

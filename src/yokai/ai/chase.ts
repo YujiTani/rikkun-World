@@ -3,8 +3,9 @@ import { NINJA_GEAR } from '../../craft/config';
 import type { Rng } from '../../world/gen/random';
 import type { Rokurokubi } from '../models/rokurokubi';
 import { YOKAI_STATS } from '../stats';
-import { KIND_TRAITS } from '../traits';
+import { KIND_TRAITS, isCircler } from '../traits';
 import { syncTransform } from './body';
+import { YokaiCircler } from './circle';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DEG, type Ent, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
@@ -27,6 +28,8 @@ interface ChaseDeps {
   /** armor（1P の そうび）・partner（2P の そうび）を 呼ぶときに 読む */
   opts: Pick<YokaiManagerOptions, 'armor' | 'partner'>;
   rng: Rng;
+  /** 回りこみの 右左・角度の 乱数（うろうろの 列を ずらさない） */
+  circleRng: Rng;
   mover: Pick<YokaiMover, 'walk'>;
   fall: Pick<YokaiFall, 'speedOf'>;
 }
@@ -43,7 +46,17 @@ export class YokaiChaser {
   /** 見通し用。毎回 新しい 関数を 作らない */
   private readonly isSolid = (x: number, y: number, z: number): boolean => this.d.world.isSolid(x, y, z);
 
-  constructor(private readonly d: ChaseDeps) {}
+  private readonly circler: YokaiCircler;
+
+  constructor(private readonly d: ChaseDeps) {
+    this.circler = new YokaiCircler({
+      f: d.f,
+      mover: d.mover,
+      rng: d.circleRng,
+      turn: (e, want, dt) => this.turn(e, want, dt),
+      startAttack: (e) => this.startAttack(e),
+    });
+  }
 
   setMotion(e: Ent, m: 'wait' | 'move'): void {
     if (e.motion === m || e.state === 'attack') return;
@@ -106,6 +119,7 @@ export class YokaiChaser {
   /** プレイヤーに 気づくか（高さの差・距離。忍び装束なら 距離が 半分） */
   private notices(e: Ent, sense: KindSense, targetable: boolean, dy: number, dist: number): boolean {
     if (!targetable || Math.abs(dy) > SENSE.sightDy || dist > sense.sight) return false;
+    if (e.circle && this.d.f.steps < e.circle.ignoreUntil) return false; // とどかなくて あきらめた すぐあと（NOPPERA-1）
     if (sense.shinobi && dist > sense.sight * SENSE.shinobiSightMul && this.targetBody() === NINJA_GEAR.body) return false;
     return this.sees(e);
   }
@@ -140,6 +154,7 @@ export class YokaiChaser {
     e.unseenSteps = 0;
     e.bestDist = dist;
     e.lastProgress = this.d.f.steps;
+    if (KIND_TRAITS[e.kind].circles) this.circler.begin(e);
   }
 
   private wanderTick(e: Ent, dt: number, speed: number): number {
@@ -207,6 +222,12 @@ export class YokaiChaser {
     const ux = dist > 1e-6 ? (f.px - e.x) / dist : 0;
     const uz = dist > 1e-6 ? (f.pz - e.z) / dist : -1;
     const canAttack = seen && e.cool <= 0 && e.age >= AI_CONST.noAttackTicks && f.steps >= e.graceUntil && e.stone < AI_CONST.stoneNoAttack;
+    // 回りこむ 妖怪は circle.ts が 動かす（下の「3 秒 近づけなければ あきらめる」は 使わない。まわる 間は 近づかないため）
+    if (isCircler(e.kind)) {
+      const m = this.circler.tick(e, dt, dist, dy, speed, canAttack);
+      if (m < 0) this.lose(e);
+      return Math.max(0, m);
+    }
     let moved = 0;
     let hold = 0;
     switch (e.kind) {
@@ -309,6 +330,7 @@ export class YokaiChaser {
     this.setMotion(e, 'wait');
     e.state = 'attack';
     e.attackSteps = 0;
+    if (e.circle) e.circle.attacked = true;
     syncTransform(e);
     e.model.attack();
     this.d.events.emit({ type: 'attackStart', tick: this.d.events.tick(), id: e.id, kind: e.kind });

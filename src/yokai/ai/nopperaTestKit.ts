@@ -12,7 +12,7 @@ export const KIND = 'noppera_tsurutsuru' as const;
 export const FEET = 13;
 export const CENTER = 48.5;
 
-export const makeTime = (phase: DayPhase): TimeOfDay =>
+const makeTime = (phase: DayPhase): TimeOfDay =>
   ({ dayTick: () => 0, day: () => 0, phase: () => phase, skyColor: () => '#000', brightness: () => 1, dollBrightness: () => 1, set: () => {}, update: () => {}, onPhaseChange: () => () => {} }) as unknown as TimeOfDay;
 
 export function flatWorld(sizeX = 96, sizeZ = 96): ArrayVoxelWorld {
@@ -21,7 +21,7 @@ export function flatWorld(sizeX = 96, sizeZ = 96): ArrayVoxelWorld {
   return w;
 }
 
-export interface Hit {
+interface Hit {
   amount: number;
   by: YokaiKind;
 }

@@ -5,11 +5,8 @@ import type { Rng } from '../../world/gen/random';
 import { bodyInWall } from '../../world/wall';
 import { YOKAI_DRAW_ORDER, effectiveRow, pickYokaiKind, weightOf, type YokaiRow } from '../countryPick';
 import { Chochin } from '../models/chochin';
-import { Karakasa } from '../models/karakasa';
-import { Nurikabe } from '../models/nurikabe';
-import { Rokurokubi } from '../models/rokurokubi';
-import { TakoHachimaki } from '../models/tako_hachimaki';
-import type { YokaiBase } from '../common';
+import { YOKAI_MODELS } from '../models/make';
+import { rollEverywhere } from '../everywhere';
 import type { StaggerBook } from '../stagger';
 import { YOKAI_STATS, yokaiStrength } from '../stats';
 import { KIND_TRAITS } from '../traits';
@@ -38,6 +35,8 @@ interface SpawnerDeps {
   /** 出した妖怪の 見た目・体力のバーを 入れる 入れ物 */
   group: THREE.Group;
   rng: Rng;
+  /** どこの国でも の くじ（yokai/everywhere.ts）の 乱数。出現の 列（rng）を ずらさないように べつに 持つ */
+  lotRng: Rng;
   stag: Pick<StaggerBook, 'get'>;
   placement: Pick<YokaiPlacement, 'decidePlace'>;
   /** 妖怪の攻撃が「当たりを見る」瞬間に 呼ぶ（model.onHit に つなぐ） */
@@ -50,16 +49,6 @@ const HEIGHT_EPS = 1e-6;
 /** 「プレイヤーを 見つけている」状態（MINE-1A §4.3）。どれにも ならないまま 長く たつと 去る */
 const FOUND_STATES: ReadonlySet<YokaiState> = new Set<YokaiState>(['chase', 'attack', 'retreat', 'search']);
 
-/**
- * 出現と片づけの係: 妖怪を作る、自動で出す（場所・国・種類のくじ）、遠すぎる妖怪を消す、あさに帰らせる。
- */
-const MODEL_OF = {
-  karakasa: () => new Karakasa(),
-  chochin: () => new Chochin(),
-  nurikabe: () => new Nurikabe(),
-  rokurokubi: () => new Rokurokubi(),
-  tako_hachimaki: () => new TakoHachimaki(),
-} satisfies Record<YokaiKind, () => YokaiBase>;
 
 /**
  * 妖怪の 出し方（`create` の 最後の 引数）。appear = ふくらんで 出てくる、auto = 自動の 出現（見つけられない まま 去る。MINE-1A §4.3）。
@@ -74,6 +63,9 @@ const BY_AUTO: SpawnHow = { appear: true, auto: true };
 /** やかたの 二つ名（MINE-1F）: ふくらんで 出てくる が 自動では ない */
 const FREE: SpawnHow = { appear: true, auto: false };
 
+/**
+ * 出現と片づけの係: 妖怪を作る、自動で出す（場所・国・種類のくじ）、遠すぎる妖怪を消す、あさに帰らせる。
+ */
 export class YokaiSpawner {
   private nextId = 1;
   private spawnCountdown = 0;
@@ -100,7 +92,7 @@ export class YokaiSpawner {
 
   private create(kind: YokaiKind, x: number, y: number, z: number, yaw: number, how: SpawnHow): Ent {
     const { f, group, rng } = this.d;
-    const model = MODEL_OF[kind]();
+    const model = YOKAI_MODELS[kind]();
     if (model instanceof Chochin) model.fireLayer = group;
     const hp = YOKAI_STATS[kind].hp;
     const st = yokaiStrength(kind);
@@ -163,6 +155,7 @@ export class YokaiSpawner {
       stag: false,
       stagPhase: 0,
       swim: null,
+      circle: null,
       // 自動で 出た 妖怪だけ 見つけられない まま 去る（MINE-1A §4.3。ふくらんで 出てくるのも 自動の 出現だけ）
       auto: how.auto,
       foundAt: f.steps,
@@ -259,7 +252,7 @@ export class YokaiSpawner {
   }
 
   private trySpawn(c: { x: number; y: number; z: number }, aroundP2 = false): void {
-    const { world, time, config, opts, rng, events } = this.d;
+    const { world, time, config, opts, rng, lotRng, events } = this.d;
     const night = time.phase() === 'night';
     const minD = Math.max(config.yokaiSpawnMinDist, config.yokaiSpawnNearExclude);
     const maxD = Math.max(minD, config.yokaiSpawnMaxDist);
@@ -295,23 +288,41 @@ export class YokaiSpawner {
       const limitedFull = this.countLimited() >= config.nurikabeMax;
       const kind = pickYokaiKind(this.rowAt(x, z).row, config.yokaiWeights, limitedFull, rng());
       if (!kind) continue;
-      const ai = KIND_AI[kind];
-      const T = groundSupport(world, x, z, top, ai);
-      if (Number.isNaN(T)) continue;
-      // MINE-1D §4.3: ほたるの ほらあなの 床には 出ない（つなぎ込みが 足の マスを 聞く）
-      if (opts.noSpawnAt?.(Math.floor(x), Math.floor(T), Math.floor(z))) continue;
-      // 光の少ない場所だけ: 屋根の下、またはよる
-      const light = opts.light;
-      if (light) {
-        if (!light.isDarkForSpawn(x, T, z)) continue;
-        // M3 AC3: ゆうがたの終わりごろで空の光が弱まっても、外（空の下）には出ない。出るのは屋根の下か、よる
-        if (!night && !isRoofed(world, x, T, z, ai.height)) continue;
-      } else if (!isRoofed(world, x, T, z, ai.height) && !night) continue;
-      const e = this.create(kind, x, T, z, rng() * Math.PI * 2, BY_AUTO);
-      events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind, position: { x, y: T, z } });
+      let feet = this.standAt(kind, x, z, top, night);
+      if (Number.isNaN(feet)) continue;
+      // NOPPERA-1 §4.6: 出せると 分かった あとで「どこの国でも」の くじを 1 回。当たった 体が 入らなければ もとの 妖怪の まま
+      let out: YokaiKind = kind;
+      const other = rollEverywhere(config.yokaiWeights, lotRng);
+      if (other) {
+        const otherFeet = this.standAt(other, x, z, top, night);
+        if (!Number.isNaN(otherFeet)) {
+          out = other;
+          feet = otherFeet;
+        }
+      }
+      const e = this.create(out, x, feet, z, rng() * Math.PI * 2, BY_AUTO);
+      events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind: out, position: { x, y: feet, z } });
       this.d.placement.decidePlace(e, null);
       return;
     }
+  }
+
+  /** 陸の 妖怪 kind が (x, z) の 床 top に 出られるなら 足の 高さ、だめなら NaN */
+  private standAt(kind: YokaiKind, x: number, z: number, top: number, night: boolean): number {
+    const { world, opts } = this.d;
+    const ai = KIND_AI[kind];
+    const T = groundSupport(world, x, z, top, ai);
+    if (Number.isNaN(T)) return NaN;
+    // MINE-1D §4.3: ほたるの ほらあなの 床には 出ない（つなぎ込みが 足の マスを 聞く）
+    if (opts.noSpawnAt?.(Math.floor(x), Math.floor(T), Math.floor(z))) return NaN;
+    // 光の少ない場所だけ: 屋根の下、またはよる
+    const light = opts.light;
+    if (light) {
+      if (!light.isDarkForSpawn(x, T, z)) return NaN;
+      // M3 AC3: ゆうがたの終わりごろで空の光が弱まっても、外（空の下）には出ない。出るのは屋根の下か、よる
+      if (!night && !isRoofed(world, x, T, z, ai.height)) return NaN;
+    } else if (!isRoofed(world, x, T, z, ai.height) && !night) return NaN;
+    return T;
   }
 
   /**
