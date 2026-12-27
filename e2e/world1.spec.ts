@@ -10,7 +10,7 @@ import { markIsThere, openList, openMenu, placeMarkAndSave, settleWorld, startIn
 test.describe.configure({ timeout: 360_000 });
 
 const noSpace = (s: string) => s.replace(/\s+/g, '');
-const DATE = /\d{1,2}\/\d{1,2}\([にげかすいもくきんど]+\)\d{1,2}:\d{2}/;
+const DATE = /\d{1,2}\/\d{1,2}\((?:にち|げつ|か|すい|もく|きん|ど)\)\d{1,2}:\d{2}/;
 
 const textOf = async (page: Page, id: string) => noSpace((await tid(page, id).textContent()) ?? '');
 
