@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3, YokaiTitle } from '../../contracts';
 import { KIND_AI } from './config';
-import { CENTER, FEET, KIND, attackFrom, blocks, flat, rig, stepUntil, until, type Rig } from './momenTestKit';
+import { CENTER, FEET, KIND, blocks, flat, rig, stepUntil, until, type Rig } from './momenTestKit';
 import { SENSE } from './senseTuning';
 import { SOAR_TUNING as T } from './soarTuning';
 
@@ -82,6 +82,7 @@ describe('AC80: 反対まわり', () => {
       prevAngle = a;
     });
     expect(turns).toBeGreaterThanOrEqual(1);
+    expect(turns, '山の 間を 行き来する だけ（毎ステップ 向きを かえない）').toBeLessThanOrEqual(6);
     expect(late, '終わりの 200 ステップも まわって いる（ラジアン）').toBeGreaterThan(1);
   });
 });
@@ -130,8 +131,8 @@ describe('AC82: 高さの 差で 忘れる', () => {
   }
 });
 
-/** AC83 の 4 つの 場面を 作って、数え始めの 時点で 返す */
-const WAITING: readonly (readonly [string, (title: YokaiTitle) => { r: Rig; id: number }])[] = [
+/** AC83 の 4 つの 場面を 作る。k = 数え始めから 返すまでに もう すすんだ ステップ（なければ 0） */
+const WAITING: readonly (readonly [string, (title: YokaiTitle) => { r: Rig; id: number; k?: number }])[] = [
   [
     '① 一度も 気づかない（よこ 40）',
     (title) => {
@@ -170,11 +171,22 @@ const WAITING: readonly (readonly [string, (title: YokaiTitle) => { r: Rig; id: 
     '④ 1 回 攻撃した あと、攻撃を 始められない',
     (title) => {
       const r = rig();
-      const id = attackFrom(r, 8, title);
+      const id = r.spawn(8, T.circleHeight, { title });
+      r.step(5);
+      expect(r.phase(id)).toBe('circle');
+      // 攻撃の 前に 屋根の 下で 100 ステップ まつ（攻撃の おわりで 0 に もどさず、止めるだけ だと 早く 去る）
+      smallRoof(r);
+      r.step(100);
+      const p = r.player.position;
+      r.world.fill(Math.floor(p.x) - 2, p.y + 3, Math.floor(p.z) - 2, Math.floor(p.x) + 2, p.y + 3, Math.floor(p.z) + 2, 'air');
+      expect(r.m.attackNow(id), '合図を 始められる').not.toBeNull();
       until(r, id, 'recover');
       until(r, id, 'rise');
+      // 上がり始めは 子が 屋根の 高さに いる ので、屋根より 上に 出てから 置く
+      const k = stepUntil(r, () => r.info(id).position.y - p.y >= 5, 120);
+      expect(k).toBeGreaterThan(0);
       smallRoof(r);
-      return { r, id };
+      return { r, id, k };
     },
   ],
 ];
@@ -184,7 +196,7 @@ describe('AC83: 去るまでの 数え方', () => {
 
   for (const [name, setup] of WAITING) {
     it(`${name}: そこから 600 ステップ（±5）で 去る`, () => {
-      const { r, id } = setup('none');
+      const { r, id, k = 0 } = setup('none');
       expect(leaveWhys(r)).toEqual([]);
       const why: unknown[] = [];
       const n = stepUntil(r, () => why.length > 0, T.giveUpSteps + 100, () => {
@@ -192,7 +204,7 @@ describe('AC83: 去るまでの 数え方', () => {
         why.push(...leaveWhys(r));
       });
       expect(why).toEqual(['forget']);
-      expect(Math.abs(n - T.giveUpSteps), `${n}`).toBeLessThanOrEqual(5);
+      expect(Math.abs(n + k - T.giveUpSteps), `${n} + ${k}`).toBeLessThanOrEqual(5);
     });
 
     it(`${name}: ヌシは 1,200 ステップ たっても 去らず、朝には 去る`, () => {
