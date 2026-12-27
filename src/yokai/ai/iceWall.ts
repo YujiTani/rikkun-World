@@ -2,6 +2,7 @@
  * 氷の 壁（YUKI-1 §4.5）の 係: 出す・たたかれる・とける・線や マスとの 当たり。
  * 本物の ブロックは かえない（出て いる あいだだけの 物。保存しない）。数は iceWallTuning.ts。
  */
+import { isWater } from '../../world/blocks/water';
 import * as THREE from 'three';
 import type { IceWallHitBy, IceWallView, Vec3, VoxelWorld } from '../../contracts';
 import { createIceWallMesh, IceChips, type IceWallMesh } from '../models/yukiWallFx';
@@ -111,7 +112,7 @@ export class IceWalls {
     const { world, f, animalAt, playerWidth: w, playerHeight: ph } = this.d;
     if (!world.isLoaded(x, z) || !world.isSolid(x, y - 1, z)) return false;
     for (let h = 0; h < T.height; h++) {
-      if (world.isSolid(x, y + h, z) || world.getBlock(x, y + h, z) === 'water' || animalAt?.(x, y + h, z)) return false;
+      if (world.isSolid(x, y + h, z) || isWater(world.getBlock(x, y + h, z)) || animalAt?.(x, y + h, z)) return false;
     }
     const overlaps = (p: Vec3): boolean =>
       p.x + w / 2 > x && p.x - w / 2 < x + 1 && p.z + w / 2 > z && p.z - w / 2 < z + 1 && p.y + ph > y && p.y < y + T.height;
