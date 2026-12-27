@@ -60,6 +60,11 @@ describe('AC7: 壁が 出て とける', () => {
     expect(w.box.max.x - w.box.min.x).toBeCloseTo(0.4, 6);
     expect(w.box.max.z - w.box.min.z).toBeCloseTo(3, 6);
     expect(w.box.max.y - w.box.min.y).toBeCloseTo(2, 6);
+    // 板は 当たりの マス（`cells`）の 中に ある（ずれると 歩きと 置くの 当たりが 見た目と ちがう）
+    for (const k of ['x', 'y', 'z'] as const) {
+      expect(w.box.min[k], k).toBeGreaterThanOrEqual(Math.min(...w.cells.map((c) => c[k])) - 1e-6);
+      expect(w.box.max[k], k).toBeLessThanOrEqual(Math.max(...w.cells.map((c) => c[k])) + 1 + 1e-6);
+    }
     expect(r.m.takeHookEvents()).toContainEqual(expect.objectContaining({ type: 'iceWall', owner: id, id: w.id }));
     r.step(359);
     expect(r.m.iceWalls()).toHaveLength(1);
@@ -199,6 +204,7 @@ describe('AC9: 出る 所', () => {
     const k = r.m.spawn('karakasa', x + 2, FEET, CENTER, { ai: true, yawDeg: 270 });
     r.player.position = { x: OX - 4, y: FEET, z: CENTER };
     expect(stepUntil(r, () => r.info(k).position.x < x - 1, 340)).toBeGreaterThan(0);
+    expect(r.m.iceWalls(), '通った 時に 壁は まだ ある').toHaveLength(1);
   });
 });
 
@@ -280,6 +286,34 @@ describe('AC10: 弓で ねらうと 壁を えらぶ', () => {
       for (let k = 0; k < 30; k++) {
         t.step();
         expect(t.r.m.moveInfo(t.id)?.move, `seed ${seed}`).not.toBe('wall');
+      }
+    }
+  });
+  it('自分が 攻撃・隙の 間は、ねらわれても 当てられても 壁を えらばない（§4.3）', () => {
+    for (const seed of SEEDS.slice(0, 30)) {
+      const t = aimTrial(seed, true);
+      t.r.m.attackNow(t.id, 'staff');
+      t.aim(true);
+      let n = 0;
+      while (t.r.info(t.id).state === 'attack' && n++ < 300) {
+        expect(t.r.m.moveInfo(t.id)?.move, `seed ${seed}`).toBe('staff');
+        expect(t.r.m.iceWalls(), `seed ${seed}`).toHaveLength(0);
+        if (t.r.m.moveInfo(t.id)?.phase === 'recover' && n % 60 === 0) t.r.m.damage(t.id, 1, { ...t.r.player.position });
+        t.step();
+      }
+      expect(n, '攻撃の 終わりまで 見た').toBeGreaterThan(180);
+    }
+  });
+  it('よろけの 間は、ねらわれても 壁を えらばない（§4.3）', () => {
+    for (const seed of SEEDS.slice(0, 30)) {
+      const t = aimTrial(seed, true);
+      expect(t.r.m.applyStagger(t.id, 'parry')).toBe(true);
+      t.aim(true);
+      for (let k = 0; k < 80; k++) {
+        t.step();
+        expect(t.r.m.stagger(t.id), `seed ${seed}`).not.toBeNull();
+        expect(t.r.m.moveInfo(t.id)?.move, `seed ${seed}`).not.toBe('wall');
+        expect(t.r.m.iceWalls(), `seed ${seed}`).toHaveLength(0);
       }
     }
   });

@@ -9,7 +9,8 @@ import { RAIJIN } from './helpers/legend';
  * 窓口: `yokai.attackNow(id, move)`・`yokai.iceWalls()`・`yokai.hitIceWall(id, by)`（docs/tickets/YUKI-1-contract.md）。
  */
 
-const DIST = 5;
+/** 5.5 なら 壁の まん中（出した 所から 1.5）が マスの まん中に 来る（きわに しない） */
+const DIST = 5.5;
 
 /** ゆきじじい（動かない）を プレイヤーの −x 側に 出して、+x（プレイヤーの 方）へ 壁を 1 まい 出させる */
 async function newWall(page: Page, id: number) {
@@ -22,7 +23,7 @@ async function newWall(page: Page, id: number) {
   }, id);
 }
 
-/** 壁の 手まえ（+x 側）`gap` ブロックに、肩の 線が 妖怪の まん中を 通るように 立って −x を 向く */
+/** 肩の 線が 妖怪の まん中を 通るように (x, z) に 立って −x を 向く（弓と ねらう もの 用） */
 async function face(page: Page, x: number, y: number, z: number) {
   await page.evaluate(
     ({ x, y, z }) => {
@@ -54,15 +55,52 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
       },
       { dist: DIST },
     );
-    const { id, at, y } = base;
+    const { at, y } = base;
+    let id = base.id;
     const hpOf = () => page.evaluate((id) => (window.__rikkun as any).yokai.list().find((e: any) => e.id === id).hp as number, id);
     const walls = () => page.evaluate(() => (window.__rikkun as any).yokai.iceWalls() as { id: number; hitsLeft: number }[]);
     const full = await hpOf();
 
+    const swing = () =>
+      page.evaluate(() => {
+        const h = window.__rikkun as any;
+        h.input.press('primary');
+        h.step(1);
+        h.input.release('primary');
+        h.step(35); // すでの パンチは 30 ステップ目に 当たる
+      });
+    /** 壁の 面の すぐ 手まえ（体の 中心が 0.6）で、ゆきじじいと 同じ 線に 立って −x を 向く（刀も とどく 近さ） */
+    const near = () =>
+      page.evaluate(
+        ({ x, y, z }) => {
+          const h = window.__rikkun as any;
+          h.input.releaseAll();
+          h.player.set({ position: { x, y, z }, velocity: { x: 0, y: 0, z: 0 }, yaw: 270, pitch: 0 });
+          h.step(2);
+        },
+        { x: front + 0.6, y, z: at.z },
+      );
+    /** 対照: 壁が ない ときは、同じ 立ち位置の 1 振りで 体力が へる。たたくと 下がる ので、出し直して もとの 所に もどす */
+    const control = async (label: string) => {
+      expect(await walls(), `${label} の 対照は 壁なし`).toHaveLength(0);
+      await near();
+      await page.evaluate(() => (window.__rikkun as any).step(11));
+      await swing();
+      expect(await hpOf(), `対照: 壁が なければ ${label}は とどく`).toBeLessThan(full);
+      id = await page.evaluate((at) => {
+        const h = window.__rikkun as any;
+        h.yokai.clear();
+        const n = h.yokai.spawn('yuki_jijii', at.x, at.y, at.z, { ai: false, yawDeg: 90 }) as number;
+        h.step(5);
+        return n;
+      }, at);
+      expect(await hpOf()).toBe(full);
+    };
+
     // 通れない
     let wall = await newWall(page, id);
     expect(wall, '壁が 出る').toBeDefined();
-    const front = wall.box.max.x as number;
+    const front = wall.box.max.x as number; // ゆきじじいは 動かさないので、次の 壁も 同じ 所に 出る
     const walked = await page.evaluate(() => {
       const h = window.__rikkun as any;
       h.input.press('moveForward'); // yaw 270 = −x
@@ -103,15 +141,7 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
 
     // すで 3 回で われる。うしろの ゆきじじいは へらない
     await page.evaluate(() => (window.__rikkun as any).inventory.clear());
-    await face(page, front + 1.2, y, at.z);
-    const swing = () =>
-      page.evaluate(() => {
-        const h = window.__rikkun as any;
-        h.input.press('primary');
-        h.step(1);
-        h.input.release('primary');
-        h.step(35); // すでの パンチは 30 ステップ目に 当たる
-      });
+    await near();
     for (const left of [2, 1, 0]) {
       await swing();
       expect((await walls())[0]?.hitsLeft ?? 0, 'すでの 1 回').toBe(left);
@@ -135,6 +165,9 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
       expect(await left(), '空振りは へらない').toBe(before);
     };
 
+    await page.evaluate(() => (window.__rikkun as any).inventory.clear());
+    await control('すで');
+
     // つるはしは 1 回
     const next = async () => {
       await page.evaluate(() => (window.__rikkun as any).step(800)); // 前の わざと 壁が 終わる
@@ -150,7 +183,7 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
     };
     await next();
     await holdItems(page, [{ item: 'iron_pickaxe' }]);
-    await face(page, front + 1.2, y, at.z);
+    await near();
     await page.evaluate(() => (window.__rikkun as any).step(11));
     const pickBefore = await left();
     await swing();
@@ -186,18 +219,27 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
     await holdItems(page, [{ item: 'katana' }]);
     await waitReady(page, KATANA_SET); // 絵の 読みこみは 壁を 出す 前に（壁は 時間で とける）
     await missSwing();
+    await page.evaluate(() => (window.__rikkun as any).step(800)); // 前の 壁が とける
+    id = await page.evaluate((at) => {
+      const h = window.__rikkun as any;
+      h.yokai.clear(); // 矢で へった ので 出し直す
+      return h.yokai.spawn('yuki_jijii', at.x, at.y, at.z, { ai: false, yawDeg: 90 }) as number;
+    }, at);
+    const wearBefore = await left();
+    await control('刀');
+    expect(wearBefore - (await left()), '刀: 妖怪に 1 回（壁と くらべる 数）').toBe(wear.blade.hit);
     await next();
-    await page.evaluate((id) => (window.__rikkun as any).yokai.setHp(id, 999), id);
     await holdItems(page, [{ item: 'katana' }]);
-    await face(page, front + 1.2, y, at.z);
+    await near();
     await page.evaluate(() => (window.__rikkun as any).step(11));
     const katanaBefore = await left();
     await swing();
     expect((await walls())[0]?.hitsLeft, '刀の 1 回').toBe(2);
-    expect(await hpOf()).toBe(999);
+    expect(await hpOf(), '刀は うしろに とどかない').toBe(full);
     expect(katanaBefore - (await left()), '刀: 壁に 1 回').toBe(wear.blade.hit);
 
     // ためわざ（雷神剣）は 1 回で われる。壁の すぐ 手まえの 床を ねらって ためて はなす
+    await page.evaluate((id) => (window.__rikkun as any).yokai.setHp(id, 999), id); // ためわざは うしろにも 当たる
     await holdItems(page, [{ item: RAIJIN }]);
     await face(page, front + 3, y, at.z);
     await page.evaluate(
