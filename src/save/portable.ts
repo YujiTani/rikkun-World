@@ -2,12 +2,24 @@ import { validMeta } from './restore';
 import { OLDEST_READABLE_GEN } from './SaveManager';
 import { gunzip, gzip } from './chunkCodec';
 import type { PersistBackend, StoredChunk, StoredMeta } from './backend';
+import type { WorldInfo } from './worldTypes';
 
 /** ファイルに出す / 読む（大人向け。Safari の 7 日消去にそなえる）。全レコード + meta を JSON にして gzip した `.rikkun.gz` */
 export const EXPORT_FORMAT = 'rikkun-world-save';
 /** 前の世界のファイルを読もうとしたときの文 */
 export const OLD_WORLD_FILE_MESSAGE = 'まえの せかいの ファイルなので よめません';
-export const EXPORT_FILE_NAME = 'rikkun-world.rikkun.gz';
+
+/** `rikkun-world-<世界の名前>-seed<シード>.rikkun.gz`（あきは `-`。WORLD-1 §2.4） */
+export const exportFileName = (name: string, seed: number | null): string => `rikkun-world-${name.replace(/\s+/g, '-')}${seed === null ? '' : `-seed${seed}`}.rikkun.gz`;
+
+/** ブラウザの ダウンロードに わたす */
+export function downloadSave(bytes: Uint8Array, fileName: string): void {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/gzip' }));
+  a.download = fileName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
 
 const toB64 = (u: Uint8Array): string => {
   let s = '';
@@ -19,6 +31,11 @@ const fromB64 = (t: string): Uint8Array => Uint8Array.from(atob(t), (c) => c.cha
 export async function exportSave(db: PersistBackend, saveId: string): Promise<Uint8Array> {
   const { meta, chunks } = await db.readAll(saveId);
   if (!meta) throw new Error('まだ ほぞんが ありません');
+  return packSaveFile(meta, chunks);
+}
+
+/** 本体を ファイルの 中身（gzip の JSON）に する */
+export async function packSaveFile(meta: StoredMeta, chunks: readonly StoredChunk[]): Promise<Uint8Array> {
   const text = JSON.stringify({
     format: EXPORT_FORMAT,
     v: 1,
@@ -28,8 +45,8 @@ export async function exportSave(db: PersistBackend, saveId: string): Promise<Ui
   return gzip(new TextEncoder().encode(text));
 }
 
-/** ファイルの中身を 検査して、そのセーブを入れかえる。使えなければ Error（何も変えない）。戻り値 = 列の数 */
-export async function importSave(db: PersistBackend, saveId: string, file: Uint8Array, seed: number): Promise<number> {
+/** ファイルの中身を 検査して、そのセーブを入れかえる。使えなければ Error（何も変えない）。戻り値 = 列の数。info = 本体と いっしょに 書く 世界の 情報 */
+export async function importSave(db: PersistBackend, saveId: string, file: Uint8Array, seed: number, info?: (meta: StoredMeta) => WorldInfo): Promise<number> {
   let doc: { format?: unknown; v?: unknown; meta?: unknown; chunks?: unknown };
   try {
     doc = JSON.parse(new TextDecoder().decode(await gunzip(file)));
@@ -49,6 +66,6 @@ export async function importSave(db: PersistBackend, saveId: string, file: Uint8
     }
     chunks.push({ cx: c.cx as number, cz: c.cz as number, v: c.v as number, gen: c.gen as number, h: c.h as number, data: fromB64(c.data) });
   }
-  await db.replaceAll(saveId, chunks, doc.meta as StoredMeta);
+  await db.replaceAll(saveId, chunks, doc.meta as StoredMeta, info?.(doc.meta as StoredMeta));
   return chunks.length;
 }

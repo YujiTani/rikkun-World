@@ -63,6 +63,8 @@ export class Game {
   private stopLeft = 0;
   /** 描く直前に呼ぶ処理（#144 影の試作: 影の地図を先に描く） */
   private readonly preRenders: Array<() => void> = [];
+  /** 世界を 描いた 直後に 呼ぶ処理（WORLD-1: サムネイル。同じ コマの うちに キャンバスを 写す） */
+  private readonly afterRenders: Array<() => void> = [];
   private realtimeGate: () => boolean = () => true;
   /** 止まっている間の絵がもう描いてあるか（変化がないコマは描き直さない） */
   private idleDrawn = false;
@@ -183,6 +185,11 @@ export class Game {
   /** 描く直前（renderer.render の前）に毎回呼ばれる処理（#144 影の試作） */
   onBeforeRender(fn: () => void): void {
     this.preRenders.push(fn);
+  }
+
+  /** 世界を 描いた 直後（本が 出て いない 描画）に毎回呼ばれる処理 */
+  onAfterRender(fn: () => void): void {
+    this.afterRenders.push(fn);
   }
 
   /** 実時間のループが止まっている間も毎コマ呼ばれる処理（F3 の性能表示など） */
@@ -354,6 +361,7 @@ export class Game {
     for (const fn of this.preRenders) fn();
     this.drawWorld();
     this.worldStale = false;
+    for (const fn of this.afterRenders) fn();
   }
 
   /**
