@@ -1,6 +1,6 @@
 # YUKI-1: テストと 実装の 約束（PR1 = 雪じじいだけ。designer 2026-12-27）
 
-仕様は `docs/design/YUKI-1.md` 1.2 版。PR1 の 受け入れ基準は AC1〜AC10・AC36・AC37・AC39・AC43・AC44 の 雪じじいの 分。
+仕様は `docs/design/YUKI-1.md` 1.3 版。PR1 の 受け入れ基準は AC1〜AC10・AC36・AC37・AC39・AC43〜AC45 の 雪じじいの 分。
 まだ コードに ない 名前なので、tester は 書きながら 変えて よい（変えたら ここも 直す）。テストの あとは、developer が 変えたいとき tester に 戻す。
 
 ## id と ファイル
@@ -34,12 +34,12 @@
 ```ts
 moves: {
   staff:    { windup: 60, active: 12, recover: 120, attack: 4, range: { min: 0, max: 2.2 }, hitStep: 60, forward: 2.4, width: 1.2 },
-  snowball: { windup: 63, active: 9,  recover: 120, attack: 3, range: { min: 3, max: 10 }, hitStep: 63, aimLockStep: 42, speed: 7, distance: 10, size: 1.0 },
+  snowball: { windup: 63, active: 9,  recover: 120, attack: 3, range: { min: 3, max: 10 }, hitStep: 63, aimLockStep: 42, speed: 7, distance: 10, size: 1.0, releaseHeight: 1.2, releaseForward: 0.6 },
   wall:     { windup: 30, active: 12, recover: 60, hitStep: 30 },
 }
 ```
 
-- `hitStep` = 攻撃を 始めてから 当たり・投げる・壁が 出る まで。`aimLockStep` = 向きが 決まる ステップ（staff は 始まりで 決まるので 書かない）。
+- `hitStep` = 攻撃を 始めてから 当たり・投げる・壁が 出る まで。`aimLockStep` = 向きが 決まる ステップ（staff は 始まりで 決まるので 書かない）。`releaseHeight`・`releaseForward` = 玉の 中心が 出る 所（足もとから 上・体の 中心から 前。二つ名の 大きさを かけない）。
 - `yokaiMoveAttack(kind, move, m?, title?, level?)`（`src/yokai/stats.ts`）= わざの 攻撃力（上限 込み）。仕様 §4.7 の 杖の 表は これで 見る。3 の わざは `yokaiStrength(...).attack` と 同じ。
 - `state` は、壁も ふくめて 合図〜隙の 間 ずっと `'attack'`。
 
@@ -56,7 +56,8 @@ moves: {
 ## 窓口（YokaiManager）
 - `moveInfo(id): { move: 'staff' | 'snowball' | 'wall' | null; phase: 'windup' | 'active' | 'recover' | null; step: number; cool: number; who: 1 | 2 } | null`
   - `moves` の ない 妖怪・いない id は null。攻撃して いない ときは `move`・`phase` が null・`step` 0。`cool` = 次の 攻撃までの のこり。
-- `attackNow(id, move?)`: `move` を 書くと その わざを 始める（距離・まち時間・きっかけを 見ない）。返す `hitInSteps` は その わざの `hitStep`。`move` を 書かない 妖怪は 今の まま。
+- `attackNow(id, move?)`: `move` を 書くと その わざを 始める（距離・まち時間・きっかけを 見ない）。返す `hitInSteps` は その わざの `hitStep`。`moves` の ない 妖怪は 今の まま。
+  - `moves` の ある 妖怪で `move` を 書かない とき: ふだんの えらび方と 同じ わざを、いまの 距離で えらんで すぐ 始める。雪じじいは **3 未満 = `staff`、3 以上 = `snowball`**（ふだんは 近づく 2.2〜3 も、歩かずに `staff`。10 より 遠くても `snowball`）。`wall` は えらばない。乱数も 使わない。
 - `iceWalls(): IceWallView[]`
   - `{ id: number; owner: number; cells: { x: number; y: number; z: number }[]; box: { min: Vec3; max: Vec3 }; faces: 'x' | 'z'; hitsLeft: number; ageSteps: number }`
   - `cells` は 3 列なら 6 マス、2 列なら 4 マス。`faces` = 向いて いる じく。消えた 壁は 入らない。
@@ -92,8 +93,8 @@ moves: {
 - 壁の きっかけ（弓の ねらい 15 ステップ・体力が へった）は、「次の 攻撃まで」を 数えて いる 間も 見て、えらべる（攻撃中・よろけ中は 見ない）。
 - 雪玉と 氷の 壁の 見た目は `YokaiManager.group` に 入れる（AC37 の ふえは ここで 数える）。消えたら 三角形・描画は 元と 同じ。
 - 形だけの `attack()`（`createYokai`）は 杖: 60 ステップ目に 当たり、当たりの 箱は はば 1.2・前 2.4。杖こみの 背は 2.48、見本の アニメは 3.2 秒。
-- 雪玉は 3D で まっすぐ 飛ぶ か 水平で よい（テストは、とどく 距離の 確かめで ねらう 先を 3 ブロック 高く 置く）。
-- 刀・すで・弓・ためわざ・ブロック置き・歩きから 壁への つなぎ方は 開発が きめる（`iceWallRay`・`iceWallAt`・`hitIceWall` を 使う）。E2E は `e2e/yuki1.spec.ts`。
+- 雪玉は **水平**に 飛ぶ（1.3 版で 決めた。`dir.y` = 0、中心の 高さは 足もと ＋1.2 の まま。はね返した 玉は 3D で よい）。とどく 距離の テストで ねらう 先を 3 ブロック 高く 置いて いるのは、水平でも そのまま 通る。
+- 刀・すで・弓・ためわざ・ブロック置き・歩きから 壁への つなぎ方は 開発が きめる（`iceWallRay`・`iceWallAt`・`hitIceWall` を 使う）。E2E は `e2e/yuki1.spec.ts`。道具の へり方（AC45。つるはし 2・刀 1）も この 通しで 見る。数は 設定 `toolWear` の `hit` と 同じ（新しい 数を 作らない）。
 - ためわざは、雷神剣で 壁の 手まえ 0.5 の 床を ねらって 打つと、当たる 広さに 入った 壁が 1 回で われる（E2E で 見る）。
 - 見本ページ（`e2e/preview.spec.ts` AC3）は 7 体目に `ゆきじじい` が ならぶ。
 - 歩きが 止まる 所は、壁の マス（`cells` の はし）でも 板（`box`）でも よい（E2E は どちらでも 通る）。
