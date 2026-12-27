@@ -128,6 +128,9 @@ describe('ごほうび・メダルまわり（AC16 の 準備）', () => {
     expect(buildNickMarks(KIND, 'taisho')?.kind).toBe('hachimaki');
     expect(buildNickMarks(KIND, 'nushi')?.kind).toBe('crown');
   });
+  it('色ちがい 2・3 に 色が 1 つ以上 ある', () => {
+    for (const stage of [2, 3] as const) expect(Object.keys(def().colors[stage]).length, `${stage}`).toBeGreaterThan(0);
+  });
   it('夜の 布と 目は 暗くしない（glowColors の 色は 暗い 所でも のこる）', () => {
     const glow = def().traits!.glowColors!;
     expect(glow.length).toBeGreaterThan(0);

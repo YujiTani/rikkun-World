@@ -7,34 +7,22 @@ import { createBowSystem } from '../../tools/bow/BowSystem';
 import { createYokaiHook } from '../hook';
 import { YOKAI_STATS } from '../stats';
 import { TITLE_RULES } from '../title';
-import { KIND_AI } from './config';
-import { CENTER, FEET, KIND, REACT_STEPS, WALK, flatWorld, rig, stepUntil, type Rig } from './momenTestKit';
+import { AI_CONST, KIND_AI } from './config';
+import { CENTER, FEET, KIND, REACT_STEPS, WALK, attackFrom, blocks, flat, flatWorld, rig, stepUntil, until, type Rig } from './momenTestKit';
 import { SOAR_TUNING as T } from './soarTuning';
 
 /**
- * MOMEN-1（docs/design/MOMEN-1.md §4.3・§6）PR1 の ユニット: AC3〜9・12・15・46。
+ * MOMEN-1（docs/design/MOMEN-1.md §4.3・§6）PR1 の ユニット: AC3〜9・12・15・46（79・80・82・83 は momenWait.test.ts）。
  * 段は `m.soarInfo(id)` に 聞く（docs/tickets/MOMEN-1-contract.md）。
  */
 
 const TITLES: readonly YokaiTitle[] = ['none', 'oyabun', 'taisho', 'nushi'];
 const DIVE = ['windup', 'dive', 'overshoot', 'recover'];
-const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
 const attack = (title: YokaiTitle) => (title === 'nushi' ? 6 : title === 'taisho' ? 5 : 4); // §4.3 の 表（M = 1）
 
-/** よこ d・高さ 12 に 出して、すぐ 合図を 始めさせる */
-function attackFrom(r: Rig, d: number, title: YokaiTitle = 'none'): number {
-  const id = r.spawn(d, T.circleHeight, { title });
-  r.step(1);
-  expect(r.m.attackNow(id), '合図を 始められる').not.toBeNull();
-  return id;
-}
 /** 自然に 合図が 始まる（windup の step 0）まで */
 function toWindup(r: Rig, id: number): void {
   expect(stepUntil(r, () => r.phase(id) === 'windup', 900), '合図が 始まる').toBeGreaterThan(0);
-}
-function until(r: Rig, id: number, phase: string, max = 900): void {
-  if (r.phase(id) === phase) return;
-  expect(stepUntil(r, () => r.phase(id) === phase, max), `${phase} に なる`).toBeGreaterThan(0);
 }
 /** 影が 出たら、0.2 秒 おくれて dir へ 歩きつづける。隙まで 進める */
 function walkAway(r: Rig, id: number, dir: 'side' | 'forward' | 'back'): void {
@@ -64,6 +52,7 @@ describe('飛ぶ動きの 数の 表（SOAR_TUNING）', () => {
       circleRadius: 8,
       circleSlack: 2,
       minGroundGap: 4,
+      climbMax: 4,
       noticeDy: 16,
       chaseDy: 24,
       circleMinSteps: 60,
@@ -244,6 +233,25 @@ describe('AC4: 合図と 突進', () => {
   });
 });
 
+describe('AC4: 当たる はば', () => {
+  for (const title of ['none', 'nushi'] as const) {
+    for (const [name, gap, n] of [['内がわは 当たる', -0.15, 1], ['外がわは 当たらない', 0.15, 0]] as const) {
+      it(`${title}: 向きが 決まった あと、よこの ${name}`, () => {
+        const r = rig();
+        const id = attackFrom(r, 8, title);
+        expect(stepUntil(r, () => r.soar(id)?.shadow != null, T.windupSteps)).toBeGreaterThan(0);
+        const a = (r.soar(id)!.shadow!.yawDeg * Math.PI) / 180;
+        // 体の 半分 ＋ ゆとり ＋ プレイヤーの 体の 半分
+        const off = KIND_AI[KIND].radius * TITLE_RULES[title].bodyScale + T.hitMargin + AI_CONST.playerWidth / 2 + gap;
+        r.player.position.x += Math.cos(a) * off;
+        r.player.position.z += Math.sin(a) * off;
+        until(r, id, 'recover');
+        expect(r.hits.length).toBe(n);
+      });
+    }
+  }
+});
+
 describe('AC5: 歩けば よけられる', () => {
   for (const title of TITLES) {
     for (const d of [6, 10]) {
@@ -260,7 +268,7 @@ describe('AC5: 歩けば よけられる', () => {
 });
 
 describe('AC6: 行きすぎと 隙', () => {
-  it('行きすぎ 12 ステップで 2 ブロック、隙 120 ステップは 高さ 1.0 以下。ふれても へらない', () => {
+  it('行きすぎ 12 ステップで 2 ブロック、隙 120 ステップは 高さ 1.0 以下で その場に いる', () => {
     const r = rig();
     const id = attackFrom(r, 8);
     until(r, id, 'dive');
@@ -274,7 +282,7 @@ describe('AC6: 行きすぎと 隙', () => {
     expect(r.soar(id)).toMatchObject({ phase: 'recover', step: 0, aim: null, shadow: null });
     const start = { ...r.info(id).position };
     expect(Math.abs(flat(start, aim) - T.overshootDistance)).toBeLessThanOrEqual(0.2);
-    const before = r.hits.length;
+    r.player.position.x -= 10; // 体が ふれると 今の 決まりで 押される ので、はなれて 見る
     for (let s = 0; s < T.recoverSteps; s++) {
       expect(r.soar(id)).toMatchObject({ phase: 'recover', step: s });
       const p = r.info(id).position;
@@ -282,7 +290,19 @@ describe('AC6: 行きすぎと 隙', () => {
       expect(p.y - FEET, `${s}`).toBeGreaterThanOrEqual(0);
       expect(flat(p, start), `${s}: その場で ふらふら`).toBeLessThanOrEqual(2 * T.recoverSway + 0.05);
       expect(r.info(id).state).toBe('attack');
-      r.player.position.x = p.x; // 体に ふれる
+      r.step(1);
+    }
+    expect(r.phase(id)).toBe('rise');
+  });
+
+  it('隙の 子に 体を 重ねても へらない（押される のは 今の 決まりの とおり）', () => {
+    const r = rig();
+    const id = attackFrom(r, 8);
+    until(r, id, 'recover');
+    const before = r.hits.length;
+    for (let s = 0; s < T.recoverSteps; s++) {
+      const p = r.info(id).position;
+      r.player.position.x = p.x;
       r.player.position.z = p.z;
       r.step(1);
     }
@@ -405,19 +425,16 @@ describe('AC7: 弓', () => {
   });
 });
 
-/** ブロックの 写し（こわれて いないかを くらべる） */
-function blocks(r: Rig): string {
-  const out: string[] = [];
-  for (let y = 8; y < 30; y++) for (let x = 30; x < 70; x++) for (let z = 38; z < 60; z++) out.push(String(r.world.getBlock(x, y, z)));
-  return out.join(',');
-}
-
 describe('AC8: 屋根・壁・水', () => {
   it('屋根の下の プレイヤーには 突進を 始めない（attackNow も null）', () => {
     const w = flatWorld();
     w.fill(40, FEET + 3, 40, 56, FEET + 3, 56, 'stone');
-    const r = rig({ world: w });
+    const r = rig();
     const id = r.spawn();
+    r.step(5);
+    expect(r.phase(id), '屋根の 前に 気づく').toBe('circle');
+    r.world.fill(40, FEET + 3, 40, 56, FEET + 3, 56, 'stone');
+    r.m.takeHookEvents();
     const why: (string | undefined)[] = [];
     for (let i = 0; i < T.giveUpSteps + 200; i++) {
       r.step(1);
@@ -531,18 +548,22 @@ describe('AC12: 朝（PR1 は 今と 同じに 帰る）', () => {
     const id = attackFrom(r, 8);
     r.clock.phase = 'dawn';
     r.m.takeHookEvents();
-    let left = 0;
+    const whys: (string | undefined)[] = [];
+    const take = () => {
+      const got = leaves(r);
+      for (const e of got) if (e.type === 'leave') whys.push(e.why);
+      return got.length;
+    };
+    let early = 0;
     for (let i = 0; i < 600 && DIVE.includes(r.phase(id)!); i++) {
       r.step(1);
-      if (DIVE.includes(r.soar(id)?.phase ?? '')) left += leaves(r).length;
+      const n = take();
+      if (DIVE.includes(r.soar(id)?.phase ?? '')) early += n;
     }
-    expect(r.phase(id)).not.toBe('recover');
-    expect(left).toBe(0);
-    let gone = false;
-    stepUntil(r, () => gone, r.m.config.yokaiLeaveTicks, () => {
-      if (leaves(r).length) gone = true;
-    });
-    expect(gone || !r.info(id)).toBe(true);
+    expect(early, '隙が 終わる までは 帰らない').toBe(0);
+    r.step(r.m.config.yokaiLeaveTicks);
+    take();
+    expect(whys).toEqual(['dawn']);
   });
 });
 
@@ -597,6 +618,12 @@ describe('AC46: 突進の あいだの 描く 数', () => {
     expect(one.tris - empty.tris).toBeLessThanOrEqual(252);
     expect(one.draws - empty.draws).toBeLessThanOrEqual(21);
     expect(r.m.attackNow(id)).not.toBeNull();
+    r.step(T.aimLockStep - 1);
+    expect(r.soar(id)!.shadow).toBeNull();
+    const before = stats(r.m.group);
+    r.step(2);
+    expect(r.soar(id)!.shadow).not.toBeNull();
+    expect(stats(r.m.group).draws, '影が 画面に 出る').toBeGreaterThan(before.draws);
     let tris = 0;
     let draws = 0;
     for (let i = 0; i < 600 && DIVE.includes(r.phase(id)!); i++) {

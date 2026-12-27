@@ -104,9 +104,9 @@ test.describe('MOMEN-1 いったんもめん（よる）', () => {
     expect(before.hp, '歩いて よけた').toBe(20);
     expect(before.unlocked, 'たおす 前は 未解除').toBe(false);
 
-    // すでの パンチは 30 ステップ目に 当たる（35 ステップ 進める）。隙の 子は ふらふら ゆれる ので、外れたら ねらいなおす
+    // すでの パンチは 30 ステップ目に 当たる（35 ステップ 進める）。隙の 子は ふらふら ゆれる ので、外れたら 1 回だけ ねらいなおす
     let after = { phase: '', defeats: 0 };
-    for (let t = 0; t < 3 && after.defeats === 0; t++) {
+    for (let t = 0; t < 2 && after.defeats === 0; t++) {
       expect(await aimAtYokaiInWater(page, id), 'ねらいの 線が 当たる').toBe(true);
       after = await page.evaluate((id) => {
         const h = (window as any).__rikkun;

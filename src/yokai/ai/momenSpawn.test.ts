@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import type { DayPhase, YokaiKind, YokaiTitle } from '../../contracts';
-import { COUNTRY_KINDS } from '../../world/gen/biome';
+import { COUNTRY_KINDS, countryAt } from '../../world/gen/biome';
+import { COUNTRY_TABLE } from '../../world/gen/countryTable';
+import { YAKATA_TABLE, ZONE_LIST } from '../../world/gen/mineYakataConfig';
+import { foesOf } from '../../world/gen/mineYakataPlan';
+import type { Yakata } from '../../world/gen/mineYakataTypes';
 import { EVERYWHERE_SPAWN } from '../everywhere';
 import { KIND_AI } from './config';
 import { FEET, KIND, flatWorld, rig } from './momenTestKit';
 import type { YokaiManagerOptions } from './managerTypes';
 import { SOAR_TUNING } from './soarTuning';
 
-/** MOMEN-1 §4.2（PR1）: AC10・11・14（落とし物） */
+/** MOMEN-1 §4.2（PR1）: AC10・11・14（落とし物）・81 */
 
 const NOPPERA: YokaiKind = 'noppera_tsurutsuru';
 const UP = SOAR_TUNING.circleHeight;
@@ -218,6 +222,29 @@ describe('AC11: 数の 上限', () => {
         max = Math.max(max, alive(r).length);
       }
       expect(max).toBe(r.m.config.yokaiMaxTotal);
+    });
+  });
+});
+
+describe('AC81: 妖怪の やかた', () => {
+  it('国の表の 重みは 12 の 国で 0。くじが いつも 当たっても、20 の やかたの 7 ひきに いない', () => {
+    for (const c of COUNTRY_KINDS) expect(COUNTRY_TABLE.find((r) => r.kind === c)?.yokai[KIND] ?? 0, c).toBe(0);
+    forced(() => {
+      const seed = 7;
+      const each = YAKATA_TABLE.oyabun + YAKATA_TABLE.taisho;
+      const countries = new Set<string>();
+      for (let i = 0; i < 20; i++) {
+        // 7 ひきは 区画の id と 大広間の まん中の 国で きまる（地形は 作らない）
+        const x = (i - 10) * 3000;
+        const z = (((i * 7) % 20) - 10) * 3000;
+        const spawns = Array.from({ length: each }, (_, k) => ({ at: { x: x + k, y: 0, z }, zone: ZONE_LIST[k % ZONE_LIST.length]! }));
+        const yakata = { id: `r${i}_${i * 3}`, hall: { x0: x, x1: x + 8, z0: z, z1: z + 8 }, spawns } as unknown as Yakata;
+        const foes = foesOf(seed, yakata);
+        expect(foes).toHaveLength(each);
+        expect(foes.filter((q) => q.kind === KIND), `${i}`).toEqual([]);
+        countries.add(countryAt(seed, x + 4, z + 4).kind);
+      }
+      expect(countries.size, 'いろいろな 国の やかた').toBeGreaterThan(3);
     });
   });
 });

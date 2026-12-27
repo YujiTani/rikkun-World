@@ -3,9 +3,11 @@
  * 約束は docs/tickets/MOMEN-1-contract.md。世界の 高さは 64（高さ 12 を 飛ぶので、nopperaTestKit の 32 では せまい）。
  */
 import type { DayPhase, Inventory, ItemStack, PlayerCombat, TimeOfDay, Vec3, YokaiKind, YokaiTitle } from '../../contracts';
+import { expect } from 'vitest';
 import { ArrayVoxelWorld } from '../../world/VoxelWorld';
 import { YokaiManager } from './YokaiManager';
 import type { YokaiManagerOptions } from './managerTypes';
+import { SOAR_TUNING } from './soarTuning';
 
 export const KIND = 'ittan_momen' as const;
 /** 平らな 地面の 足の 高さ（床は y 8〜12 の 石） */
@@ -82,4 +84,24 @@ export function stepUntil(r: Rig, cond: () => boolean, max: number, each?: () =>
     if (cond()) return i;
   }
   return -1;
+}
+
+export const flat = (a: { x: number; z: number }, b: { x: number; z: number }) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** よこ d・高さ 12 に 出して、すぐ 合図を 始めさせる */
+export function attackFrom(r: Rig, d: number, title: YokaiTitle = 'none'): number {
+  const id = r.spawn(d, SOAR_TUNING.circleHeight, { title });
+  r.step(1);
+  expect(r.m.attackNow(id), '合図を 始められる').not.toBeNull();
+  return id;
+}
+export function until(r: Rig, id: number, phase: string, max = 900): void {
+  if (r.phase(id) === phase) return;
+  expect(stepUntil(r, () => r.phase(id) === phase, max), `${phase} に なる`).toBeGreaterThan(0);
+}
+/** ブロックの 写し（こわれて いないかを くらべる） */
+export function blocks(r: Rig): string {
+  const out: string[] = [];
+  for (let y = 8; y < 30; y++) for (let x = 30; x < 70; x++) for (let z = 38; z < 60; z++) out.push(String(r.world.getBlock(x, y, z)));
+  return out.join(',');
 }

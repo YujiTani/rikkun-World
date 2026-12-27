@@ -96,6 +96,8 @@ interface SoarInfo {
 - 今ある `state` との 組: `windup`〜`recover` は `'attack'`、`circle`・`rise` は `'chase'`。
 - `window.__rikkun.yokai.soar(id)` = `soarInfo(id)` と 同じ（`src/yokai/hook.ts`）。
 - 今ある 物を そのまま 使う: `spawn('ittan_momen', x, y, z, { title, m, ai })`（`y` は 体の いちばん下。高さは 直さない）・`list`・`events`・`setHp`・`stagger`・`raycast`。
+- 出来事 `spawn` の `position.y` は、出た 空の 高さ（体の いちばん下。床の 高さでは ない）。
+- 地面の 影は `YokaiManager.group` に 描く（AC46 の 数に 入る）。
 - `attackNow(id)`: その場で 合図を 始める。`hitInSteps` = 60 ＋ 今の 場所からの 道のりの ステップ。線が 通らなければ null。
 
 ## PR 1 の テストで 気をつける 所

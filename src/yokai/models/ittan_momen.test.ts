@@ -17,13 +17,18 @@ function stats(root: THREE.Object3D) {
 }
 
 describe('AC46: いったんもめん の 形', () => {
-  for (const [title, maxTris, maxDraws] of [
-    ['none', 252, 21],
-    ['oyabun', 300, 25],
+  // たいしょう・ヌシは 頭の印と ひとだま 込み（のっぺら小僧と 同じ 上限）
+  for (const [title, mark, maxTris, maxDraws] of [
+    ['none', 'none', 252, 21],
+    ['oyabun', 'none', 300, 25],
+    ['taisho', 'hachimaki', 356, 33],
+    ['nushi', 'crown', 404, 37],
   ] as const) {
     it(`${title}: 三角形 ${maxTris} 以下・描画 ${maxDraws} 回 以下（待つ・動く）`, () => {
       const m = createYokai('ittan_momen');
       m.setNickMarks(title);
+      expect(m.nickInfo().kind).toBe(mark);
+      if (mark !== 'none') expect(m.nickInfo().glow, 'ひとだま').not.toBeNull();
       for (const motion of ['wait', 'move'] as const) {
         m.setMotion(motion);
         for (let i = 0; i < 60; i++) {
