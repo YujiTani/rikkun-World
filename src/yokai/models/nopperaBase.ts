@@ -53,6 +53,18 @@ export function rows(f: (x: number, y: number) => string): string[] {
   return Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => f(x, y)).join(''));
 }
 
+/** 同じ 絵と 色の テクスチャは 1 まいを 使いまわす（中身で 引く = 種類・色ちがいごとに 1 まい。妖怪の dispose では 消さない） */
+const texCache = new Map<string, THREE.DataTexture>();
+function sharedSkinTexture(s: SkinDef, pal: Record<string, number>): THREE.DataTexture {
+  const key = JSON.stringify([s, pal]);
+  let tex = texCache.get(key);
+  if (!tex) {
+    texCache.set(key, (tex = skinTexture(s, pal)));
+    tex.userData.shared = true;
+  }
+  return tex;
+}
+
 /** 面の 順は +x -x +y -y +z -z。横は 0.9 倍、うしろは 0.95 倍、下は 0.8 倍 暗くして 箱の 向きが 分かるように */
 function skinTexture(s: SkinDef, pal: Record<string, number>): THREE.DataTexture {
   const mirror = (f: Face16): string[] => f.map((r) => [...r].reverse().join(''));
@@ -129,6 +141,8 @@ interface Snap {
   s: THREE.Vector3;
 }
 const tmpQ = new THREE.Quaternion();
+/** しりもちの きょろきょろ（[1 まわりの 中の 位置 0〜1, 向き -1〜1]） */
+const LOOK_KEYS = [[0, 0], [0.12, 1], [0.42, 1], [0.6, -1], [0.88, -1], [1, 0]] as const;
 
 export abstract class Noppera extends YokaiBase {
   abstract override readonly id: YokaiKind;
@@ -150,11 +164,11 @@ export abstract class Noppera extends YokaiBase {
   // ---------------------------------------------------------------- 部品
 
   protected skinned(p: THREE.Object3D, w: number, h: number, d: number, pos: readonly [number, number, number], s: SkinDef, pal: Record<string, number>): THREE.Mesh {
-    const map = skinTexture(s, pal);
+    const map = sharedSkinTexture(s, pal);
     const mat = new THREE.MeshBasicMaterial({ map });
     // 色ちがい: 絵の 中の 色も 表で 作りかえる（applyDollBrightness が 段階で 差しかえる）
     const staged = (st: VariantStage) => Object.fromEntries(Object.entries(pal).map(([k, c]) => [k, variantColor(this.kind(), st, c)]));
-    if (Object.values(pal).some((c) => variantColor(this.kind(), 2, c) !== c)) mat.userData.stageMaps = { 1: map, 2: skinTexture(s, staged(2)), 3: skinTexture(s, staged(3)) };
+    if (Object.values(pal).some((c) => variantColor(this.kind(), 2, c) !== c)) mat.userData.stageMaps = { 1: map, 2: sharedSkinTexture(s, staged(2)), 3: sharedSkinTexture(s, staged(3)) };
     const mesh = this.addBox(p, w, h, d, pos, mat, 0xffffff);
     mesh.geometry = skinGeo(w, h, d);
     return mesh;
@@ -267,7 +281,7 @@ export abstract class Noppera extends YokaiBase {
     }
     // きょろきょろ: 右 → 左 → 右（止まる 時間を 入れる）
     const u = (v / 0.9) % 1;
-    this.head.rotation.y = 58 * DEG * kf(u, [[0, 0], [0.12, 1], [0.42, 1], [0.6, -1], [0.88, -1], [1, 0]]);
+    this.head.rotation.y = 58 * DEG * kf(u, LOOK_KEYS);
     this.head.rotation.z = -0.22 * this.head.rotation.y;
     this.head.rotation.x = 4 * DEG;
   }

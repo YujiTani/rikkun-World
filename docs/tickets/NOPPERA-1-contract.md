@@ -17,7 +17,8 @@
 
 ## YokaiDef に 足す 欄
 - `traits.circles: boolean`（書かない = false。`yokaiTraits()` にも 出る）
-- `circle?: { strike: { kind: 'swipe'; width: number /* 1.6 */ } }`
+- `circle?: { strike: { kind: 'swipe'; width: number /* 1.6 */ }; hitBox: { halfWidth: number /* 0.4 */; height: number /* 1.1 */ } }`（`hitBox` = 体の 当たりの 箱。二つ名の 体の 大きさも かかる）
+- 回りこむ 妖怪の 一覧は `content/yokai/ids.ts` の `CIRCLING_YOKAI_IDS`（`traits.circles`・`circle` との そろいは `yokai/traits.test.ts`）
   - 攻撃を 始める 距離 1.8 と 当たる 前の 長さ 1.8 は **`motion.reach` の 1 か所**。係も 形（当たりの 箱）も そこから 読む（`circle` に `attackRange`・`forward` を 作らない）。
   - PR3: `strike.kind: 'dash'`（`halfWidth`・`halfDepth`・`distance`・`turnLockStep`）、`attackRangeMin`（かぜきり 3）を 足す。
   - PR4: `nushi?: { kind: 'double' | 'dashTwice' | 'throwWaraji'; recoverSeconds; attackSeconds }` を 足す。
@@ -28,7 +29,7 @@
 - `drops`: `[{ item: 'waraji', chance: 1, max: 1 }]`（PR2 で はやてわらじの 行を 足す）
 
 ## CIRCLE_TUNING の キー
-`approachAngleDeg 20`・`enterDistance 6`・`ringRadius 5`・`ringSlack 1`・`leaveDistance 8`・`sweepMinDeg 90`・`sweepMaxDeg 180`・`orbitMaxSteps 240`・`pounceMaxSteps 120`・`blockedSteps 15`・`straightSteps 180`・`giveUpSteps 600`・`ignoreSteps 180`・`reachDy 2.5`
+`approachAngleDeg 20`・`enterDistance 6`・`ringRadius 5`・`ringSlack 1`・`leaveDistance 8`・`sweepMinDeg 90`・`sweepMaxDeg 180`・`orbitMaxSteps 240`・`pounceMaxSteps 120`・`blockedSteps 15`・`straightSteps 180`・`giveUpSteps 600`・`ignoreSteps 180`・`reachDy 2.5`・`blockedRate 0.5`（進んだ 長さ ÷ 進む はずの 長さ）・`ringPullPerSec 3`・`ringPullRate 0.5`・`leaveMaxSteps 120`
 
 ## 窓口
 - `YokaiManager.circleInfo(id): { phase: 'approach' | 'circle' | 'pounce' | 'leave' | 'straight'; who: 1 | 2; swept: number } | null`

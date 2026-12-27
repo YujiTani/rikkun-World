@@ -20,3 +20,7 @@
 | 1 | test | code-reviewer | 【軽微】AC32・33: 攻撃中の描画の増えが仕様 §3.2 の同時 +9 と違う。ループが回ったかを見ていない | 仕様の更新・確かめ不足 | | 対応（+9・回ったコマ数を確認） |
 | 1 | test | code-reviewer | 【軽微】AC14: stepUntil が -1（起きない）でも通る | 確かめる物がゆるい | | 対応（0 より大きいことを追加） |
 | 1 | test | code-reviewer | 【軽微】約束: 1.8 が motion.reach・circle.attackRange・strike.forward の 3 か所。回りこみの乱数の決まりが弱い | 約束の書き方 | | 対応（motion.reach の 1 か所。出現の列を使わないを必須に） |
+| 1 | dev | code-reviewer | 【軽微】`src/content/CLAUDE.md` の妖怪の足し方が未更新（手順 3 の `createYokai` の switch は `yokai/models/make.ts` に移った。`everywhere.ts`・`traits.circles`・`circle`・`dama` がない） | 手引きの直し忘れ | | 対応（手引きに YOKAI_MODELS・everywhere・回りこみ・dama を追加） |
+| 1 | dev | code-reviewer | 【軽微】`yokai/ai/body.ts` の回りこむ妖怪の当たり箱が種類によらない決め打ち。PR3 の大わらじに型エラーなしで小さい箱がつく（#304） | まとめて早く返した | | 対応（circle.hitBox と CIRCLING_YOKAI_IDS。traits.test.ts を追加。二つ名の体の大きさもかかるようになった） |
+| 1 | dev | code-reviewer | 【軽微】`circleTuning.ts` の `leaveMaxSteps` が仕様書 §4.3 にない。約束の文書のキー一覧に足した 4 つがない | 書き足し忘れ | | 一部対応（約束の文書は対応。仕様書 §4.3 は designer の担当で未対応） |
+| 1 | dev | code-reviewer | 【軽微】`models/noppera_tsurutsuru.ts` の `swipe` と `nopperaBase.ts` の `sit` が毎フレーム `kf` の配列を作る。`HEIGHT` 1.08 が登録表と 2 か所 | 見本の写し | | 対応（kf の表を定数に。HEIGHT は ai.height を読む。テクスチャは使い回し） |

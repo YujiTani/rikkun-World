@@ -41,5 +41,6 @@ export const NOPPERA_TSURUTSURU: YokaiDef = {
   },
   circle: {
     strike: { kind: 'swipe', width: 1.6 }, // ブロック
+    hitBox: { halfWidth: 0.4, height: 1.1 }, // ブロック: よこ・前後 0.8、高さ 1.1
   },
 };
