@@ -68,6 +68,7 @@
 - `legend/defs.ts` に `moveMulOf(settings, held: ItemId | null, legs: ItemId | null): number` = 手に 持つ 物の `legendMoveMulOf` と、足の 装備の 倍率の **大きい ほう**（かけない）。
 - `duo/p2Legend.ts` の `p2SpeedMul(parryMul, legendMul, settings, held, legs, bowMul)`。**`legs` と `bowMul` は 省けない**（2P の 渡し忘れを 型で 落とす）。`duoPlay.ts` は `p2.armor.equipped('legs')` と 2P の 弓の `l.tools.bow().motion().speedMul` を 渡す。
 - **2P の 弓（PO 決定。1P と 2P は 同じ）**: `duoPlay.ts` も 弓の `speedMul` と `jumpLocked` を 掛ける（1P の `step.ts` と 同じ）。`p2Legend.ts` に `p2JumpLocked(parry, legend, hammer, bow): boolean`（4 つの どれかが true。4 つとも 省けない）を 足し、`duoPlay.ts` の `m.jumpLocked` は これを 使う。
+- **2P の 刀（実装で 足した PO 決定）**: 2P も 刀の `blade.motion()` を 掛ける（刀を ふる 間は 歩けず とべない。1P と 同じ）。2P の 遊びが 変わるので PR の 説明に 書く。
 - 1P の `game/step.ts` は `legendMoveMulOf` の 所を `moveMulOf(w2, held, armor.equipped('legs'))` に する。弓・パリィ・わざの 倍率とは 今までどおり かけ算。
 - アイコン: `ui/buffSources.ts`・`buffIconsModel.ts` で、足の 装備でも speed を 出す。同じ `speed` は 1 つ。手の 物の 倍率の ほうが 大きければ `item` は 手の 物、足だけなら `hayate_waraji`。`buffsOf(held, legs, src)` と `createBuffSources(w2, baseJump)` の 呼び方は テストが 使う ので かえない（`BuffSources` の 中の 形は 自由）。
 

@@ -27,3 +27,5 @@
 | 1 | test | code-reviewer | 【重大】PR2: AC26「弓を引くあいだは 0.575・1P・2P で同じ」が 2P で 確かめられて いない。`game/wire/duoPlay.ts` の 2P の 歩く倍率に 弓の 倍率が なく、テストは 数の かけ算だけで 緑に なる | 今の コードとの 突き合わせ | | 対応（約束 PR2 に 2P の弓の speedMul・jumpLocked を追加。duo/p2BowMotion.test.ts。実装は開発で） |
 | 1 | test | code-reviewer | 【軽微】PR2: 2P の 足の 装備の 渡し（duoPlay が null を 渡しても 緑）と、1P の step.ts が 「大きい ほう」を 使うかは ユニットで 落ちない | つなぎ込みの テストが ない | | 対応（p2BowMotion.test.ts が duoPlay の足の装備の渡しと step.ts の moveMulOf をソースで確認） |
 | 1 | test | code-reviewer | 【軽微】PR2: 約束は 更新する 写しを content.json だけと 書くが、snapshotExtra（ドロップ・並び順・初期値・id の 一覧）も かわる | 書き足し | | 対応（約束に drops・order・settings・ids を追加） |
+| 1 | dev | code-reviewer | 【軽微】PR2: 2P の 刀の motion（斬る 間は 歩けない・跳べない。`bladeMoveMul` は ぜんぶ 0）は 2P の 遊びが かわるが、約束 PR2 は 弓だけ。約束（と PR の 説明）に 書く | 約束の 書き足し | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR2: `src/content/CLAUDE.md` の 小物の 一覧（7 個）に はやてわらじ が ない。`DropRow.nushiSure` の 説明が ない | 手引きの 書き足し忘れ | | 未対応 |
