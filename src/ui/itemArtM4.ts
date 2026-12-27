@@ -473,6 +473,32 @@ const WARAJI = [
   '................',
   '................',
 ];
+/** はやてわらじ（NOPPERA-1）。わらじ と ちがう 形: 左に 白と 水色の はね・藍の へり・右下に 風 */
+const HAYATE_WARAJI = [
+  '................',
+  '..A.............',
+  '..AW.....NNN....',
+  '...WW...NOGGN...',
+  '.AA.WW.NOOGRON..',
+  '..WWWWNOOORRON..',
+  '...AWWNOOROORN..',
+  '.AAWWWNORROORN..',
+  '..AAANOOROOORN..',
+  '.....NORROOON...',
+  '.....NOOOOON..A.',
+  '......NOOON..A.A',
+  '.......NNN..A..A',
+  '.........AAA.AA.',
+  '................',
+  '................',
+];
+const PAL_HAYATE_WARAJI = { A: 0x78dcd8, W: 0xfffaf0, N: 0x2a4a9a, O: 0xe8c878, G: 0xf5c74a, R: 0xd83030 };
+
+/** はやてわらじ の 16x16（id を ItemId に 足したら M4_ITEMS と m4ItemPixels から 呼ぶ） */
+export function hayateWarajiPixels(): Rgba[] {
+  return fromRows(HAYATE_WARAJI, PAL_HAYATE_WARAJI);
+}
+
 const HANIWA = [
   '................',
   '.....KKKK.......',
