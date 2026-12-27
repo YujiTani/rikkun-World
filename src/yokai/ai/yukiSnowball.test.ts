@@ -102,7 +102,7 @@ describe('AC5: 雪玉', () => {
 });
 
 describe('AC5: 雪玉の 高さ（§4.4）', () => {
-  const table = () => YOKAI_DEFS[KIND].moves!.snowball;
+  const table = () => YOKAI_DEFS[KIND].moves!.snowball!;
   /** x = OX + 2.75（あいだ）に、床から 高さ `high` の 石の 列を 置いた 世界 */
   function barrier(high: number) {
     const w = flatWorld();

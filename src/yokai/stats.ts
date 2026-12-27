@@ -70,14 +70,14 @@ export const STRENGTH_MUL: Record<StrengthLevel, { hp: number; attack: number }>
 
 /** 攻撃力の式は ここの 1 か所だけ: 元の 攻撃力に 場所・つよさ・二つ名を かけて、上限（妖怪ごとの attackCap、なければ ATTACK_CAP）で 止める */
 function attackFrom(kind: YokaiKind, base: number, m: number, title: YokaiTitle, level: StrengthLevel): number {
-  const own = YOKAI_DEFS[kind].attackCap;
-  const cap = own ? (title === 'nushi' ? own.nushi : own.normal) : ATTACK_CAP;
+  const def = YOKAI_DEFS[kind];
+  const cap = def.attackCap ? def.attackCap[title === 'nushi' ? 'nushi' : 'normal'] : ATTACK_CAP;
   return Math.max(1, Math.min(cap, ceilEps(base * (1 + (m - 1) * ATTACK_M_RATE) * STRENGTH_MUL[level].attack) + TITLE_RULES[title].attackAdd));
 }
 
 /** わざの 攻撃力（上限 込み。わざの 表が ない 妖怪は ふつうの 攻撃力） */
 export function yokaiMoveAttack(kind: YokaiKind, move: 'staff' | 'snowball', m = 1, title: YokaiTitle = 'none', level: StrengthLevel = 'normal'): number {
-  return attackFrom(kind, YOKAI_DEFS[kind].moves?.[move].attack ?? BASIS[kind].attack, m, title, level);
+  return attackFrom(kind, YOKAI_DEFS[kind].moves?.[move]?.attack ?? BASIS[kind].attack, m, title, level);
 }
 
 /**

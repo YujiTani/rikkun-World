@@ -47,12 +47,13 @@ interface YokaiAttackMove extends YokaiMoveTime {
 
 /** わざの 表（YUKI-1）。書かない 妖怪は 今の 1 つの 攻撃の まま */
 interface YokaiMoves {
+  // どの わざも ある 物だけ 書く（書かない わざは えらばない。壁は wall の ある 妖怪だけが 出す）
   /** 前を なぐる: forward = 前への 長さ・width = はば（ブロック） */
-  staff: YokaiAttackMove & { forward: number; width: number };
+  staff?: YokaiAttackMove & { forward: number; width: number };
   /** 雪玉を 水平に 投げる。aimLockStep = 向きが 決まる・speed = ブロック/秒・distance = 飛ぶ きょり・size = 大きさ・release* = 出る 所 */
-  snowball: YokaiAttackMove & { aimLockStep: number; speed: number; distance: number; size: number; releaseHeight: number; releaseForward: number };
+  snowball?: YokaiAttackMove & { aimLockStep: number; speed: number; distance: number; size: number; releaseHeight: number; releaseForward: number };
   /** 氷の 壁（攻撃ではない。数は ai/iceWallTuning.ts） */
-  wall: YokaiMoveTime;
+  wall?: YokaiMoveTime;
 }
 
 /** 動きの数（体力 hp は 強さの式で 計算して YokaiStats に 入れる） */
@@ -229,7 +230,7 @@ export interface YokaiDef {
   swim?: YokaiSwim;
   /** 回りこみの あとの わざの 数（traits.circles の 妖怪だけ） */
   circle?: YokaiCircle;
-  /** 攻撃力の 上限（二つ名・場所・つよさを かけた あと）。normal = なし・おやぶん・たいしょう。書かない = stats.ts の ATTACK_CAP */
+  /** 攻撃力の 上限（体力。M・二つ名・つよさを ぜんぶ かけた あとで 見る）。normal = ふつう〜たいしょう。書かない = stats.ts の ATTACK_CAP */
   attackCap?: { normal: number; nushi: number };
   /** 次の 攻撃まで（ステップ。毎回 この 間の 乱数）。書かない = motion.cooldownSeconds */
   cooldownSteps?: { min: number; max: number };

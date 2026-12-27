@@ -236,7 +236,9 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
 
   /** B から 箱の 中心への 線が 固いブロックか 氷の 壁に さえぎられるか */
   function blocked(ctx: BladeStepContext, cx: number, cy: number, cz: number): boolean {
-    return wallBetween(deps.world, ctx.body, cx, cy, cz) || iceWallBetween(deps.yokai(), ctx.body, { x: cx, y: cy, z: cz }) !== null;
+    if (wallBetween(deps.world, ctx.body, cx, cy, cz)) return true;
+    const yw = deps.yokai();
+    return yw.hasIceWall?.() !== false && iceWallBetween(yw, ctx.body, { x: cx, y: cy, z: cz }) !== null;
   }
 
   /**
@@ -246,6 +248,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
   function strikeWall(t: BladeTech, ctx: BladeStepContext): number {
     if (wallStruck || !move) return 0;
     const yw = deps.yokai();
+    if (yw.hasIceWall?.() === false) return 0;
     const id =
       t === 'thrust'
         ? (yw.iceWallRay?.(bodyStart, aimDir, reach)?.id ?? null)

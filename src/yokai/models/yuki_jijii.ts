@@ -11,7 +11,8 @@ import { J0, RECOVER_AT, attackPose, ballGrow, sampleTime, walkPose, type JMove,
 import { jijiAssets, type JFace, type JMatKind, type JijiAssets } from './yuki_jijiiShape';
 
 const DEF = YOKAI_DEFS.yuki_jijii;
-const MOVES = DEF.moves!;
+/** ゆきじじいは 3 つの わざ 全部を 持つ */
+const MOVES = DEF.moves as Required<NonNullable<typeof DEF.moves>>;
 /** にぎる 所から 杖の 下の はしまで（ブロック） */
 const STAFF_LOW = 0.86;
 /** 杖の あとを 出す ゲームの 秒 */

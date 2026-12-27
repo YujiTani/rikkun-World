@@ -333,6 +333,10 @@ export class YokaiManager implements YokaiWorld {
     return this.walls.list();
   }
 
+  hasIceWall(): boolean {
+    return this.walls.any();
+  }
+
   iceWallRay(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null {
     return this.walls.ray(origin, dir, max);
   }
@@ -652,9 +656,10 @@ export class YokaiManager implements YokaiWorld {
     }
     if (this.moves.has(e)) {
       const name = move ?? this.moves.pickNow(e, d);
-      this.moves.start(e, name);
+      const t = name ? YOKAI_DEFS[e.kind].moves![name] : undefined;
+      if (name && t) this.moves.start(e, name);
       aim(f, 1);
-      return { hitInSteps: YOKAI_DEFS[e.kind].moves![name].hitStep };
+      return t ? { hitInSteps: t.hitStep } : null;
     }
     this.chaser.startAttack(e);
     aim(f, 1);

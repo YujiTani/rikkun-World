@@ -179,6 +179,11 @@ export class IceWalls {
   }
 
   /** 線が 当たる いちばん 近い 壁（dir は 長さ 不問） */
+  /** 1 まい でも あるか */
+  any(): boolean {
+    return this.walls.length > 0;
+  }
+
   ray(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null {
     if (this.walls.length === 0) return null;
     const len = Math.hypot(dir.x, dir.y, dir.z);

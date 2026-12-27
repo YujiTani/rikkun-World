@@ -50,7 +50,7 @@ interface MovesDeps {
   world: Pick<VoxelWorld, 'isSolid'>;
   f: YokaiField;
   opts: Pick<YokaiManagerOptions, 'bowAim' | 'strength' | 'seed'>;
-  walls: Pick<IceWalls, 'place' | 'ray'>;
+  walls: Pick<IceWalls, 'place' | 'ray' | 'any'>;
   startAttack: (e: Ent) => void;
 }
 
@@ -90,22 +90,25 @@ export class YokaiMoves {
   }
 
   /** `attackNow` で わざを 書かない とき（乱数を 使わない。壁は えらばない） */
-  pickNow(e: Ent, dist: number): YokaiMoveName {
-    return dist < YOKAI_DEFS[e.kind].moves!.snowball.range.min ? 'staff' : 'snowball';
+  pickNow(e: Ent, dist: number): 'staff' | 'snowball' | null {
+    const m = YOKAI_DEFS[e.kind].moves!;
+    if (m.snowball && (!m.staff || dist >= m.snowball.range.min)) return 'snowball';
+    return m.staff ? 'staff' : null;
   }
 
   /** ふだんの えらび方（今 始められる わざ。なければ 近づく = null） */
   pick(e: Ent, dist: number, dy: number): 'staff' | 'snowball' | null {
     const m = YOKAI_DEFS[e.kind].moves!;
     const ady = Math.abs(dy);
-    if (dist <= m.staff.range.max && ady <= STAFF_DY) return 'staff';
-    if (dist >= m.snowball.range.min && dist <= m.snowball.range.max && ady <= SNOW_DY && !this.walled(e)) return 'snowball';
+    if (m.staff && dist <= m.staff.range.max && ady <= STAFF_DY) return 'staff';
+    if (m.snowball && dist >= m.snowball.range.min && dist <= m.snowball.range.max && ady <= SNOW_DY && !this.walled(e)) return 'snowball';
     return null;
   }
 
   /** ねらって いる 人との あいだに 氷の 壁が あるか */
   private walled(e: Ent): boolean {
     const { f, walls } = this.d;
+    if (!walls.any()) return false;
     const from = { x: e.x, y: e.y + SIGHT_Y, z: e.z };
     const dir = { x: f.px - e.x, y: f.py - e.y, z: f.pz - e.z };
     return walls.ray(from, dir, Math.hypot(dir.x, dir.y, dir.z)) !== null;
@@ -114,7 +117,7 @@ export class YokaiMoves {
   /** 攻撃中の 毎ステップ: 雪玉は 向きが 決まるまで ねらいを 追う */
   tick(e: Ent): void {
     const s = e.moves;
-    if (!s || s.name !== 'snowball' || e.attackSteps > YOKAI_DEFS[e.kind].moves!.snowball.aimLockStep) return;
+    if (!s || s.name !== 'snowball' || e.attackSteps > YOKAI_DEFS[e.kind].moves!.snowball!.aimLockStep) return;
     const dx = this.d.f.px - e.x;
     const dz = this.d.f.pz - e.z;
     if (Math.hypot(dx, dz) > 1e-6) e.yaw = yawToward(dx, dz);
@@ -163,7 +166,7 @@ export class YokaiMoves {
 
   /** 動ける 間の 毎ステップ: 弓で ねらわれた・体力が へった なら、70% で 氷の 壁 */
   watch(e: Ent): void {
-    if (!this.has(e)) return;
+    if (!YOKAI_DEFS[e.kind].moves?.wall) return;
     if (e.state === 'attack') return this.rest(e);
     const { f } = this.d;
     const s = this.state(e);
@@ -214,7 +217,7 @@ export class YokaiMoves {
     const m = YOKAI_DEFS[e.kind].moves;
     if (!m) return null;
     if (e.state !== 'attack' || !e.moves) return { move: null, phase: null, step: 0, cool: e.cool, who: e.target };
-    const t = m[e.moves.name];
+    const t = m[e.moves.name]!;
     const n = e.attackSteps;
     const phase: YokaiMovePhase = n < t.windup ? 'windup' : n < t.windup + t.active ? 'active' : 'recover';
     return { move: e.moves.name, phase, step: n, cool: e.cool, who: e.target };

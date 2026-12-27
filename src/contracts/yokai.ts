@@ -111,6 +111,8 @@ export interface YokaiWorld {
   /** そのマスに妖怪の当たりの箱が重なっているか（ブロックを置けない） */
   occupies(x: number, y: number, z: number): boolean;
   /** YUKI-1: 線が 当たる いちばん 近い 氷の 壁（なければ null） */
+  /** 出て いる 氷の 壁が 1 まい 以上 あるか（false なら 線の 計算を とばせる） */
+  hasIceWall?(): boolean;
   iceWallRay?(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null;
   /** YUKI-1: その マスに 氷の 壁が あるか（置けない・通れない） */
   iceWallAt?(x: number, y: number, z: number): boolean;
@@ -127,7 +129,7 @@ export interface YokaiWorld {
 export type CombatEvent =
   | { type: 'punchStart'; tick: number; /** WEAPON-3: パンチの向き u と えらんだ 妖怪 */ dirDeg?: number; targetId?: number | null }
   | { type: 'punchHit'; tick: number; yokaiId: number }
-  | { type: 'punchMiss'; tick: number }
+  | { type: 'punchMiss'; tick: number; /** YUKI-1: 氷の 壁を たたいた（音は 壁の 出来事で 鳴らすので からぶりの 音は 出さない） */ wall?: boolean }
   /** NINJA-1: 忍びの手甲の 追い打ち（小太刀）が 妖怪に 当たった（音・絵・テスト用） */
   | { type: 'kodachiHit'; tick: number; yokaiId: number; damage: number }
   | { type: 'playerHit'; tick: number; by: YokaiKind; amount: number; /** 防具でカットした（カキン） */ blocked?: boolean }

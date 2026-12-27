@@ -78,7 +78,7 @@ export class YokaiFireballs {
 
   /** 雪玉を 投げる: 体の 向きの まま 水平に。出る 所を 返す（YUKI-1 §4.4） */
   throwSnow(e: Ent): Vec3 {
-    const m = YOKAI_DEFS[e.kind].moves!.snowball;
+    const m = YOKAI_DEFS[e.kind].moves!.snowball!;
     const fx = Math.sin(e.yaw);
     const fz = -Math.cos(e.yaw);
     const ball = this.freeSnowballs.pop() ?? new Snowball(m.size);

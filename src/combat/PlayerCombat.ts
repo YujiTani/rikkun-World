@@ -475,7 +475,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
       // YUKI-1: 壁を たたく（同じ 1 振りは 壁の うしろの 妖怪に 当たらない）。道具は 妖怪に 1 回 当てた ときと 同じに へる
       strikeIceWall(yw, wall, this.pItem);
       this.wearForPunch();
-      this.emit({ type: 'punchMiss', tick: this.tickCount });
+      this.emit({ type: 'punchMiss', tick: this.tickCount, wall: true });
       return;
     }
     if (id !== null) {

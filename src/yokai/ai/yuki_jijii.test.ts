@@ -26,7 +26,7 @@ function start(move: (typeof MOVES)[number], o: { ai?: boolean; seed?: number } 
 describe('AC2: わざごとの ステップ', () => {
   for (const move of MOVES) {
     it(`${move}: hitInSteps・合図・隙の 長さ・火の玉は 0`, () => {
-      const t = YOKAI_DEFS[KIND].moves![move];
+      const t = YOKAI_DEFS[KIND].moves![move]!;
       const { r, id, res } = start(move);
       expect(res).toEqual({ hitInSteps: t.hitStep });
       const count = { windup: 0, active: 0, recover: 0 };
@@ -94,7 +94,7 @@ describe('attackNow で わざを 書かない（約束の 文書）', () => {
     it(`距離 ${dist} は ${want}（歩かずに すぐ 始める）`, () => {
       const r = yukiRig({ player: { x: OX + dist, y: FEET, z: CENTER } });
       const id = r.spawn({ ai: true });
-      expect(r.m.attackNow(id)).toEqual({ hitInSteps: YOKAI_DEFS[KIND].moves![want].hitStep });
+      expect(r.m.attackNow(id)).toEqual({ hitInSteps: YOKAI_DEFS[KIND].moves![want]!.hitStep });
       expect(r.m.moveInfo(id)).toMatchObject({ move: want });
     });
   }
