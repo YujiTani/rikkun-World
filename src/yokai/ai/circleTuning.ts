@@ -37,4 +37,8 @@ export const CIRCLE_TUNING = {
   ringPullRate: 0.5,
   /** エ はなれる: 輪に つけなくても まわる に うつる（ステップ） */
   leaveMaxSteps: 120,
+  /** 近すぎて はなれる とき、この 長さ はなれられなければ その場で 攻撃（ステップ。かぜきり） */
+  backStuckSteps: 60,
+  /** はなれて いると みなす わりあい（はなれた 長さ ÷ 進む はずの 長さ） */
+  backStuckRate: 0.25,
 } as const;

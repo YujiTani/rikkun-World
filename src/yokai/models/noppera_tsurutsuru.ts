@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
-import { DEG, type HitBox, type YokaiPoseInput } from '../common';
+import { DEG, type HitBox } from '../common';
 import { YOKAI_STATS } from '../stats';
-import { Noppera, SKIN, SKIN_LIGHT, SKIN_SHADE, TAU, fill, kf, lerp, rows, smooth, type Arm, type Limb, type SkinDef } from './nopperaBase';
+import { E, Noppera, SKIN, SKIN_LIGHT, SKIN_SHADE, TAU, fill, kf, lerp, rows, smooth, type Arm, type Limb, type SkinDef } from './nopperaBase';
 import { SlashFx, SparkleFx, SweatFx } from './nopperaFx';
 
 /**
@@ -25,8 +25,6 @@ const MOTION = {
   riseSeconds: 0.3, // 隙の あと 立ち上がる 絵を 歩き出しに まぜる（18 コマ）
   sweatAfter: 0.3, // すわってから あせが 出るまで
 } as const;
-/** 見本の ひっかきの 絵の 中の 時刻（秒）。合図・当たり・ふりぬきの 区切り */
-const E = { brake: 0.1, cueEnd: 0.42, hit: 0.46, swingEnd: 0.5, followEnd: 0.78, total: 1.05 } as const;
 /** 背の 高さ（ブロック。登録表の ai.height = 見本の 高さ）。頭と 爪は 小さい 体でも 読めるように 大きめ */
 const HEIGHT = YOKAI_DEFS.noppera_tsurutsuru.ai.height;
 const HEAD_K = 1.1;
@@ -69,13 +67,9 @@ export class NopperaTsurutsuru extends Noppera {
   private readonly sparkle = new SparkleFx();
   private readonly sweat = new SweatFx(HEIGHT / 1.35);
 
-  /** 走りの 強さ（0〜1。急に 変えない）と 足の 位相 */
-  private runW = 0;
-  private phase = 0;
-  private lastTime = 0;
-  /** 直前の 攻撃の 秒（攻撃中で なければ -1）と、立ち上がりの すすみ（-1 = なし） */
-  private lastAttack = -1;
-  private riseT = -1;
+  protected readonly stride = MOTION.stride;
+  protected readonly riseSeconds = MOTION.riseSeconds;
+  protected readonly restAt = ST.hitSeconds + MOTION.swingSeconds;
 
   constructor() {
     super();
@@ -122,65 +116,38 @@ export class NopperaTsurutsuru extends Noppera {
   }
 
   protected attackHitBox(): HitBox {
-    const strike = YOKAI_DEFS.noppera_tsurutsuru.circle!.strike;
     // ブロック: cy = 当たる 箱の 中心の 高さ（足もとから）・h = 上下の 長さ（地面の 0.1 上 〜 1.3）
-    return { cx: 0, cy: 0.7, cz: -ST.reach / 2, w: strike.width, h: 1.2, d: ST.reach };
+    return { cx: 0, cy: 0.7, cz: -ST.reach / 2, w: this.swipeWidth(), h: 1.2, d: ST.reach };
   }
 
   info(): Record<string, number> {
     return { bodyY: this.body.position.y, headYaw: this.head.rotation.y };
   }
 
-  protected pose(p: YokaiPoseInput): void {
-    const dt = Math.max(0, p.time - this.lastTime);
-    this.lastTime = p.time;
-    let slash = -1;
-    let sparkle = 0;
-    let sweat = false;
-    const t = p.attackT;
-    if (t >= 0) {
-      this.riseT = -1;
-      this.lastAttack = t;
-      const swing = this.hitAt + MOTION.swingSeconds;
-      if (t < this.hitAt) {
-        // 合図: 走りの 形から ばんざいへ
-        this.locomotion(p.time, this.runW, this.phase);
-        this.snapshot();
-        this.swipe(p.time, Math.min(E.cueEnd - 0.01, t < 0.25 ? t : 0.25 + (t - 0.25) * 0.4));
-        this.blendFromSnapshot(t / 0.12);
-        sparkle = (t / this.hitAt - 0.3) / 0.6;
-      } else if (t < swing) {
-        const u = t - this.hitAt;
-        this.swipe(p.time, E.cueEnd + Math.min(u, 0.1) * 0.8);
-        slash = u;
-      } else {
-        const u = t - swing;
-        this.swipe(p.time, E.swingEnd);
-        this.snapshot();
-        this.sitDown(p.time, Math.max(0, u - 0.12));
-        this.blendFromSnapshot(smooth(u / 0.2));
-        slash = u + 0.12;
-        sweat = u > MOTION.sweatAfter;
-      }
+  protected attackPose(time: number, t: number): void {
+    const swing = this.restAt;
+    if (t < this.hitAt) this.cue(time, t, 0.4, (a) => this.swipe(time, a));
+    else if (t < swing) {
+      const u = t - this.hitAt;
+      this.swipe(time, E.cueEnd + Math.min(u, 0.1) * 0.8);
+      this.fx.slash = u;
     } else {
-      // 隙が おわって 攻撃が 終わった ときだけ 立ち上がりを まぜる（パリィの 取り消しは まぜない）
-      if (this.lastAttack >= this.attackSeconds - 0.05 && p.dieP < 0) this.riseT = 0;
-      this.lastAttack = -1;
-      this.runW += ((p.moving ? 1 : 0) - this.runW) * Math.min(1, dt * 12);
-      this.phase = p.moveT / MOTION.stride;
-      if (this.riseT >= 0) {
-        this.sitDown(p.time, this.attackSeconds - this.hitAt - MOTION.swingSeconds);
-        this.snapshot();
-        this.locomotion(p.time, this.runW, this.phase);
-        this.blendFromSnapshot(smooth(this.riseT / MOTION.riseSeconds));
-        this.riseT += dt;
-        if (this.riseT >= MOTION.riseSeconds) this.riseT = -1;
-      } else this.locomotion(p.time, this.runW, this.phase);
+      const u = t - swing;
+      this.swipe(time, E.swingEnd);
+      this.snapshot();
+      this.sitDown(time, Math.max(0, u - 0.12));
+      this.blendFromSnapshot(smooth(u / 0.2));
+      this.fx.slash = u + 0.12;
+      this.fx.sweat = u > MOTION.sweatAfter;
     }
-    this.effects(p.time, slash, sparkle, sweat);
   }
 
-  private effects(time: number, slash: number, sparkle: number, sweat: boolean): void {
+  protected restEndPose(time: number): void {
+    this.sitDown(time, this.attackSeconds - this.restAt);
+  }
+
+  protected effects(time: number): void {
+    const { slash, sparkle, sweat } = this.fx;
     this.slash.update(slash);
     if (sparkle > 0 && sparkle < 1) {
       const claw = this.arms[1].claws.children[1]!;
@@ -202,8 +169,7 @@ export class NopperaTsurutsuru extends Noppera {
     for (const a of this.arms) a.claws.scale.multiplyScalar(CLAW_K);
   }
 
-  /** 立つ・走る（w = 走りの 強さ 0〜1） */
-  private locomotion(time: number, w: number, phase: number): void {
+  protected locomotion(time: number, w: number, phase: number): void {
     this.resetJoints();
     this.runLegs(phase, w, 62 * DEG, 70 * DEG);
     const b = this.body;

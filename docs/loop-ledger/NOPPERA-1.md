@@ -29,3 +29,7 @@
 | 1 | test | code-reviewer | 【軽微】PR2: 約束は 更新する 写しを content.json だけと 書くが、snapshotExtra（ドロップ・並び順・初期値・id の 一覧）も かわる | 書き足し | | 対応（約束に drops・order・settings・ids を追加） |
 | 1 | dev | code-reviewer | 【軽微】PR2: 2P の 刀の motion（斬る 間は 歩けない・跳べない。`bladeMoveMul` は ぜんぶ 0）は 2P の 遊びが かわるが、約束 PR2 は 弓だけ。約束（と PR の 説明）に 書く | 約束の 書き足し | | 未対応 |
 | 1 | dev | code-reviewer | 【軽微】PR2: `src/content/CLAUDE.md` の 小物の 一覧（7 個）に はやてわらじ が ない。`DropRow.nushiSure` の 説明が ない | 手引きの 書き足し忘れ | | 未対応 |
+| 1 | test | code-reviewer | 【軽微】PR3: AC14 の 後半「隙・合図の あいだに たたいても わざの 長さは 変わらない」を かぜきり・大わらじで 見て いない | 基準の 抜け | | 対応（nopperaDash.test.ts に 追加） |
+| 1 | test | code-reviewer | 【軽微】PR3: AC39 の「よろけの あいだは 1 の まま」を 見て いない | 基準の 抜け | | 対応（models/noppera3.test.ts に 追加） |
+| 1 | test | code-reviewer | 【軽微】PR3: ころがる 長さの 上限が 1.2（基準は 1 ブロック 以内）。`nopperaDash.test.ts` の `expect(hits).toBeGreaterThanOrEqual(0)` は 空振り | 確かめが ゆるい | | 一部対応（AC11 の 空振りの expect を 直した。ころがる 長さの 上限 1.2 は 期待を 変えない ため そのまま） |
+| 1 | test | code-reviewer | 【軽微】PR3: AC32・33 の §3.2「出ている あいだだけ」の 表（ひっかきの光 ＋72・＋3 など）でなく 合計の ＋144・＋9 だけ 見る。`models/noppera3.test.ts` の stats は InstancedMesh の 数を 数えない | 基準の 抜け | | 未対応 |

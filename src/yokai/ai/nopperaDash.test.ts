@@ -257,7 +257,7 @@ describe('AC11: 隙', () => {
     const hp = b.r.info(b.id).hp;
     expect(b.r.m.damage(b.id, 1, { x: p.x + 1, y: FEET, z: p.z })).toBe(1);
     expect(b.r.info(b.id).hp).toBe(hp - 1);
-    expect(hits).toBeGreaterThanOrEqual(0);
+    expect(r.hits.length, '隙の はじめから おわりまで 当たりは ふえない').toBe(hits);
   });
 });
 
@@ -285,5 +285,18 @@ describe('AC7: せまい 坑道', () => {
     w.fill(16, FEET + 3, cz - 2, 80, FEET + 3, cz + 2, 'stone');
     const { r, id } = start(kind, { world: w });
     expect(stepUntil(r, () => attacking(r, id), 600)).toBeGreaterThan(0);
+  });
+});
+
+describe('AC14: 合図・隙の あいだに たたいても わざの 長さは かわらない', () => {
+  it.each([KAZEKIRI, OOWARAJI])('%s', (kind) => {
+    const length = (hitAt: readonly number[]) => {
+      const { r, id } = start(kind);
+      expect(stepUntil(r, () => attacking(r, id), 900)).toBeGreaterThan(0);
+      return record(r, id, (t) => {
+        if (hitAt.includes(t)) expect(r.m.damage(id, 1, { ...r.player.position }), `${t}`).toBe(1);
+      }).last;
+    };
+    expect(length([20, 150])).toBe(length([])); // 20 = 合図・150 = 隙
   });
 });

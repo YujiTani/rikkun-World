@@ -3,6 +3,7 @@ import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { KIND_TRAITS } from '../traits';
 import { boxesOf, localOverlap, playerBox } from './body';
 import { AI_CONST, type YokaiConfig } from './config';
+import { dashOf, dashSpan } from './dash';
 import type { Ent, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { aabbOverlap, obbBounds, toWorldXZ, type Aabb, type OBox } from './geometry';
@@ -40,6 +41,8 @@ export class YokaiContact {
   /** 妖怪の体（当たりの箱）にふれたら ダメージ。むてきのあいだは combat 側で はじかれる */
   contactTick(): void {
     const { f, combat, config, events } = this.d;
+    for (const e of f.ents) if (e.state === 'attack' && !e.stag) this.dashTick(e);
+    aim(f, 1);
     const dmg = config.contactDamage;
     if (!(dmg > 0)) return;
     // 1 ステップに 1 人あたり 1 回まで（ねらっている 相手の 箱で 見る）
@@ -70,7 +73,7 @@ export class YokaiContact {
 
   /** 攻撃の model が「当たりを見る」瞬間（ちょうちんは 火の玉を 出す） */
   onModelHit(e: Ent, box: { cx: number; cy: number; cz: number; w: number; h: number; d: number }): void {
-    const { f, combat, events } = this.d;
+    const { events } = this.d;
     toWorldXZ(box.cx * e.bodyScale, box.cz * e.bodyScale, e.yaw, tmp);
     const wpos = { x: e.x + tmp.x, y: e.y + box.cy * e.bodyScale, z: e.z + tmp.z };
     if (YOKAI_DEFS[e.kind].basis.projectile) {
@@ -79,14 +82,41 @@ export class YokaiContact {
       events.emit({ type: 'fireball', tick: events.tick(), id: e.id, position: wpos });
       return;
     }
-    // 箱をワールドでの外わくにして、プレイヤーの体の箱と重なるか
+    if (dashOf(e.kind)) return; // ダッシュの 当たりは 毎ステップ dashTick が 見る
     const bs = e.bodyScale;
     const ob: OBox = { cx: box.cx * bs, cy: box.cy * bs, cz: box.cz * bs, hx: (box.w / 2) * bs, hy: (box.h / 2) * bs, hz: (box.d / 2) * bs };
+    this.strike(e, wpos, this.overlaps(e, ob));
+  }
+
+  /** ダッシュ中（NOPPERA-1 かぜきり）: 体の まわりの 箱に 1 回だけ 当たる。当たらず おわれば はずれの 出来事を 1 回 */
+  private dashTick(e: Ent): void {
+    const s = dashOf(e.kind);
+    if (!s) return;
+    const { from, dashEnd } = dashSpan(e.kind, s);
+    if (e.attackSteps < from || e.attackSteps > dashEnd) return;
+    if (e.attackSteps === from) e.struck = false;
+    if (e.struck) return;
+    aimAt(this.d.f, e);
+    const bs = e.bodyScale;
+    const hy = (YOKAI_DEFS[e.kind].circle!.hitBox.height / 2) * bs;
+    const ob: OBox = { cx: 0, cy: hy, cz: 0, hx: s.halfWidth * bs, hy, hz: s.halfDepth * bs };
+    const hit = this.overlaps(e, ob);
+    if (!hit && e.attackSteps < dashEnd) return;
+    e.struck = hit;
+    this.strike(e, { x: e.x, y: e.y + hy, z: e.z }, hit);
+  }
+
+  /** 箱を ワールドでの 外わくに して、ねらって いる プレイヤーの 体の 箱と 重なるか（当たりの ゆとり つき） */
+  private overlaps(e: Ent, ob: OBox): boolean {
+    const { f } = this.d;
     const padXZ = AI_CONST.attackPad;
     const padY = AI_CONST.attackPadY;
-    const hit =
-      aabbOverlap(obbBounds(ob, e.x, e.y, e.z, e.yaw, tmpBox), playerBox(f, tmpBox2, padXZ, padY)) &&
-      localOverlap(f, e, ob, padXZ, padY);
+    return aabbOverlap(obbBounds(ob, e.x, e.y, e.z, e.yaw, tmpBox), playerBox(f, tmpBox2, padXZ, padY)) && localOverlap(f, e, ob, padXZ, padY);
+  }
+
+  /** 当たりを 見た あと: パリィ・つぶす・出来事・ダメージ */
+  private strike(e: Ent, wpos: { x: number; y: number; z: number }, hit: boolean): void {
+    const { f, combat, events } = this.d;
     // WEAPON-5: パリィに 聞く（ろくろくびは 首の頭への 向き、ほかは 妖怪の足もとへの 向き）
     let dmg = e.attack;
     if (hit) {

@@ -113,6 +113,7 @@ export class YokaiSpawner {
       age: 0,
       cool: 0,
       attackSteps: 0,
+      struck: false,
       vy: 0,
       homeY: y,
       wanderLeft: 30 + Math.floor(rng() * 90),

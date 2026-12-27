@@ -1,13 +1,15 @@
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { Rng } from '../../world/gen/random';
 import { YOKAI_STATS } from '../stats';
 import { CIRCLE_TUNING as T } from './circleTuning';
+import { dashOf, dashSpan } from './dash';
 import { DEG, type Ent, type YokaiField } from './entity';
 import { angleDiff, yawToward } from './geometry';
 import type { YokaiMover } from './mover';
 
 interface CirclerDeps {
   f: YokaiField;
-  mover: Pick<YokaiMover, 'walk'>;
+  mover: Pick<YokaiMover, 'walk' | 'straight'>;
   rng: Rng;
   turn: (e: Ent, want: number, dt: number) => void;
   startAttack: (e: Ent) => void;
@@ -38,6 +40,7 @@ export class YokaiCircler {
       attacked: false,
       giveFrom: 0,
       lastStep: -1,
+      backStuck: 0,
       ignoreUntil: e.circle?.ignoreUntil ?? 0,
     };
   }
@@ -66,6 +69,19 @@ export class YokaiCircler {
     const ready = canAttack && reachable;
     this.next(e, dist, ready, reachable);
     return this.move(e, dt, dist, speed, ready);
+  }
+
+  /** 攻撃中の 1 ステップ（ダッシュの わざだけ 動く）: 向きが 決まるまで プレイヤーを 向く → まっすぐ ダッシュ → ころがる */
+  attackTick(e: Ent, dt: number): void {
+    const s = dashOf(e.kind);
+    if (!s) return;
+    const { f, mover } = this.d;
+    const step = e.attackSteps + 1; // この ステップの 番号（attackSteps は このあと ふえる）
+    const { from, dashEnd, rollEnd } = dashSpan(e.kind, s);
+    if (step <= (e.title === 'nushi' ? s.nushiTurnLockStep : s.turnLockStep)) this.d.turn(e, yawToward(f.px - e.x, f.pz - e.z), dt);
+    if (step < from || step > rollEnd) return;
+    const len = step <= dashEnd ? s.distance / s.dashSteps : s.rollDistance / s.rollSteps;
+    mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), len); // 壁・段差・水・深い 落差の 手前は 進まない
   }
 
   /** 段を うつす */
@@ -121,6 +137,13 @@ export class YokaiCircler {
       case 'straight': {
         const reach = YOKAI_STATS[e.kind].reach;
         if (dist > reach) return this.go(e, ux, uz, speed, dt);
+        // 近すぎる（かぜきり）: 回りこみながら はなれる。backStuckSteps の 間 はなれられなければ その場で 始める
+        if (dist < (YOKAI_DEFS[e.kind].circle?.attackRangeMin ?? 0) && c.backStuck < T.backStuckSteps) {
+          const moved = this.go(e, (uz * c.side - ux) * Math.SQRT1_2, (-ux * c.side - uz) * Math.SQRT1_2, speed, dt);
+          const away = Math.hypot(f.px - e.x, f.pz - e.z) - dist;
+          c.backStuck = away < speed * dt * T.backStuckRate ? c.backStuck + 1 : 0;
+          return moved;
+        }
         if (ready) {
           this.d.turn(e, yawToward(ux, uz), 1);
           this.d.startAttack(e);
@@ -138,6 +161,7 @@ export class YokaiCircler {
     const c = e.circle!;
     c.phase = phase;
     c.steps = 0;
+    c.backStuck = 0;
   }
 
   private enterCircle(e: Ent): void {

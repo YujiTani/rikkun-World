@@ -70,6 +70,8 @@ interface CircleState {
   /** あきらめる 数え始めと、最後に 動いた ステップ（YokaiField.steps） */
   giveFrom: number;
   lastStep: number;
+  /** 近すぎて はなれようと して、はなれられなかった 長さ（ステップ） */
+  backStuck: number;
   /** この ステップまで プレイヤーに 気づかない */
   ignoreUntil: number;
 }
@@ -137,6 +139,8 @@ export interface Ent {
   /** 次の攻撃までのこり */
   cool: number;
   attackSteps: number;
+  /** ダッシュの わざで もう 当てた（1 回の ダッシュで 1 回） */
+  struck: boolean;
   vy: number;
   /** AI を 止めた ちょうちんが 置かれた 高さ（これより 下へは おりない。WEAPON-5 のテスト用） */
   homeY: number;

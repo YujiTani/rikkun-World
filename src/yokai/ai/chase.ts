@@ -31,7 +31,7 @@ interface ChaseDeps {
   rng: Rng;
   /** 回りこみの 右左・角度の 乱数（うろうろの 列を ずらさない） */
   circleRng: Rng;
-  mover: Pick<YokaiMover, 'walk'>;
+  mover: Pick<YokaiMover, 'walk' | 'straight'>;
   fall: Pick<YokaiFall, 'speedOf'>;
 }
 
@@ -82,6 +82,7 @@ export class YokaiChaser {
 
     switch (e.state) {
       case 'attack':
+        if (isCircler(e.kind)) this.circler.attackTick(e, dt);
         return;
       case 'idle':
       case 'wander': {

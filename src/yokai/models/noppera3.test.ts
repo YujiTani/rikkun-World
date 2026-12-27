@@ -108,6 +108,20 @@ describe('AC39: 隙の あいだ ひとだまを うすくする', () => {
     }
   }
 
+  it.each(['noppera_tsurutsuru' as YokaiId, KAZE, OOWA])('%s: よろけ（合図が とりけされる）の あいだは 1 の まま', (id) => {
+    const m = createYokai(id);
+    m.setNickMarks('nushi');
+    const mat = () => m.nickInfo().glow!.children[0]!.userData.mat as THREE.MeshBasicMaterial;
+    m.attack();
+    for (let i = 0; i < 20; i++) m.update(1 / 60);
+    m.setMotion('wait'); // パリィの よろけは 攻撃を とりけす
+    for (let i = 0; i < 90; i++) {
+      m.update(1 / 60);
+      expect(mat().opacity, `${i}`).toBe(1);
+    }
+    m.dispose();
+  });
+
   it('ほかの 妖怪の ひとだまは 前と 同じ（攻撃の あとも 1）。のっぺら小僧は うすく なる', () => {
     const opacityAfter = (id: YokaiId, ticks: number) => {
       const m = createYokai(id);
