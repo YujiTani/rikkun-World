@@ -1,0 +1,106 @@
+# MOMEN-1: テストと 実装の 約束（PR 1 = 夜の強敵。designer 2026-12-27）
+
+テストは この名前で 書く。変えたいときは tester に 戻す。仕様は `docs/design/MOMEN-1.md`（§4.1〜§4.3・§4.11）。書き方と 前からある 名前は `NOPPERA-1-contract.md` と 同じ。
+
+PR 1 の 基準: AC1〜AC12・AC14〜AC16・AC46・AC49・AC52・AC53 の うち、PR 1 の 分（夜だけ。ヌシも ふつうの 突進だけ。朝は 今と同じに 帰る）。
+
+## 先に いる 物
+- **のっぺら小僧 PR 1 の 実装**（`src/yokai/everywhere.ts`・`dama`・`circles`）。2026-12-27 の `wt-momen` には、テストは あるが 実装は まだ ない（`rikkun-World` の 作業ツリーには ある）。**入ってから テストを 書く**（ないと、赤の 理由が 分からなくなる）。
+- のっぺら小僧 PR 3 の「攻撃力の 上限」「速さの 倍率 1」。下の `attackCap`・`titleSpeedFixed` は こちらの 案。PR 3 が 別の 名前で 先に 入ったら、そちらに 合わせて この表を 直す（2 つ 作らない）。
+
+## id と ファイル
+| 物 | 名前 |
+|---|---|
+| 妖怪の id | `ittan_momen`（名前 `いったんもめん`） |
+| 値 | `src/content/yokai/ittan_momen.ts` の `ITTAN_MOMEN: YokaiDef` |
+| 形 | `src/yokai/models/ittan_momen.ts`（`createYokai(id)` で 作れる。PR 1 は 夜の 顔だけ） |
+| どこの国でも の 表 | `src/yokai/everywhere.ts` の `EVERYWHERE_SPAWN` に `bands` を 足す（下） |
+| 飛ぶ動きの 数 | `src/yokai/ai/soarTuning.ts` の `SOAR_TUNING` |
+| 飛ぶ動きの 係 | `src/yokai/ai/soar.ts`（名前は 目安） |
+| テストの 共通の 準備 | `src/yokai/ai/momenTestKit.ts`（世界の 高さは 48 以上。`nopperaTestKit.ts` の 32 では 高い 所が せまい） |
+| 通し（AC16） | `e2e/momen1.spec.ts` |
+
+## 並び
+`YOKAI_IDS`・`YOKAI_DRAW_ORDER`・`YOKAI_ORDER` は うしろに 足す。`yokaiWeights` の 既定は 1。
+
+## YokaiDef に 書く 値
+- `basis`: `{ target: 4, attack: 4, xp: 12, fromFar: true, outOfReach: true }`。`fromFar`・`outOfReach` は **新しい 欄**（書かない = なし。どちらも こわさ ×2。倍率は `FEAR_RULES.fromFar`・`FEAR_RULES.outOfReach`）。体力は 式から 16 に なる（手で 書かない）。`projectile` は 書かない。
+- `motion`: `hitSeconds 1.9`・`attackSeconds 6`・`cooldownSeconds 1`・`reach 10`・`speed 5`・`avoidsWater false`
+  - 強さの 式が 読む 数（長い 合図・長い あいだ）。本当の 動きの 時間は `SOAR_TUNING` と 道のりで 決まる（いちばん短い 1 周が 361 ＋ 60 = 421 ステップ = 約 7.0 秒）。
+- `ai`: `stepUp 0`・`radius 0.5`・`height 1.0`・`flies true`。`eyeHeight`・`turnDegPerSec`・`marksHeight` は アートと 開発が 決める（テストは 登録表から 読む）。`y` は 体の いちばん下。
+- `sense`: `{ sight: 24, giveUp: 32, shinobi: true }`。高さの 差は `SOAR_TUNING`（ほかの 妖怪の `sightDy` 6 は 変えない）。
+- `drops`: `[{ item: 'cloth', chance: 0.7, max: 3 }]`（PR 4 で マントの 行を 足す）。`dama`: `{ min: 3, max: 7 }`
+- `country.base: 0`。`achievement.name`: `いったんもめん`
+- `traits`: `soars: true`（**新しい 印**。書かない = false。`yokaiTraits()` にも 出る。高い 所を 飛ぶ 係が 動かす）、`contactMul: 0`（体当たりは いつも なし）、`glowColors`（夜の 布と 目の 色。値は アート）
+- `titleSpeedFixed: true`（**新しい 欄**。二つ名の 速さの 倍率を 1 に。`yokaiStrength().speedMul` は 1、`yokaiStats().speed` は 5）
+- `attackCap: { normal: 6, nushi: 8 }`（**新しい 欄**。M・二つ名・つよさを ぜんぶ かけた あとで 見る。書かない 妖怪は 今の `ATTACK_CAP` 16）
+- `colors`・`head` は アート（テストは 登録表から 読む）
+
+## EVERYWHERE_SPAWN に 足す 物
+```ts
+/** くじの 数 r（0 以上 1 未満）が from 以上 to 未満 なら その 種類 */
+bands: { ittan_momen: { from: 0.2, to: 0.25 } }
+```
+- くじの 数 r は 1 回だけ 引く。**先に `r < chance`（のっぺら小僧）を 見て、そのあと `bands`**。`bands` では 乱数を もう引かない。だから のっぺら小僧の 当たる 回は 変わらない。0.10 以上 0.20 未満は 雪の 2 人の 分（まだ 何も 書かない）。
+- テストが 一時的に 書きかえる（`chance = 0`・`from: 0, to: 1` で いつも 一反木綿）。使う 時に 読む。
+- もとの 妖怪を 出す（引き直さない）とき: `yokaiWeights.ittan_momen` が 0・よるで ない・空が 見えない・もう 1 体 いる・体が 入らない。
+- 出る 高さ: その場所の 床 ＋ 4 と、プレイヤーの 足 ＋ 12 の 高い方（仕様 §4.2）。よこの 場所・向き・二つ名は、くじの ない 時と 同じ。
+- 当たった 回も、出現の 乱数の 列は くじの ない 時と 同じ 数だけ 使う（つぎの 妖怪が ずれない）。動きに 使う 乱数も 別の 列。
+
+## SOAR_TUNING の キー（飛ぶ動きの 調整表）
+| キー | 値 | 中身 |
+|---|---|---|
+| `circleHeight` | 12 | プレイヤーの 足からの 高さ（ブロック） |
+| `circleRadius`・`circleSlack` | 8・2 | まわる 輪の 半径と ゆるみ（よこ 6〜10） |
+| `minGroundGap` | 4 | まわる とき、真下の ブロックとの あき |
+| `noticeDy`・`chaseDy` | 16・24 | 気づく・追って いる 間の 高さの 差（まで） |
+| `circleMinSteps` | 60 | 気づいた あと・上がった あと、合図まで まわる ステップ（これ以上） |
+| `windupSteps`・`aimLockStep` | 60・30 | 合図の 長さと、向きが 決まって 影が 出る ステップ |
+| `diveSpeed` | 14 | 突進の 速さ（ブロック/秒） |
+| `aimHeight` | 0.9 | ねらう むねの 高さ（足から） |
+| `hitMargin` | 0.4 | 当たりの 半分の はば ＝ 体の 半分（0.5。ヌシ 0.75）＋ これ |
+| `overshootSteps`・`overshootDistance` | 12・2 | 行きすぎ（ステップ・ブロック） |
+| `lowHeight` | 0.5 | 行きすぎ・隙・よろけの 高さ（地面・水面から） |
+| `recoverSteps`・`recoverSway` | 120・0.5 | 隙の 長さと、よこの ゆれ（±） |
+| `riseSpeed` | 6 | 上がる 速さ（ブロック/秒） |
+| `giveUpSteps` | 600 | 攻撃を 始められない まま これだけ たつと 去る（`leave` の `why` は `'forget'`） |
+
+体の 大きさ（二つ名）で 変わるのは 体の 半分だけ。`hitMargin`・高さ・時間は 変わらない。
+
+## 窓口
+- `YokaiManager.soarInfo(id): SoarInfo | null`（`soars` で ない 妖怪・いない id は null）
+```ts
+type SoarPhase = 'idle' | 'circle' | 'windup' | 'dive' | 'overshoot' | 'fall' | 'recover' | 'rise';
+interface SoarInfo {
+  phase: SoarPhase;
+  /** その 段の 何ステップ目か（段に 入った ステップが 0） */
+  step: number;
+  /** ねらって いる 人。合図から 隙の おわりまで 変わらない */
+  who: 1 | 2;
+  /** 決まった ねらい（むね）。合図の 30 ステップ目から 行きすぎの おわりまで。ほかは null */
+  aim: { x: number; y: number; z: number } | null;
+  /** 地面の 影。aim と 同じ 間だけ。中心・向き（度）・長さ・はば = 当たる 所と 同じ */
+  shadow: { x: number; z: number; yawDeg: number; length: number; width: number } | null;
+}
+```
+  - `idle` = 気づく 前。`fall` = 壁・屋根で 止まった、または パリィされて、真下の 0.5 まで 落ちる 間。壁の あとは `fall` → `recover`、パリィの あとは よろけ（今の `stagger(id)`）→ `rise`。
+  - 影の はば: ふつう 1.8、ヌシ 2.3。
+- 今ある `state` との 組: `windup`〜`recover` は `'attack'`、`circle`・`rise` は `'chase'`。
+- `window.__rikkun.yokai.soar(id)` = `soarInfo(id)` と 同じ（`src/yokai/hook.ts`）。
+- 今ある 物を そのまま 使う: `spawn('ittan_momen', x, y, z, { title, m, ai })`（`y` は 体の いちばん下。高さは 直さない）・`list`・`events`・`setHp`・`stagger`・`raycast`。
+- `attackNow(id)`: その場で 合図を 始める。`hitInSteps` = 60 ＋ 今の 場所からの 道のりの ステップ。線が 通らなければ null。
+
+## PR 1 の テストで 気をつける 所
+- AC10（20,000 回）は、毎回 `clear()` して「ほかに いない」に する。前と 後の くらべは、`yokaiWeights.ittan_momen` を 0 と 1 に して 同じ シードで 見る。
+- AC46（夜）: ふつう 三角形 252・描画 21 以下、おやぶん 300・25 以下。影・星・ハートは 足して ＋100・＋6 以下。たいしょう・ヌシの 数は 仕様に ない（テストしない）。
+
+## いっしょに 直す 今の テスト（tester）
+- `content/yokai/registry.test.ts`: 表に 1 種、`traits` の `none` に `soars: false`、並び 2 つ、体力 16・攻撃力 4。「どこかで 出る」は `EVERYWHERE_SPAWN.bands` も 見る。
+- `ai/nopperaSpawn.test.ts`: AC20 の 列（`noppera-before.json`。**作りなおさない**）を くらべる 所は、`yokaiWeights.ittan_momen = 0` に する。
+- `strength.test.ts` の 種類の 表、`variants.test.ts`・`yokai.test.ts` の 種類の 数。安全のきまりの 例外は 仕様 §4.1 の 3 つだけ。
+
+## 開発で いっしょに 直す（テストが 落ちて 教える）
+実績の ようかいダマの 表（`dama/achieveDama.ts`）・メダルの 絵・`content/__snapshots__/content.json`（`npx vitest run -u src/content` で 更新して 差分を 読む）。
+
+## 後の PR で 足す 名前（まだ 決めない）
+PR 2 昼・仲良し、PR 3 乗る・ゲージ（`SOAR_TUNING` とは 別の 表）、PR 4 ヌシの わざ・マント、PR 5 まきつき。その PR の 前に、ここへ 節を 足す。

@@ -61,13 +61,13 @@ describe('国の表（AC1〜AC3）', () => {
       expect(plain.replace(/ /g, ''), r.kind).toBe(r.yomi.replace(/ /g, ''));
     }
   });
-  it('AC3: 重みは 表のとおり・合計 100・15 以上。config.yokaiWeights の既定は 4 種とも 1', () => {
+  it('AC3: 重みは 表のとおり・合計 100・15 以上。config.yokaiWeights の既定は 全種類 1', () => {
     for (const r of COUNTRY_TABLE) {
       const w = KEYS.map((k) => r.yokai[k] ?? 0);
       expect(w, r.kind).toEqual(WEIGHTS[r.kind]);
       expect(w.reduce((a, b) => a + b, 0)).toBe(100);
       for (const v of w) expect(v).toBeGreaterThanOrEqual(15);
     }
-    expect(createYokaiConfig().yokaiWeights).toEqual({ karakasa: 1, chochin: 1, rokurokubi: 1, nurikabe: 1, tako_hachimaki: 1 });
+    expect(createYokaiConfig().yokaiWeights).toEqual({ karakasa: 1, chochin: 1, rokurokubi: 1, nurikabe: 1, tako_hachimaki: 1, noppera_tsurutsuru: 1 });
   });
 });

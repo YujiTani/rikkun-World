@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { waitLayoutStable } from './helpers/anim';
 import { ALLOWED_TEXT } from '../src/preview/texts';
+import { YOKAI_IDS } from '../src/content/yokai/ids';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/preview.html');
@@ -14,7 +15,7 @@ test('AC1/AC2: 4 体と人形が出て、大きさが合う', async ({ page }) =
   await expect(page.locator('#game canvas')).toBeVisible();
   // TAKO-1: タコはちまき は 5 体目（水の 妖怪で 動きが ちがう ので、大きさ・動きの 数は はじめの 4 体で 見る）
   const all = await page.evaluate(() => window.__preview!.yokai());
-  expect(all.map((y) => y.id)).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki']);
+  expect(all.map((y) => y.id)).toEqual([...YOKAI_IDS]); // 見本の 並びは ids.ts の 順（YOKAI_ORDER）
   const ys = all.slice(0, 4);
   const want = [
     [1.5, 1.6],
