@@ -27,10 +27,27 @@ const MOTION = {
 } as const;
 /** 見本の ひっかきの 絵の 中の 時刻（秒）。合図・当たり・ふりぬきの 区切り */
 const E = { brake: 0.1, cueEnd: 0.42, hit: 0.46, swingEnd: 0.5, followEnd: 0.78, total: 1.05 } as const;
-/** 見本の 背の 高さ（ブロック）。頭と 爪は 小さい 体でも 読めるように 大きめ */
-const HEIGHT = 1.08;
+/** 背の 高さ（ブロック。登録表の ai.height = 見本の 高さ）。頭と 爪は 小さい 体でも 読めるように 大きめ */
+const HEIGHT = YOKAI_DEFS.noppera_tsurutsuru.ai.height;
 const HEAD_K = 1.1;
 const CLAW_K = 1.25;
+
+/** ひっかきの 絵の 表（[絵の 中の 秒, 値]）。毎コマ 作らない ように ここに 1 回だけ */
+type Keys = readonly (readonly [number, number])[];
+const SWIPE: Record<'up' | 'open' | 'big' | 'squash' | 'lean' | 'step' | 'twist' | 'wrist', Keys> & { hip: readonly [Keys, Keys] } = {
+  up: [[0, 78], [E.brake + 0.06, 178], [E.cueEnd, 186], [E.hit, 80], [E.swingEnd, 42], [E.followEnd, 36], [E.total, 62]], // 度: うでの 上げ
+  open: [[0, 18], [E.brake + 0.06, 34], [E.cueEnd, 40], [E.hit, -8], [E.swingEnd, -34], [E.followEnd, -30], [E.total, 24]], // 度: うでの ひらき
+  big: [[0, 1], [0.2, 1.5], [E.swingEnd, 1.5], [E.followEnd, 1.35], [E.total, 1]], // 倍: 爪の 大きさ
+  squash: [[0, 1], [0.08, 0.84], [0.2, 1.1], [E.cueEnd, 1.13], [E.hit, 0.92], [E.swingEnd, 0.84], [E.followEnd, 0.9], [E.total, 1]], // 倍: 体の のび
+  lean: [[0, -14], [0.2, 14], [E.cueEnd, 18], [E.hit, -18], [E.swingEnd, -30], [E.followEnd, -24], [E.total, 0]], // 度: 体の 前後の かたむき
+  step: [[0, 0], [0.2, 0.12], [E.cueEnd, 0.18], [E.swingEnd, -0.35], [E.followEnd, -0.32], [E.total, 0]], // 絵の 長さ: 体の 前後
+  twist: [[E.cueEnd, 0], [E.swingEnd, 16], [E.followEnd, 14], [E.total, 0]], // 度: 体の ひねり
+  wrist: [[0, 10], [0.2, -35], [E.cueEnd, -40], [E.swingEnd, 12], [E.total, -18]], // 度: 手首
+  hip: [
+    [[0, 0], [0.2, 14], [E.cueEnd, 16], [E.swingEnd, -14], [E.followEnd, -12], [E.total, 0]], // 度: 左足
+    [[0, 0], [0.2, -26], [E.cueEnd, -30], [E.swingEnd, 46], [E.followEnd, 42], [E.total, 0]], // 度: 右足
+  ],
+};
 
 const tip = new THREE.Vector3();
 const headAt = new THREE.Vector3();
@@ -106,6 +123,7 @@ export class NopperaTsurutsuru extends Noppera {
 
   protected attackHitBox(): HitBox {
     const strike = YOKAI_DEFS.noppera_tsurutsuru.circle!.strike;
+    // ブロック: cy = 当たる 箱の 中心の 高さ（足もとから）・h = 上下の 長さ（地面の 0.1 上 〜 1.3）
     return { cx: 0, cy: 0.7, cz: -ST.reach / 2, w: strike.width, h: 1.2, d: ST.reach };
   }
 
@@ -209,24 +227,24 @@ export class NopperaTsurutsuru extends Noppera {
   private swipe(time: number, t: number): void {
     this.resetJoints();
     const b = this.body;
-    const up = kf(t, [[0, 78], [E.brake + 0.06, 178], [E.cueEnd, 186], [E.hit, 80], [E.swingEnd, 42], [E.followEnd, 36], [E.total, 62]]);
-    const open = kf(t, [[0, 18], [E.brake + 0.06, 34], [E.cueEnd, 40], [E.hit, -8], [E.swingEnd, -34], [E.followEnd, -30], [E.total, 24]]);
-    const big = kf(t, [[0, 1], [0.2, 1.5], [E.swingEnd, 1.5], [E.followEnd, 1.35], [E.total, 1]]);
-    b.scale.y = kf(t, [[0, 1], [0.08, 0.84], [0.2, 1.1], [E.cueEnd, 1.13], [E.hit, 0.92], [E.swingEnd, 0.84], [E.followEnd, 0.9], [E.total, 1]]);
+    const up = kf(t, SWIPE.up);
+    const open = kf(t, SWIPE.open);
+    const big = kf(t, SWIPE.big);
+    b.scale.y = kf(t, SWIPE.squash);
     b.scale.x = b.scale.z = 1 / Math.sqrt(b.scale.y);
-    b.rotation.x = DEG * kf(t, [[0, -14], [0.2, 14], [E.cueEnd, 18], [E.hit, -18], [E.swingEnd, -30], [E.followEnd, -24], [E.total, 0]]);
-    b.position.z = kf(t, [[0, 0], [0.2, 0.12], [E.cueEnd, 0.18], [E.swingEnd, -0.35], [E.followEnd, -0.32], [E.total, 0]]);
+    b.rotation.x = DEG * kf(t, SWIPE.lean);
+    b.position.z = kf(t, SWIPE.step);
     b.rotation.z = t > 0.18 && t < E.cueEnd ? 2.5 * DEG * Math.sin(TAU * 7 * time) : 0; // ぷるぷる（力を ためる）
-    b.rotation.y = DEG * kf(t, [[E.cueEnd, 0], [E.swingEnd, 16], [E.followEnd, 14], [E.total, 0]]);
+    b.rotation.y = DEG * kf(t, SWIPE.twist);
     for (let i = 0; i < this.legs.length; i++) {
       const l = this.legs[i]!;
-      l.hip.rotation.x = DEG * kf(t, [[0, 0], [0.2, i ? -26 : 14], [E.cueEnd, i ? -30 : 16], [E.swingEnd, i ? 46 : -14], [E.followEnd, i ? 42 : -12], [E.total, 0]]);
+      l.hip.rotation.x = DEG * kf(t, SWIPE.hip[i]!);
       l.knee.rotation.x = -10 * DEG;
     }
     for (let i = 0; i < this.arms.length; i++) {
       const a = this.arms[i]!;
       a.arm.rotation.set(up * DEG, 0, (i ? 1 : -1) * open * DEG);
-      a.wrist.rotation.x = DEG * kf(t, [[0, 10], [0.2, -35], [E.cueEnd, -40], [E.swingEnd, 12], [E.total, -18]]);
+      a.wrist.rotation.x = DEG * kf(t, SWIPE.wrist);
       a.claws.scale.setScalar(big);
     }
     this.enlarge();

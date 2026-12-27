@@ -53,8 +53,14 @@
 
 1. `content/yokai/ids.ts` — 種類を 書くのは ここ 1 回。`YokaiKind`（contracts.ts）・`YokaiId`・`YokaiKindId` は ここからの 別名。
 2. `content/yokai/<kind>.ts` — 値を 1 種 1 ファイルで（`YokaiDef`。戦闘の数は 単位つきコメントで）→ `content/yokai/registry.ts` の `YOKAI_DEFS` に 1 行（`Record<YokaiKind, …>` なので 書き忘れは 型エラー）。古い表（`YOKAI_NAME`・`YOKAI_STATS`・`KIND_AI`・`SENSE.kinds`・`YOKAI_DROPS`・`YOKAI_VARIANT_COLORS`・`HEADS`・`BASE`）は ここから 作る ので 触らない。
-3. 形: `yokai/models/<kind>.ts`（箱の組み合わせ、シルエットで分かる形）と、`createYokai`（`yokai/index.ts`）・`YokaiManager` の switch（`never` で 書き忘れは 型エラー）。
+3. 形: `yokai/models/<kind>.ts`（箱の組み合わせ、シルエットで分かる形）→ `yokai/models/make.ts` の `YOKAI_MODELS` に 1 行（`Record<YokaiKind, …>` なので 書き忘れは 型エラー。`createYokai` と 出現の 係は ここを 読む）。当たりの 箱は `yokai/ai/body.ts` の `boxesOf` の switch（`never` で 書き忘れは 型エラー。回りこむ 妖怪は 下の `circle.hitBox`）。
 4. メダルの絵: `ui/medalArt.ts` の `build()`（switch が 型エラーで 教える）。
+
+**どこの国でも 同じ わりあいで 出す 妖怪（NOPPERA-1）**: 国の表には 出さず（`<kind>.ts` の `country: { base: 0 }`）、`yokai/everywhere.ts` の `EVERYWHERE_SPAWN.weights` に 重みを 1 件（`chance` は この 表の 妖怪 ぜんぶの 合計の 確率）。
+
+**回りこむ 妖怪（NOPPERA-1。のっぺら小僧の なかま）**: id は `content/yokai/ids.ts` の `CIRCLING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない）。`<kind>.ts` に `traits.circles: true` と `circle`（`strike` = 攻撃の わざ、`hitBox` = 体の 当たりの 箱。ブロック）を 書く。3 つの そろいは `yokai/traits.test.ts` が 確かめる。攻撃を 始める 距離と 当たる 前の 長さは `motion.reach` の 1 か所。まわり方の 数は `yokai/ai/circleTuning.ts`（3 種 共通）。新しい わざは `types.ts` の `YokaiCircle.strike` に しゅるいを 足す。形の 土台は `yokai/models/nopperaBase.ts`。
+
+**ようかいダマの こ数を かえる**: `<kind>.ts` の `dama: { min, max }`（二つ名なしの とき。書かない = `dama/damaTuning.ts` の `DAMA.normal`）。
 
 **およぐ 妖怪（TAKO-1。タコはちまき）**: `traits.swims` の 印と `swim`（およぐ・すみ・ぺちん・けむり・画面の 暗さの 数。ぜんぶ `<kind>.ts` 1 か所）を 書く。動きは `yokai/ai/swim.ts`・水の 見方は `yokai/ai/swimTerrain.ts`、水の 列の わき方の 上限は `yokai/ai/config.ts` の `takoHachimakiMax`（陸の くじには 入らない = `countryPick.ts`）。すなはまで 多めに するのは `countryTable.ts` の `emphasis(...)` に 種類を 足す。
 

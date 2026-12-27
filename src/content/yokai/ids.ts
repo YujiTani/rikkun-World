@@ -5,5 +5,10 @@
  * 葉のファイル（何も import しない）。scripts/content-ids.mjs も ここを 読む。
  * 並びは 昔からの 見本ページの 順（抽選の順 YOKAI_DRAW_ORDER とは 別もの）。
  */
-export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru'] as const;
+/**
+ * 回りこむ 妖怪（traits.circles）。ここに 書くと 型が せばまり、ai/ の switch に case を 書かなくて よく なる。
+ * 印（traits.circles）・わざ（circle）との そろいは yokai/traits.test.ts が 確かめる。
+ */
+export const CIRCLING_YOKAI_IDS = ['noppera_tsurutsuru'] as const;
+export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', ...CIRCLING_YOKAI_IDS] as const;
 export type YokaiKind = (typeof YOKAI_IDS)[number];
