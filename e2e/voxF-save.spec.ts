@@ -170,10 +170,12 @@ test.describe('VOX-F 保存', () => {
       // 保険は pagehide で置かれる。ここで 手で pagehide を出して 取りだし、プレイヤーの位置を スタートに もどして 渡す
       // （中心はスタートのまま・保険の列だけ 輪の外、を作る。teleport したままだと 中心も遠くになる）
       window.dispatchEvent(new Event('pagehide'));
-      const pending = JSON.parse(localStorage.getItem('rikkun-world-pending') ?? 'null');
+      // WORLD-1 §4.7: 控えは 世界ごとの キー
+      const key = `rikkun-world-pending:${h.save.info().saveId}`;
+      const pending = JSON.parse(localStorage.getItem(key) ?? 'null');
       if (!pending) throw new Error('保険が置かれていない');
       pending.meta.player = { ...pending.meta.player, x: sp.x, y: sp.y, z: sp.z };
-      return { fx, fy, fz, pending: JSON.stringify(pending), spawn: { x: sp.x, z: sp.z } };
+      return { fx, fy, fz, key, pending: JSON.stringify(pending), spawn: { x: sp.x, z: sp.z } };
     });
     expect(JSON.parse(far.pending).cells.length).toBeGreaterThanOrEqual(4);
     // runBeforeUnload: true の close は 閉じるのを待たない。閉じきる前に page2 が起動すると、page1 の pagehide が
@@ -183,7 +185,7 @@ test.describe('VOX-F 保存', () => {
     await closed;
     const page2 = await context.newPage();
     // 閉じるときの pagehide が 置きなおした保険を、中心がスタートの形に 置きかえてから 起動する
-    await page2.addInitScript((p) => localStorage.setItem('rikkun-world-pending', p), far.pending);
+    await page2.addInitScript(({ key, pending }) => localStorage.setItem(key, pending), { key: far.key, pending: far.pending });
     await boot(page2);
     const r = await page2.evaluate(
       async (far) => {
@@ -195,7 +197,7 @@ test.describe('VOX-F 保存', () => {
         const center = h.world.stream().center;
         const seen = center;
         await h.save.now();
-        const pendingAfter = localStorage.getItem('rikkun-world-pending');
+        const pendingAfter = localStorage.getItem(far.key);
         await h.world.settle();
         h.world.teleport(far.fx, far.fz);
         await h.world.settle();

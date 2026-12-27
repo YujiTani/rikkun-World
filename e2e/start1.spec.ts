@@ -15,10 +15,11 @@ import {
   settleWorld,
   startInfo,
   startNewWorld,
+  openList,
+  selectSeed,
   startState,
   tid,
   toNewScreen,
-  waitExistingChecked,
   waitStarted,
 } from './helpers/start';
 
@@ -27,6 +28,8 @@ import {
  *   通し AC13（はじめから）・AC14（つづきから）・AC11（スタートの あと）、
  *   画面の つなぎ（AC8・AC9 の 画面ぶん。動きの 細かい 決まりは ユニット src/start/*.test.ts）、
  *   AC7 の おぼえ方（画面から）、AC15（設定ファイル）、URL で 始めたとき（窓口 start.info）。
+ * WORLD-1（docs/design/WORLD-1.md §6）で 変わった 所: つづきから は 一覧を 開く・同じ シードでも 新しい 世界（「もう あるよ」と つよさ固定は なくした）・
+ * 数字キーは シードの まどを えらんでから。
  * メニューを 見る テストは URL に ?menu=1（E2E のサーバーは VITE_START_MENU=off なので 付けないと 出ない）。
  * 数・場所は ゲーム（window.__rikkun）に 聞く。スクショは 撮らない（見た目は UI 検査 e2e/ui-gate.spec.ts と オーナー確認）。
  */
@@ -85,9 +88,9 @@ test.describe('START-1 画面の つなぎ（AC8・AC9）', () => {
     await toNewScreen(page);
     const text = noSpace((await tid(page, 'start-new-screen').textContent()) ?? '');
     for (const w of ['あたらしいせかい', 'シード', 'ランダム', 'つよさ', 'やさしい', 'ふつう', 'つよい', 'もどる', 'スタート']) expect(text, w).toContain(w);
-    expect(await startState(page)).toMatchObject({ screen: 'new', seedText: '', strength: 'normal', existing: false });
+    expect(await startState(page)).toMatchObject({ screen: 'new', seedText: '', strength: 'normal', field: 'name' });
     expect([await isPressed(page, 'start-strength-easy'), await isPressed(page, 'start-strength-normal'), await isPressed(page, 'start-strength-hard')]).toEqual([false, true, false]);
-    await expect(tid(page, 'start-existing')).toBeHidden();
+    await selectSeed(page); // WORLD-1: 数字の ボタンは シードの まどの 間だけ
     for (let d = 0; d <= 9; d++) await expect(tid(page, `start-key-${d}`)).toBeVisible();
 
     // 数字キーと 画面の 数字ボタンは 同じ
@@ -212,9 +215,8 @@ test.describe('START-1 通し', () => {
     await tid(page, 'start-weight-light').click();
     await toNewScreen(page);
     await pressDigits(page, '42');
-    await waitExistingChecked(page);
     await tid(page, 'start-strength-easy').click();
-    expect(await startState(page)).toMatchObject({ seedText: '42', strength: 'easy', existing: false });
+    expect(await startState(page)).toMatchObject({ seedText: '42', strength: 'easy' });
 
     // メニューの あいだ キャラの 絵（PNG）は 読まない。顔の絵 face.png だけ
     const menuPngs = reqs.filter((p) => /\/models\/char\/.+\.png$/.test(p) && !p.endsWith('/face.png'));
@@ -269,60 +271,52 @@ test.describe('START-1 通し', () => {
     expect(errors).toEqual([]);
   });
 
-  test('AC14: つづきから の 通し（保存を 読む → つづきから → 同じ シードで はじめから → 空で スタート）', async ({ page }) => {
+  test('AC14: つづきから の 通し（一覧から えらぶ → 同じ シードで はじめから は 新しい 世界 → 空で スタート）', async ({ page }) => {
     // AC13 の あと: 42・やさしい の 世界に しるしを 置いて 保存
     await openMenu(page, '?menu=1');
     await startNewWorld(page, { char: 'boy', weight: 'light', digits: '42', strength: 'easy' });
+    const first = (await startInfo(page)).saveId;
     const flow = await placeMarkAndSave(page);
     expect(await page.evaluate(() => (window as any).__rikkun.save.info().writes)).toBeGreaterThan(0);
 
-    // 読み直す → つづきから が 明るい（seed 42・やさしい）・フォーカス
+    // 読み直す → つづきから が 明るい（せかい 1つ）・フォーカス
     await openMenu(page, '?menu=1');
-    expect(await startState(page)).toMatchObject({ shown: true, screen: 'menu', continue: { seed: 42, strength: 'easy' }, checking: false });
+    expect(await startState(page)).toMatchObject({ shown: true, screen: 'menu', continue: { count: 1 }, checking: false });
     expect(await isDisabled(page, 'start-continue')).toBe(false);
     await expect.poll(() => focusedTestId(page), { message: '調べおわったら フォーカスが つづきから へ 移る' }).toBe('start-continue');
-    // カードの 中に その 世界の シード（§3.1「シード 1234」の 形）と つよさの 印
+    // カードは「せかい 1つ」。シードと つよさは 出さない（WORLD-1 §2.1）
     const cardText = noSpace((await tid(page, 'start-continue').textContent()) ?? '');
     expect(cardText).toContain('つづきから');
-    expect(cardText).toContain('シード42');
+    expect(cardText).toContain('せかい1つ');
+    expect(cardText).not.toContain('シード');
     // 前に えらんだ キャラ・おもさは そのまま
     expect(await startState(page)).toMatchObject({ char: 'boy', weight: 'light' });
     expect(await ls(page, KEY_START)).not.toBeNull();
-    await tid(page, 'start-continue').click();
+    await openList(page);
+    await tid(page, `start-world-${first}`).click();
     await waitStarted(page);
     await settleWorld(page);
     const info = await startInfo(page);
-    expect(info).toMatchObject({ from: 'menu', seed: 42, strength: 'easy' });
+    expect(info).toMatchObject({ from: 'menu', saveId: first, seed: 42, strength: 'easy' });
     expect(await markIsThere(page, flow), '保存の 中身（置いた ブロック 1 つ）').toBe(true);
 
-    // もう一度 読み直して はじめから → 4・2 → 同じ シードの 保存の おしらせ・つよさは やさしい で 押せない
+    // もう一度 読み直して はじめから → 4・2 → つよさは どれも えらべて、スタートすると 新しい 世界
     await openMenu(page, '?menu=1');
     await toNewScreen(page);
     await pressDigits(page, '42');
-    await expect(tid(page, 'start-existing')).toBeVisible();
-    expect(await startState(page)).toMatchObject({ seedText: '42', existing: true, strength: 'easy' });
-    expect(noSpace((await tid(page, 'start-existing').textContent()) ?? ''), '§3.1 の おしらせ').toContain('このシードのせかいはもうあるよ。つづきからあそぶよ');
-    for (const s of ['easy', 'normal', 'hard']) expect(await isDisabled(page, `start-strength-${s}`), s).toBe(true);
-    expect(await isPressed(page, 'start-strength-easy')).toBe(true);
-    // ほかの 数に すると おしらせは きえて つよさは えらべる
-    await tid(page, 'start-key-5').click();
-    await expect(tid(page, 'start-existing')).toBeHidden();
-    expect(await isDisabled(page, 'start-strength-hard')).toBe(false);
-    await tid(page, 'start-key-back').click();
-    await expect(tid(page, 'start-existing')).toBeVisible();
-    // スタート → 同じ 世界（置いた ブロックが ある）
-    await waitExistingChecked(page);
+    expect(await startState(page)).toMatchObject({ seedText: '42', strength: 'normal' });
+    for (const s of ['easy', 'normal', 'hard']) expect(await isDisabled(page, `start-strength-${s}`), s).toBe(false);
     await clickGo(page);
     await waitStarted(page);
     await settleWorld(page);
-    expect(await startInfo(page)).toMatchObject({ seed: 42, strength: 'easy' });
-    expect(await markIsThere(page, flow), '同じ 世界').toBe(true);
+    expect(await startInfo(page)).toMatchObject({ seed: 42, strength: 'normal' });
+    expect((await startInfo(page)).saveId, '同じ シードでも べつの 世界').not.toBe(first);
+    expect(await markIsThere(page, flow), '新しい 世界に しるしは ない').toBe(false);
 
-    // シードを 空に して スタート → 20261012（ふだんの 世界。この ブラウザには vox-main が ないので 新しい 世界）
+    // シードを 空に して スタート → 20261012
     await openMenu(page, '?menu=1');
     await toNewScreen(page);
     expect((await startState(page)).seedText).toBe('');
-    await waitExistingChecked(page);
     await clickGo(page);
     await waitStarted(page);
     expect(await page.evaluate(() => (window as any).__rikkun.world.seed())).toBe(20261012);
@@ -338,7 +332,6 @@ test.describe('START-1 通し', () => {
     expect(href).toContain('menu=1');
     const t0 = navs.length;
     await toNewScreen(page);
-    await waitExistingChecked(page);
     await clickGo(page);
     await waitStarted(page);
 

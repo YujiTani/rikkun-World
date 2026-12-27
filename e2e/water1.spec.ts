@@ -487,7 +487,9 @@ test.describe('WATER-1 水の流れ', () => {
         }
       };
       walk(meta);
-      localStorage.removeItem('rikkun-world-pending'); // 保険の 控えが 書きかえを 上書きしない ように
+      // 保険の 控えが 書きかえを 上書きしない ように（WORLD-1 §4.7: 世界ごとの キー。前の キーも）
+      localStorage.removeItem(`rikkun-world-pending:${sid}`);
+      localStorage.removeItem('rikkun-world-pending');
       await new Promise<void>((ok, ng) => {
         const tx = db.transaction('meta', 'readwrite');
         tx.objectStore('meta').put(meta, sid);

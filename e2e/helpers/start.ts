@@ -1,14 +1,17 @@
 import { expect, type Page } from '@playwright/test';
 
 /**
- * START-1（docs/design/START-1.md §4.7）の E2E が くり返し使う準備。
+ * START-1（docs/design/START-1.md §4.7）・WORLD-1（docs/design/WORLD-1.md §4.9）の E2E が くり返し使う準備。
  * 時間や座標を決め打ちせず、ゲーム（window.__rikkun.start など）に聞く。
  *
- * 画面の決まり（仕様書 §4.7 の data-testid。ここで次のように 読む。開発はこれに合わせる）:
+ * 画面の決まり（START-1 §4.7 と WORLD-1 §4.9 の data-testid。ここで次のように 読む。開発はこれに合わせる）:
  *   start-menu        1 枚目の パネルそのもの（はば 648、画面の まん中）。2 枚目の あいだは 見えない
  *   start-new-screen  2 枚目の パネルそのもの。1 枚目の あいだは 見えない
  *   start-continue / start-new / start-char-girl|boy / start-weight-min|xlight|light|normal|fine
- *   start-seed（まど）/ start-key-0〜9 / start-key-back / start-random / start-existing（おしらせ）
+ *   start-name（なまえの まど）/ start-name-random / start-kana-<ひらがなの字>・dakuten|handakuten|small|space|back|toggle
+ *   start-seed（まど）/ start-key-0〜9 / start-key-back（シードの まどを えらんでいる 間だけ）/ start-random
+ *   start-list-screen / start-world-<saveId> / start-list-back / start-adult / start-export-<saveId> / start-delete-<saveId>
+ *   start-confirm / start-confirm-yes / start-confirm-no
  *   start-strength-easy|normal|hard / start-back / start-go
  *   えらんでいる 方は aria-pressed="true"、押せない 物は disabled 属性
  * メニューの あいだは 世界が ない: `__rikkun.start` だけ ある（`__rikkun.ready` は true に ならない）。
@@ -16,13 +19,28 @@ import { expect, type Page } from '@playwright/test';
 
 export type Strength = 'easy' | 'normal' | 'hard';
 
+export interface StartWorld {
+  saveId: string;
+  seed: number | null;
+  name: string;
+  lastPlayedAt: number | null;
+  playSec: number | null;
+  dama: number | null;
+  thumb: boolean;
+}
+
 export interface StartState {
   shown: boolean;
-  screen: 'menu' | 'new' | null;
-  continue: { seed: number; strength: Strength } | null;
+  screen: 'menu' | 'new' | 'list' | null;
+  continue: { count: number } | null;
   checking: boolean;
   seedText: string;
-  existing: boolean;
+  nameText: string;
+  field: 'name' | 'seed';
+  kana: 'hira' | 'kata';
+  adult: boolean;
+  confirm: 0 | 1 | 2;
+  worlds: StartWorld[];
   strength: Strength;
   char: 'girl' | 'boy' | 'block';
   weight: 'min' | 'xlight' | 'light' | 'normal' | 'fine';
@@ -30,6 +48,8 @@ export interface StartState {
 
 export interface StartInfo {
   from: 'menu' | 'url';
+  saveId: string;
+  name: string;
   seed: number;
   strength: Strength;
   weight: 'min' | 'xlight' | 'light' | 'normal' | 'fine';
@@ -57,30 +77,37 @@ export async function toNewScreen(page: Page): Promise<void> {
   await page.waitForFunction(() => (window as any).__rikkun.start.state().screen === 'new');
 }
 
-/** 2 枚目で 数字ボタンを 順に 押す */
+/** 2 枚目の シードの まどを えらぶ（WORLD-1 §2.3: 開くと なまえの まど。数字の ボタンと 数字キーは シードの まどの 間だけ） */
+export async function selectSeed(page: Page): Promise<void> {
+  await tid(page, 'start-seed').click({ timeout: 10_000 });
+  await page.waitForFunction(() => (window as any).__rikkun.start.state().field === 'seed', null, { timeout: 5_000 });
+}
+
+/** 2 枚目で 数字ボタンを 順に 押す（シードの まどを えらんでから） */
 export async function pressDigits(page: Page, digits: string): Promise<void> {
+  await selectSeed(page);
   for (const d of digits) await tid(page, `start-key-${d}`).click();
 }
 
-/**
- * 入れた 数の 保存を 調べおわるまで 待つ（調べている あいだ スタートは 暗い。仕様 §5）。
- * 暗さは disabled か aria-disabled。どちらも 付けない 作りでも 止まらない（0.5 秒で 先へ）
- */
-export async function waitExistingChecked(page: Page): Promise<void> {
-  await page
-    .waitForFunction(
-      () => {
-        const el = document.querySelector('[data-testid="start-go"]') as HTMLButtonElement | null;
-        return !!el && !el.disabled && el.getAttribute('aria-disabled') !== 'true';
-      },
-      null,
-      { timeout: 5_000 },
-    )
-    .catch(() => undefined);
-  await page.waitForTimeout(300);
+const SMALL: Record<string, string> = { ぁ: 'あ', ぃ: 'い', ぅ: 'う', ぇ: 'え', ぉ: 'お', っ: 'つ', ゃ: 'や', ゅ: 'ゆ', ょ: 'よ', ゎ: 'わ' };
+
+/** なまえを 画面の かなボタンで 入れる（ひらがなで 書く。゛゜・ちいさく・あける も ボタン） */
+export async function typeName(page: Page, name: string): Promise<void> {
+  await tid(page, 'start-name').click({ timeout: 10_000 });
+  for (const c of name) {
+    if (c === ' ') {
+      await tid(page, 'start-kana-space').click();
+      continue;
+    }
+    const [base, mark] = c.normalize('NFD');
+    await tid(page, `start-kana-${SMALL[base!] ?? base}`).click();
+    if (SMALL[base!]) await tid(page, 'start-kana-small').click();
+    if (mark === '\u3099') await tid(page, 'start-kana-dakuten').click();
+    if (mark === '\u309a') await tid(page, 'start-kana-handakuten').click();
+  }
 }
 
-/** スタートを 押す。調べの とちゅうで 押しても（dry で）始まらない 作りなので、メニューが きえるまで 押し直す */
+/** スタートを 押す。メニューが きえるまで 押し直す（すばやく 何度 押しても 世界は 1 つ。WORLD-1 §2.3 の 8） */
 export async function clickGo(page: Page): Promise<void> {
   for (let i = 0; i < 20; i++) {
     const shown = await page.evaluate(() => (window as any).__rikkun.start.state().shown);
@@ -119,9 +146,11 @@ export async function settleWorld(page: Page): Promise<void> {
 export interface NewWorldOptions {
   char?: 'girl' | 'boy';
   weight?: 'min' | 'xlight' | 'light' | 'normal' | 'fine';
+  /** かなボタンで 入れる なまえ（ひらがな。省くと 空 = おまかせ） */
+  name?: string;
   /** 数字ボタンで 入れる 字（省くと 空 = ふだんの シード） */
   digits?: string;
-  /** 省くと ふつう（押さない）。同じ シードの 保存が あると 押せない */
+  /** 省くと ふつう（押さない） */
   strength?: Strength;
   /** スタートの あと、世界が できるまで 待つ（既定 true） */
   wait?: boolean;
@@ -132,8 +161,8 @@ export async function startNewWorld(page: Page, o: NewWorldOptions = {}): Promis
   if (o.char) await tid(page, `start-char-${o.char}`).click();
   if (o.weight) await tid(page, `start-weight-${o.weight}`).click();
   await toNewScreen(page);
+  if (o.name) await typeName(page, o.name);
   if (o.digits) await pressDigits(page, o.digits);
-  await waitExistingChecked(page);
   if (o.strength) await tid(page, `start-strength-${o.strength}`).click();
   await clickGo(page);
   if (o.wait !== false) {
@@ -144,19 +173,19 @@ export async function startNewWorld(page: Page, o: NewWorldOptions = {}): Promis
 
 /**
  * 世界の しるし（空に 浮かぶ ブロック 1 つ）を 置いて、保存を 書かせる。置いた 場所を 返す。
- * 保存の 名前（IndexedDB）は seed ごと。?nosave=1 では 使えない。
+ * dx は しるしを 横に ずらす（べつの 世界の しるしと 見分ける）。?nosave=1 では 使えない。
  */
-export async function placeMarkAndSave(page: Page): Promise<{ x: number; y: number; z: number }> {
-  const at = await page.evaluate(async () => {
+export async function placeMarkAndSave(page: Page, dx = 1): Promise<{ x: number; y: number; z: number }> {
+  const at = await page.evaluate(async (dx) => {
     const h = (window as any).__rikkun;
     const sp = h.world.spawn();
-    const p = { x: Math.floor(sp.x) + 1, y: Math.floor(sp.y) + 6, z: Math.floor(sp.z) + 1 };
+    const p = { x: Math.floor(sp.x) + dx, y: Math.floor(sp.y) + 6, z: Math.floor(sp.z) + 1 };
     const ok = h.world.setBlock(p.x, p.y, p.z, 'log');
     if (!ok) throw new Error('しるしの ブロックを 置けない');
     h.step(2);
     await h.save.now();
     return p;
-  });
+  }, dx);
   return at;
 }
 
@@ -260,4 +289,10 @@ export async function karakasaNumbers(page: Page): Promise<{ m: number; maxHp: n
   const r = await fightKarakasa(page, 0);
   expect(r.m).toBe(1);
   return { m: r.m, maxHp: r.maxHp, attack: r.attack };
+}
+
+/** 1 枚目の「つづきから」を 押して 一覧を 出す（WORLD-1 §2.2） */
+export async function openList(page: Page): Promise<void> {
+  await tid(page, 'start-continue').click();
+  await page.waitForFunction(() => (window as any).__rikkun.start.state().screen === 'list', null, { timeout: 10_000 });
 }
