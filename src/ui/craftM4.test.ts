@@ -53,9 +53,8 @@ function fakeCraft(counts: Record<string, number>) {
   };
 }
 
-describe('M4 のアイテムの絵（24 こ。ブロック 3 つは ブロックの絵）', () => {
-  it('21 こすべて 16x16 で、ふちがあり、ぜんぶちがう絵', () => {
-    expect(M4_ITEMS).toHaveLength(21);
+describe('M4 のアイテムの絵（ブロック 3 つは ブロックの絵）', () => {
+  it('すべて 16x16 で、ふちがあり、ぜんぶちがう絵', () => {
     const seen = new Set<string>();
     for (const it of M4_ITEMS) {
       const p = m4ItemPixels(it);
@@ -64,7 +63,7 @@ describe('M4 のアイテムの絵（24 こ。ブロック 3 つは ブロック
       expect(itemIconPixels(it)).toEqual(p);
       seen.add(JSON.stringify(p));
     }
-    expect(seen.size).toBe(21);
+    expect(seen.size).toBe(M4_ITEMS.length); // 数は 表から（#311。NOPPERA-1 で はやてわらじ が ふえる）
     expect(hammerPixels()).toHaveLength(256);
     expect(clockPixels()).toHaveLength(256);
   });

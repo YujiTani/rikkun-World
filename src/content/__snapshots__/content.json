@@ -4758,6 +4758,29 @@
         }
       ]
     },
+    "hayate_waraji": {
+      "ARMOR_SLOT_OF.hayate_waraji": "legs",
+      "CRAFT_DEFAULTS.armorValue.hayate_waraji": {
+        "ball": 0,
+        "fall": 0,
+        "normal": 0
+      },
+      "ITEM_INFO.hayate_waraji": {
+        "buttons": [
+          "1-9",
+          "right"
+        ],
+        "how": "ダブルクリック か、てに もって みぎクリック で はく。E の そうび の マス に いれても よい",
+        "use": "はくと はやく はしれて、ジャンプ が すこし たかく なる（あし）"
+      },
+      "category": "home",
+      "durabilityClass": "permanent",
+      "maxStack": 1,
+      "name": "はやてわらじ",
+      "placeBlock": null,
+      "rarity": "rare",
+      "recipes": []
+    },
     "haniwa": {
       "DIG_DEFAULTS.hardness.haniwa": 1,
       "DIG_DEFAULTS.harvestLevel.haniwa": 0,
@@ -10913,6 +10936,12 @@
           "chance": 1,
           "item": "waraji",
           "max": 1
+        },
+        {
+          "chance": 0.05,
+          "item": "hayate_waraji",
+          "max": 1,
+          "nushiSure": true
         }
       ],
       "YOKAI_NAME.noppera_tsurutsuru": "つるつるこぞう",

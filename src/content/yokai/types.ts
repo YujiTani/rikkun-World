@@ -12,6 +12,8 @@ export interface DropRow {
   item: ItemId;
   chance: number;
   max: number;
+  /** ヌシを プレイヤーが たおし、表を ひいた 回（4 回）で この 行が 1 つも 出なかったら 1 こ 足す（NOPPERA-1 §4.7） */
+  nushiSure?: boolean;
 }
 
 /** 妖怪ごとの元の数。体力・攻撃力・経験値は、ここと stats.ts の式から 計算する（手で書かない） */

@@ -74,7 +74,7 @@ describe('出方・ごほうび・図鑑まわり（AC24・AC28）', () => {
       for (const v of Object.values(r.yokai)) expect(v, r.kind).toBeGreaterThanOrEqual(0);
     }
   });
-  it('ドロップは わらじ 100% 1 足だけ（はやてわらじは PR2）。ようかいダマは 3〜7', () => {
+  it('ドロップに わらじ 100% 1 足（はやてわらじ の 行は registry.test.ts）。ようかいダマは 3〜7', () => {
     expect(YOKAI_DEFS[KIND].drops).toContainEqual({ item: 'waraji', chance: 1, max: 1 });
     expect(YOKAI_DEFS[KIND].dama).toEqual({ min: 3, max: 7 });
   });

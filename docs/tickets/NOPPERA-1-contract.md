@@ -48,3 +48,34 @@
 ## 後の PR で テストを 足す・直す 所
 - PR2: `content/yokai/registry.test.ts` の drops に はやてわらじ。
 - PR3: `ai/nopperaSpawn.test.ts` の 重み（2・2 が 足される）と 割合は「3 種の 合計が 10%」に 直す。「入らない 場所」は 大わらじの はばで 確かめる。
+
+---
+
+# PR2: はやてわらじ（tester 2026-12-27。仕様 §4.7・§4.8、AC24〜AC28・AC30）
+
+## id と 欄
+| 物 | 名前 |
+|---|---|
+| アイテムの id | `hayate_waraji`。`content/items/ids.ts` の `GADGET_IDS` の **`waraji` の すぐ あと**（持ち物の 順・色分け `ui/itemCategory.ts` の home も わらじの すぐ あと） |
+| 値 | `content/items/misc.ts`。名前 `はやてわらじ`・`maxStack: 1`・`rarity: 'rare'`・`category: 'home'`・`wear: 'permanent'`・`armor` は わらじと 同じ・**recipe なし**・`info.use` = 「はくと はやく はしれて、ジャンプ が すこし たかく なる（あし）」・`zukan`（倍率の 数字は 書かない） |
+| 数 | `gadgetTuning.ts` の `GADGET_TUNING.hayate_waraji.moveMul = 1.15`（倍）。ジャンプは `GADGET_TUNING.waraji.jumpHeight` を 読む（数を 2 つ 作らない） |
+| id の 定数 | `GADGET_ID.hayateWaraji` |
+| 落とし物 | `content/yokai/noppera_tsurutsuru.ts` の drops に `{ item: 'hayate_waraji', chance: 0.05, max: 1, nushiSure: true }`（わらじの 行の あと） |
+| `DropRow`（`content/yokai/types.ts`） | `nushiSure?: boolean` を 足す = ヌシを プレイヤーが たおし、表を ひいた 回（4 回）で その行が 1 つも 出なかったら 1 こ 足す。`yokai/ai/defeat.ts` は この 欄を 読む（id を 直書きしない） |
+| 宝箱 | `world/gen/mineChest.ts` の `EXCLUDED` に 理由つきで 足す（理由に「のっぺら小僧が 落とす物」。入れると 今までの 宝箱の 当たり方が かわる）。たからばこも 同じ `rollChest` |
+
+## 窓口（速さ）
+- `legend/defs.ts` に `moveMulOf(settings, held: ItemId | null, legs: ItemId | null): number` = 手に 持つ 物の `legendMoveMulOf` と、足の 装備の 倍率の **大きい ほう**（かけない）。
+- `duo/p2Legend.ts` の `p2SpeedMul(parryMul, legendMul, settings, held, legs, bowMul)`。**`legs` と `bowMul` は 省けない**（2P の 渡し忘れを 型で 落とす）。`duoPlay.ts` は `p2.armor.equipped('legs')` と 2P の 弓の `l.tools.bow().motion().speedMul` を 渡す。
+- **2P の 弓（PO 決定。1P と 2P は 同じ）**: `duoPlay.ts` も 弓の `speedMul` と `jumpLocked` を 掛ける（1P の `step.ts` と 同じ）。`p2Legend.ts` に `p2JumpLocked(parry, legend, hammer, bow): boolean`（4 つの どれかが true。4 つとも 省けない）を 足し、`duoPlay.ts` の `m.jumpLocked` は これを 使う。
+- **2P の 刀（実装で 足した PO 決定）**: 2P も 刀の `blade.motion()` を 掛ける（刀を ふる 間は 歩けず とべない。1P と 同じ）。2P の 遊びが 変わるので PR の 説明に 書く。
+- 1P の `game/step.ts` は `legendMoveMulOf` の 所を `moveMulOf(w2, held, armor.equipped('legs'))` に する。弓・パリィ・わざの 倍率とは 今までどおり かけ算。
+- アイコン: `ui/buffSources.ts`・`buffIconsModel.ts` で、足の 装備でも speed を 出す。同じ `speed` は 1 つ。手の 物の 倍率の ほうが 大きければ `item` は 手の 物、足だけなら `hayate_waraji`。`buffsOf(held, legs, src)` と `createBuffSources(w2, baseJump)` の 呼び方は テストが 使う ので かえない（`BuffSources` の 中の 形は 自由）。
+
+## 絵（アート）
+`art/icons32/hayate_waraji.png`（32×32）→ `python3 art/ICON-32/pack.py`、16×16 の 絵 `ui/itemArtM4.ts`（わらじと ちがう 絵）、手に 持つ 形 `camera/heldTools.ts`。
+
+## テスト
+`content/items/hayateWaraji.test.ts`（登録・絵・宝箱）・`player/hayateWaraji.test.ts`（速さ・2P）・`ui/hayateBuffs.test.ts`（アイコン）・`yokai/ai/nopperaHayate.test.ts`（落とし方）・`duo/p2BowMotion.test.ts`（2P の 弓・つなぎ込み）・`e2e/noppera1.spec.ts` の AC30。
+開発で いっしょに 直す（更新する 写し。`npx vitest run -u src/content` で 更新して 差分を 読む。テストが 落ちて 教える）: `content/__snapshots__/content.json` と、`snapshotExtra` 側の `drops.json`・`order.json`・`settings.json`・`ids.json`。
+
