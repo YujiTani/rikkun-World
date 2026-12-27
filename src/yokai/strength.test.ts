@@ -114,6 +114,7 @@ describe('BAL-A AC6: たおす回数 56 こ（WEAPON-4 で 切り上げの 3 行
       nurikabe: [2, 2],
       tako_hachimaki: [10, 20], // からかさ と 同じ
       noppera_tsurutsuru: [10, 20], // NOPPERA-1（速さの 例外は content/yokai/noppera.test.ts）
+      ittan_momen: [5, 20], // MOMEN-1（やられる 回数の 例外は content/yokai/ittan_momen.test.ts）
     };
     for (const k of KINDS) {
       const a = yokaiStrength(k).attack;

@@ -20,12 +20,13 @@ describe('妖怪の大きさ（AC2）', () => {
     rokurokubi: { w: 1.1, h: 2.9 },
     tako_hachimaki: { w: 1.06, h: 1.7 }, // TAKO-1: 足を たらした とき（箱 24。足が たれても 足もとの 下に 出ない ように 0.3 持ち上げ）
     noppera_tsurutsuru: { w: NaN, h: 1.08 }, // NOPPERA-1: 背の高さだけ（はば・爪の 張り出しは 見本 v2 の 形）
+    ittan_momen: { w: NaN, h: NaN }, // MOMEN-1: 長い 布（仕様は「約」の 数）。見た目は オーナー確認
   };
   for (const id of YOKAI_ORDER) {
     it(`${id} は表の大きさ ±0.05`, () => {
       const y = createYokai(id);
       if (!Number.isNaN(expected[id]!.w)) expect(Math.abs(y.size.width - expected[id]!.w)).toBeLessThanOrEqual(0.05);
-      expect(Math.abs(y.size.height - expected[id]!.h)).toBeLessThanOrEqual(0.05);
+      if (!Number.isNaN(expected[id]!.h)) expect(Math.abs(y.size.height - expected[id]!.h)).toBeLessThanOrEqual(0.05);
     });
   }
   it('ちょうちんは浮いていて、下のはしが y=0.5±0.1', () => {
@@ -108,7 +109,7 @@ describe('動き（AC4）', () => {
   });
   it('こうげきの長さ: 1.2 / 0.8 / 4.0 / 1.6 秒（つるつるこぞう 2.8 秒）', () => {
     const lens: Record<string, number> = { karakasa: 1.2, chochin: 0.8, nurikabe: 4.0, rokurokubi: 1.6, tako_hachimaki: 0.8, noppera_tsurutsuru: 2.8 };
-    for (const id of YOKAI_ORDER) {
+    for (const id of MODEL_ATTACKERS) {
       const y = createYokai(id);
       y.attack();
       run(y, lens[id]! - 0.05);
@@ -168,6 +169,12 @@ describe('ドット絵', () => {
   });
 });
 
+/**
+ * model の 当たりで 攻撃する 妖怪（下の 長さ・当たりの 箱の 確かめの 対象）。
+ * MOMEN-1: いったんもめん の 合図・突進の 時間と 当たりは ai/soar の 係が 持つ（SOAR_TUNING。確かめは ai/momen.test.ts）
+ */
+const MODEL_ATTACKERS = YOKAI_ORDER.filter((id) => id !== ('ittan_momen' as string));
+
 /** 攻撃を始めてから当たり判定が出るまでのステップ数 */
 function stepsToHit(y: YokaiBase): number {
   const n = y.hitCount;
@@ -182,14 +189,14 @@ function stepsToHit(y: YokaiBase): number {
 
 describe('攻撃（AC4〜AC7）', () => {
   it('AC4: 当たりまで からかさ・ちょうちん・ろくろくびは 30、ぬりかべは 90、つるつるこぞうは 36 ステップ', () => {
-    for (const id of YOKAI_ORDER) {
+    for (const id of MODEL_ATTACKERS) {
       const steps = stepsToHit(createYokai(id));
       const want = id === 'nurikabe' ? 90 : id === 'tako_hachimaki' ? 18 : id === 'noppera_tsurutsuru' ? 36 : 30; // TAKO-1: ぺちんは 0.3 秒
       expect(Math.abs(steps - want)).toBeLessThanOrEqual(1);
     }
   });
   it('攻撃の段階: 合図 → 当たり → すき。強さの表とそろう', () => {
-    for (const id of YOKAI_ORDER) {
+    for (const id of MODEL_ATTACKERS) {
       const y = createYokai(id);
       y.attack();
       y.update(STEP);
@@ -211,7 +218,7 @@ describe('攻撃（AC4〜AC7）', () => {
       tako_hachimaki: [1, 1, 1],
       noppera_tsurutsuru: [1.6, NaN, YOKAI_STATS.noppera_tsurutsuru?.reach], // NOPPERA-1: はば 1.6・前は motion.reach（高さは きめて いない）
     };
-    for (const id of YOKAI_ORDER) {
+    for (const id of MODEL_ATTACKERS) {
       const y = createYokai(id);
       stepsToHit(y);
       const b = y.lastHitBox!;

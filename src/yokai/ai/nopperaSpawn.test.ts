@@ -90,7 +90,9 @@ describe('AC19: どこの国でも 10%', () => {
 describe('AC20: くじに 外れた ときは 今と 同じ', () => {
   it('実装の 前に とった 出現の 列（__fixtures__/noppera-before.json）と、場所・向き・二つ名が 全部 同じ。種類も 外れた 回は 同じ', async () => {
     const before = (await import('./__fixtures__/noppera-before.json')).default as Spawned[];
-    const now = collect(auto(), before.length);
+    const r = auto();
+    r.m.config.yokaiWeights.ittan_momen = 0; // MOMEN-1: この 列は 一反木綿の くじが なかった ときの もの（くじの 外れ・当たりの 回は momenSpawn.test.ts）
+    const now = collect(r, before.length);
     expect(now.map((s) => [s.title, ...s.at])).toEqual(before.map((s) => [s.title, ...s.at]));
     expect(now.map((s, i) => (s.kind === KIND ? before[i]!.kind : s.kind))).toEqual(before.map((s) => s.kind));
     expect(now.filter((s) => s.kind === KIND).length, 'この 列の 中で くじに 当たる').toBeGreaterThan(0);
