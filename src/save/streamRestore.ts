@@ -119,7 +119,7 @@ export async function openStoredKeys(o: Pick<RestoreOptions, 'db' | 'store' | 's
 export async function openWorldKeys(o: Pick<RestoreOptions, 'db' | 'store' | 'seed' | 'saveId' | 'reset' | 'signal'>): Promise<StreamRestore> {
   const r = await openStoredKeys(o);
   const { db, store, saveId, seed } = o;
-  if (!db || !store || r.readOnly || r.meta === null || !needsTerrainRenew(r.meta)) return r;
+  if (!db || !store || o.signal?.aborted || r.readOnly || r.meta === null || !needsTerrainRenew(r.meta)) return r;
   try {
     const renewed = renewTerrainMeta(r.meta);
     await db.replaceAll(saveId, [], renewed.meta);

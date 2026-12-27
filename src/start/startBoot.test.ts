@@ -1,5 +1,5 @@
 // WORLD-1 AC14・AC20（画面の 側）: 起動で えらんだ 物を 返す つなぎ目。画面（DOM）は にせ物。
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { WorldRow, WorldShelf } from '../save/worldTypes';
 import { createStartBoot, type BootOptions } from './startBoot';
 import type { StartModel } from './startModel';
@@ -11,9 +11,10 @@ const row: WorldRow = { saveId: 'vox-w-a', seed: 42, name: 'しろ', lastPlayedA
 
 function setup(search: string) {
   const calls: string[] = [];
+  const thumbs: Array<() => void> = [];
   const shelf: WorldShelf = {
     list: async () => (calls.push('list'), [row]),
-    thumb: async () => null,
+    thumb: () => new Promise((ok) => thumbs.push(() => ok(new Blob(['x'], { type: 'image/jpeg' })))),
     remove: async () => true,
     exportFile: async () => true,
   };
@@ -32,7 +33,7 @@ function setup(search: string) {
     sound: () => {},
     readSeed: () => (search.includes('seed=7') ? 7 : 20261012),
   };
-  return { boot, o, calls, model: () => model, closed: () => closed };
+  return { boot, o, calls, thumbs, model: () => model, closed: () => closed };
 }
 const info = { strength: 'normal', microR: 0, ring: { load: 0 } as never, shadowBuilt: false } as const;
 
@@ -85,5 +86,22 @@ describe('メニューで 始める', () => {
     t.model().press('go');
     expect((await again).world).toMatchObject({ kind: 'new', saveId: 'vox-w-new' });
     expect(t.closed()).toBe(0);
+  });
+});
+
+describe('後始末', () => {
+  it('close の あとに 届いた 絵は URL を 作らない', async () => {
+    const made = vi.spyOn(URL, 'createObjectURL');
+    const t = setup('?menu=1');
+    const p = t.boot.run(t.o);
+    await flush();
+    t.model().press('continue');
+    t.model().press('world:vox-w-a');
+    (await p).close();
+    for (const give of t.thumbs) give();
+    await flush();
+    expect(t.thumbs.length).toBeGreaterThan(0);
+    expect(made).not.toHaveBeenCalled();
+    made.mockRestore();
   });
 });

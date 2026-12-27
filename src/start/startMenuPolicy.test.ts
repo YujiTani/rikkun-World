@@ -3,7 +3,7 @@
 //   shouldShowStartMenu(search: string, envStartMenu: string | undefined): boolean
 //   search = location.search（'' か '?a=1&b=2'）、envStartMenu = import.meta.env.VITE_START_MENU
 import { describe, expect, it } from 'vitest';
-import { shouldShowStartMenu } from './startMenuPolicy';
+import { isHeldEnter, shouldShowStartMenu } from './startMenuPolicy';
 
 describe('AC1 メニューを 出すか（URL × 環境変数）', () => {
   it('URL に なにも ない → 出す', () => {
@@ -43,5 +43,13 @@ describe('AC1 メニューを 出すか（URL × 環境変数）', () => {
     expect(shouldShowStartMenu('', '')).toBe(true);
     expect(shouldShowStartMenu('', 'on')).toBe(true);
     expect(shouldShowStartMenu('?seed=3', 'on')).toBe(true);
+  });
+});
+
+describe('WORLD-1: 押しっぱなしの Enter は すてる（どの 画面でも）', () => {
+  it('くりかえしの Enter だけ', () => {
+    expect(isHeldEnter('Enter', true)).toBe(true);
+    expect(isHeldEnter('Enter', false)).toBe(false);
+    expect(isHeldEnter('Backspace', true)).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 // START-1: スタートメニューの 画面（HTML。仕様 §3）。動きは startModel.ts。ここは 描いて、押された ものを 渡すだけ。
 // 漢字は 使わない（ひらがな・カタカナ・数字・絵文字）ので ruby() は いらない。
 import './startMenu.css';
+import { isHeldEnter } from './startMenuPolicy';
 import { WEIGHTS, type Weight } from './gfxPref';
 import { mountListView } from './listView';
 import { mountNewView } from './newView';
@@ -123,10 +124,14 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
       e.preventDefault();
       e.stopPropagation();
     };
+    if (isHeldEnter(e.key, e.repeat)) {
+      handled();
+      return;
+    }
     if (st.screen === 'list') {
       if (!LIST_KEYS.includes(e.key)) return;
       handled();
-      if (e.key !== 'Enter' || !e.repeat) model().key(e.key, e.shiftKey);
+      model().key(e.key, e.shiftKey);
       return;
     }
     if (e.key === 'Enter') {

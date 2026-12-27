@@ -110,6 +110,8 @@ export function createStartBoot(mount: (model: () => StartModel) => StartMenuVie
   let infoRest: WorldSetup | null = null;
   let choose: ((c: StartChoice) => void) | null = null;
   const urls: string[] = [];
+  /** メニューを 消した（あとから 届く 絵の URL は 作らない。片づける 人が いない） */
+  let closed = false;
 
   const snapshot = (m: StartModel): StartHookState => {
     const s = m.state();
@@ -142,6 +144,7 @@ export function createStartBoot(mount: (model: () => StartModel) => StartMenuVie
   };
 
   function close(): void {
+    closed = true;
     if (model) {
       last = { ...snapshot(model), shown: false, screen: null };
       model = null;
@@ -180,6 +183,7 @@ export function createStartBoot(mount: (model: () => StartModel) => StartMenuVie
       begin: (c) => choose?.(c),
       onChange: () => view?.render(),
       thumbUrl: (blob) => {
+        if (closed) return '';
         const url = URL.createObjectURL(blob);
         urls.push(url);
         return url;

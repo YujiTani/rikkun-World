@@ -24,9 +24,12 @@ export function createSaveNotice(parent: HTMLElement, o: { sound: () => void; on
     b.textContent = 'ファイルに かきだす';
     b.addEventListener('click', (e) => {
       e.stopPropagation(); // あそびは 始めない
+      b.blur(); // フォーカスを のこさない（歩く キーが すぐ きく）
       o.onExport?.();
     });
-    b.addEventListener('keydown', (e) => e.stopPropagation()); // Enter は ゲームに わたさない
+    b.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') e.stopPropagation(); // ボタンを 押す キーだけ ゲームに わたさない
+    });
     box.appendChild(b);
   }
   parent.appendChild(box);

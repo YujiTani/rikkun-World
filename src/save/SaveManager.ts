@@ -123,12 +123,18 @@ export class SaveManager {
   async snapshot(unsaved: readonly UnsavedColumn[] = []): Promise<SaveSnapshot> {
     const db = this.d.db;
     if (!db) throw new Error('ほぞんする ばしょが ありません');
-    await this.idle();
-    const stored = await db.readAll(this.saveId);
+    while (this.inFlight > 0) await this.chain;
+    // ここから 同じ コマで: 保存の 読みは この後の 自動保存より 先に ならべ、まだ 書けて いない 列は 今 読む
+    const read = this.chain.then(() => db.readAll(this.saveId));
+    this.chain = read.then(
+      () => {},
+      () => {},
+    );
+    const now = snapshotSave({ stored: read.then((s) => s.chunks), meta: this.currentMeta(true), world: this.d.world, overrides: this.d.saveOverrides?.() ?? [], unsaved });
+    const [stored, built] = await Promise.all([read, now]);
     // 新しい 版の 保存などを 読まずに いる ときは、保存の 中身を そのまま 出す
     if (this.restored.readOnly && this.restored.meta === null && stored.meta !== null) return { meta: stored.meta, chunks: stored.chunks };
-    const meta = this.currentMeta(true);
-    return snapshotSave({ stored: stored.chunks, meta, world: this.d.world, overrides: this.d.saveOverrides?.() ?? [], unsaved });
+    return built;
   }
 
   /** 時刻と tick まで 入れた 今の meta */

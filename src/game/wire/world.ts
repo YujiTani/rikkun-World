@@ -20,10 +20,9 @@ import { BgmPlayer } from '../../fx/bgm/BgmPlayer';
 import { BgmSceneTracker } from '../../fx/bgm/scene';
 import { createAudioPersistence } from '../../ui/soundSettingsModel';
 import { parseSaveOptions, compressionAvailable, openIdb, requestPersist, shouldReset } from '../../save';
-import { canReadWorld, openWorld, seedOfStored } from '../../save/openWorld';
-import { saveIdFor } from '../../save/saveId';
+import { openChosenWorld } from '../../save/openWorld';
 import { createWorldShelf, newSaveId } from '../../save/worlds';
-import { MemoryBackend, type PersistBackend } from '../../save/backend';
+import { MemoryBackend } from '../../save/backend';
 import { setRing } from '../../world/stream/ring';
 import { createWorldInfo } from '../../world/gen/worldInfo';
 import { bindFarmShafts } from '../../world/gen/farmPlacement';
@@ -115,24 +114,29 @@ export async function wireBoot() {
     sound: (name) => (name === 'dry' ? playWeapon(fxSound, 'dry') : playCraft(fxSound, name)), // tab・sparkle = 作る音、dry = ゆみの ぽよん
     readSeed,
   });
-  let idb: PersistBackend | null = await idbOpening;
-  // WORLD-1 §5: えらんだ 世界が 読めなければ 一覧へ もどる。前からの 世界の シードは 本体の meta が 正しい（一覧で 分からない 世界も ある）
-  let storedSeed: number | null = null;
-  while (startPlan.world?.kind === 'continue') {
-    const { saveId } = startPlan.world;
-    if (await canReadWorld(idb, saveId, true, SAVE_BOOT_TIMEOUT_MS)) storedSeed = await seedOfStored(idb, saveId, SAVE_BOOT_TIMEOUT_MS);
-    if (storedSeed !== null) {
-      saveLastSeed(store, storedSeed);
-      break;
-    }
-    startPlan = await startBoot.failed(saveId);
-  }
+  const db = await idbOpening;
+  if (db) requestPersist();
+  // 保存（VOX-F）: 起動で読むのは meta と 列のキーの一覧だけ（列の中身は いるときに 1 列ずつ。VOX-D D1）。
+  // WORLD-1 §5: 一覧から えらんだ 世界が 読めなければ、世界を 作らずに 一覧へ もどる（メニューは まだ 開いて いる）
+  const chosen = await openChosenWorld({
+    db,
+    store,
+    plan: startPlan,
+    failed: (saveId) => startBoot.failed(saveId),
+    reset: shouldReset(saveOptions.reset, import.meta.env.DEV), // 公開したゲームの ?reset=1 は 何もしない（#169）
+    timeoutMs: SAVE_BOOT_TIMEOUT_MS,
+  });
+  const { saveId, seed, opened } = chosen;
+  startPlan = chosen.plan;
   const pick = startPlan.world;
+  if (pick?.kind === 'continue') saveLastSeed(store, seed);
+  const idb = opened.db;
+  const { restored } = opened;
+  const newWorldName = pick?.kind === 'new' ? pick.name : '';
 
   // 世界: 入れ物（空）→ 列は ChunkStream が プレイヤーのまわりから 近い順に 読みこむ・捨てる（VOX-D）
   const world = new ArrayVoxelWorld({ x: 0, z: 0 });
   world.edgeClosedBelow = SEA_Y - 8; // 読みこんでいない列の横は、海ゆかより下は ふさがっているとみなす（地下の「見えない」印）
-  const seed = storedSeed ?? startPlan.seed;
   installMicroCountries(world, seed);
   // WATER-1: 水の 流れ(setBlock の フックを つなぐ。毎ステップ step.ts が update、列の 読みこみ・手放しは StreamHost が知らせる)
   // MAGMA-SPAWN: 自然の 滝の ある 生成の 列だけ わきどころを さがす
@@ -140,24 +144,6 @@ export async function wireBoot() {
   const water = createWaterSystem({ world, tick: () => game.tick, seed, springsIn });
   let shafts: ShaftWorld | undefined; // 保存を 読んだ あとで 作る〔island は それを あとから 聞く〕
   const island = createWorldInfo(seed, world, () => shafts);
-  // 保存（VOX-F）: IndexedDB から さわった列を 世界に入れる。描画の前に（光が 最初から 正しくなるように）
-  // 前の世界（'main'・'seed-N'）とは別の名前。前の世界は読まず、消さない（VOX-B）
-  const saveId = pick?.saveId ?? saveIdFor(seed);
-  if (idb) requestPersist();
-  // 起動で読むのは meta と 列のキーの一覧だけ（列の中身は いるときに 1 列ずつ。VOX-D D1）
-  const opened = await openWorld({
-    db: idb,
-    store,
-    seed,
-    saveId,
-    // 公開したゲームの ?reset=1 は 何もしない（#169）。メニューで えらんだ 世界にも 効かせない
-    reset: !pick && shouldReset(saveOptions.reset, import.meta.env.DEV),
-    mustExist: pick?.kind === 'continue',
-    timeoutMs: SAVE_BOOT_TIMEOUT_MS,
-  });
-  idb = opened.db;
-  const { restored } = opened;
-  const newWorldName = pick?.kind === 'new' ? pick.name : '';
   // MINE-1C: 1 つの 世界に ShaftWorld は 1 つだけ。openStoredKeys が 計画ずみの ものを 引く〔古い 列の 一覧と はじまりの 坑道の 場所つき〕。生成・先読み・実績・surface・置きものが みんな これを 見る
   if (new URLSearchParams(location.search).get('mine') === '0') setShaftsOn(false); // くらべ用: 坑道を 作らない（性能ループ。§4.9。保存も しない）
   shafts = shaftWorldFor(seed, restored.oldCols, restored.shaftStart);

@@ -21,7 +21,8 @@ export interface SaveSnapshot {
 }
 
 export async function snapshotSave(o: {
-  stored: readonly StoredChunk[];
+  /** 保存ずみの 列（読んで いる 途中で よい） */
+  stored: Promise<readonly StoredChunk[]>;
   meta: StoredMeta;
   world: SaveTracking;
   overrides: readonly SaveBlockOverride[];
@@ -36,7 +37,8 @@ export async function snapshotSave(o: {
   } finally {
     o.world.requeueSaveDirty(taken);
   }
-  const chunks = new Map(o.stored.map((c) => [colKey(c.cx, c.cz), c]));
+  // ここまでは 呼ばれた コマの うちに すむ（await より 前）
+  const chunks = new Map((await o.stored).map((c) => [colKey(c.cx, c.cz), c]));
   for (const c of await Promise.all([...o.unsaved, ...dirty].map((r) => packColumn(r.cx, r.cz, r.raw, SAVE_GEN, r.h, r.v)))) chunks.set(colKey(c.cx, c.cz), c);
   return { meta: o.meta, chunks: [...chunks.values()] };
 }
