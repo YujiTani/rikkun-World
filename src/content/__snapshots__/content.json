@@ -10877,6 +10877,135 @@
           "speed": 3.3000000000000003
         }
       }
+    },
+    "noppera_tsurutsuru": {
+      "ATTACK_DAMAGE.noppera_tsurutsuru": 2,
+      "KIND_AI.noppera_tsurutsuru": {
+        "eyeHeight": 0.8,
+        "flies": false,
+        "height": 1.08,
+        "marksHeight": 1.55,
+        "radius": 0.35,
+        "stepUp": 1,
+        "turnDegPerSec": 360
+      },
+      "SENSE.kinds.noppera_tsurutsuru": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
+      "VARIANT.noppera_tsurutsuru": {
+        "2": {
+          "1473664": 4610228,
+          "2401696": 6980320,
+          "16172101": 15265535
+        },
+        "3": {
+          "1473664": 6634638,
+          "2401696": 9264312,
+          "16172101": 16767050
+        }
+      },
+      "WEIGHTS.noppera_tsurutsuru": 1,
+      "XP.noppera_tsurutsuru": 3,
+      "YOKAI_DROPS.noppera_tsurutsuru": [
+        {
+          "chance": 1,
+          "item": "waraji",
+          "max": 1
+        }
+      ],
+      "YOKAI_NAME.noppera_tsurutsuru": "つるつるこぞう",
+      "YOKAI_STATS.noppera_tsurutsuru": {
+        "attackSeconds": 2.8,
+        "avoidsWater": true,
+        "cooldownSeconds": 1.5,
+        "hitSeconds": 0.6,
+        "hp": 8,
+        "reach": 1.8,
+        "speed": 4.4
+      },
+      "countryWeights": {
+        "hana": 0,
+        "harappa": 0,
+        "iwayama": 0,
+        "kappa": 0,
+        "momiji": 0,
+        "mori": 0,
+        "ookina": 0,
+        "sunahama": 0,
+        "susuki": 0,
+        "take": 0,
+        "tengu": 0,
+        "yuki": 0
+      },
+      "strength": {
+        "easy": {
+          "attack": 1,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 4,
+          "speedMul": 1,
+          "strength": 1,
+          "xp": 3
+        },
+        "hard": {
+          "attack": 3,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 12,
+          "speedMul": 1,
+          "strength": 1,
+          "xp": 3
+        },
+        "normal": {
+          "attack": 2,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 8,
+          "speedMul": 1,
+          "strength": 1,
+          "xp": 3
+        }
+      },
+      "titles": {
+        "none": {
+          "attackSeconds": 2.8,
+          "avoidsWater": true,
+          "cooldownSeconds": 1.5,
+          "hitSeconds": 0.6,
+          "hp": 8,
+          "reach": 1.8,
+          "speed": 4.4
+        },
+        "nushi": {
+          "attackSeconds": 2.8,
+          "avoidsWater": true,
+          "cooldownSeconds": 1.5,
+          "hitSeconds": 0.6,
+          "hp": 8,
+          "reach": 1.8,
+          "speed": 5.28
+        },
+        "oyabun": {
+          "attackSeconds": 2.8,
+          "avoidsWater": true,
+          "cooldownSeconds": 1.5,
+          "hitSeconds": 0.6,
+          "hp": 8,
+          "reach": 1.8,
+          "speed": 4.4
+        },
+        "taisho": {
+          "attackSeconds": 2.8,
+          "avoidsWater": true,
+          "cooldownSeconds": 1.5,
+          "hitSeconds": 0.6,
+          "hp": 8,
+          "reach": 1.8,
+          "speed": 4.840000000000001
+        }
+      }
     }
   },
   "levelConfig": {

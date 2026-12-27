@@ -1,3 +1,4 @@
+import { YOKAI_DEFS } from '../content/yokai/registry';
 import type { YokaiKind, YokaiTitle } from '../contracts';
 import { hashInts } from '../world/gen/random';
 import { damaForAchievement } from './achieveDama';
@@ -12,11 +13,11 @@ import { DAMA, DAMA_HOUR } from './damaTuning';
 type Who = 1 | 2;
 
 // ---------------------------------------------------------------- 数（表から 計算。入れものに 触らない 関数）
-/** ふつうの 妖怪 1 ひきの 数。二つ名つきは 表の 数。同じ (シード, 妖怪の 番号) なら いつも 同じ。場所の 倍率には よらない */
-export function damaForYokai(seed: number, id: number, title: YokaiTitle): number {
+/** ふつうの 妖怪 1 ひきの 数。range = その 妖怪の はば（書いて いない 妖怪は DAMA.normal）。二つ名つきは 表の 数。同じ (シード, 妖怪の 番号) なら いつも 同じ。場所の 倍率には よらない */
+export function damaForYokai(seed: number, id: number, title: YokaiTitle, range: { min: number; max: number } = DAMA.normal): number {
   if (title !== 'none') return DAMA.title[title];
-  const span = DAMA.normal.max - DAMA.normal.min + 1;
-  return DAMA.normal.min + (hashInts(seed ^ DAMA.seedSalt, id, 1) % span);
+  const span = range.max - range.min + 1;
+  return range.min + (hashInts(seed ^ DAMA.seedSalt, id, 1) % span);
 }
 
 export function damaForGashadokuro(): number {
@@ -218,7 +219,7 @@ export class DamaService {
   /** 妖怪を プレイヤーが たおした。1 回でも 当てた 人 ぜんいんが 同じ 数 もらう。だれも 当てて いなければ 0 */
   fromYokai(info: YokaiDamaInfo): number {
     if (!info.hit1 && !info.hit2) return 0;
-    const n = damaForYokai(this.seed, info.id, info.title);
+    const n = damaForYokai(this.seed, info.id, info.title, YOKAI_DEFS[info.kind].dama);
     this.giveTo(info.hit1, info.hit2, n);
     return n;
   }

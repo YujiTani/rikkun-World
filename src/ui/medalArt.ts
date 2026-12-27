@@ -110,6 +110,10 @@ function build(kind: MarkKind): Pixels {
       c.rect(3, 10, 2, 5, C.red).rect(6, 10, 2, 5, C.red).rect(9, 10, 2, 5, C.red).rect(12, 10, 1, 5, C.red);
       c.rect(3, 14, 2, 1, C.white).rect(9, 14, 2, 1, C.white);
       break;
+    case 'noppera_tsurutsuru': // つるつるこぞう: 顔の ない まるい あたま ＋ 青い じんべえ ＋ 赤い つめ
+      c.disc(8, 6, 5, C.sand).rect(6, 2, 2, 2, C.white).rect(4, 11, 8, 4, C.blue).rect(4, 13, 8, 1, C.yellow);
+      c.rect(1, 9, 3, 2, C.sand).rect(12, 9, 3, 2, C.sand).rect(1, 11, 1, 3, C.red).rect(3, 11, 1, 3, C.red).rect(12, 11, 1, 3, C.red).rect(14, 11, 1, 3, C.red);
+      break;
     case 'heart':
       c.map(
         ['..XXX...XXX....', '.XXXXX.XXXXX...', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', '.XXXXXXXXXXX...', '..XXXXXXXXX....', '...XXXXXXX.....', '....XXXXX......', '.....XXX.......', '......X........'],
