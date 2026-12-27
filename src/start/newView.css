@@ -1,0 +1,36 @@
+/* WORLD-1: はじめから の 画面（仕様 §3.1。高さ 860 以上は 828、未満は 658） */
+.sm-panel.sm-new{padding:24px}
+.sm-new .sm-head{margin-bottom:16px}
+.sm-line{display:flex;align-items:center;gap:12px;height:72px;flex:none}
+.sm-new .sm-lab{width:72px}
+.sm-field{box-sizing:border-box;height:72px;padding:0 16px;border:2px solid var(--rk-accent,#ffc83d);border-radius:var(--rk-r-m,14px);
+  background:var(--rk-bg-800,#1a2132);color:var(--rk-text,#fff);font:inherit;font-size:32px;white-space:nowrap}
+.sm-field.on{outline:4px solid var(--rk-info,#4fc3f7);outline-offset:2px}
+.sm-name{width:384px}
+.sm-name::placeholder{color:var(--rk-text-sub,#aeb8d0);opacity:1}
+.sm-btn.sm-dice{width:120px}
+.sm-seed{width:240px;font-variant-numeric:tabular-nums;cursor:pointer}
+.sm-seed.ph{color:var(--rk-text-sub,#aeb8d0)}
+.sm-keys{flex:none;margin:8px 0 0 84px;display:grid;grid-template-columns:repeat(10,48px);grid-auto-rows:48px;gap:4px;height:308px;align-content:start}
+.sm-keys[hidden]{display:none}
+.sm-btn.sm-k{min-height:0;height:100%;padding:0;border-radius:var(--rk-r-m,14px)}
+.sm-btn.sm-wide{grid-column:span 2;font-size:20px}
+.sm-l-seed{margin-top:16px}
+.sm-note{flex:none;display:flex;align-items:center;gap:8px;height:40px;margin-top:4px;font-size:20px;white-space:nowrap}
+.sm-l-str{gap:8px;margin-top:8px}
+.sm-l-str .sm-btn{flex:1 1 auto;padding:0 8px}
+.sm-star{font-size:20px;letter-spacing:-2px;color:var(--rk-accent,#ffc83d)}
+.sm-btn[aria-pressed='true'] .sm-star{color:var(--rk-ink,#141414)}
+.sm-new .sm-actions{margin-top:20px;flex:none}
+@media (max-height:859px){
+  .sm-panel.sm-new{padding:16px 24px}
+  .sm-new .sm-head{height:36px;line-height:36px;margin-bottom:8px}
+  .sm-l-name,.sm-l-seed,.sm-l-str,.sm-field{height:56px}
+  .sm-l-str .sm-btn,.sm-l-seed .sm-btn,.sm-l-name .sm-btn{min-height:56px}
+  .sm-keys{margin-top:6px;grid-auto-rows:44px;height:284px}
+  .sm-l-seed{margin-top:8px}
+  .sm-note{height:24px}
+  .sm-l-str{margin-top:4px}
+  .sm-new .sm-actions{margin-top:12px;height:72px}
+  .sm-new .sm-actions .sm-btn{height:72px}
+}

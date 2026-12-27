@@ -27,13 +27,11 @@
 .sm-card{height:112px;font-size:32px;justify-content:space-between;padding:0 24px}
 .sm-card .l,.sm-card .r{display:flex;align-items:center;gap:8px}
 .sm-card .r{font-size:24px}
-.sm-card .sm-mk{width:28px;height:28px}
 .sm-begin{height:96px;font-size:32px}
 .sm-ico{font-size:32px;line-height:1;min-width:32px;text-align:center}
 .sm-row{display:flex;align-items:center;gap:12px;height:72px}
 .sm-lab{min-width:72px;flex:none;white-space:nowrap;letter-spacing:-1px}
 .sm-face{width:40px;height:40px;object-fit:contain;image-rendering:auto}
-.sm-mk{width:20px;height:20px;image-rendering:pixelated;margin-right:-2px}
 .sm-btn[data-g="w"],.sm-btn[data-g="s"]{padding:0 12px;gap:8px}
 /* GFX-1: おもさは 5 つ。1 行に 入れるので ✦ を 上に ならべ、長い 名前は ことばの 区切りで 2 行に 分ける（字は 16px） */
 .sm-row:has([data-g="w"]){gap:8px}
@@ -41,13 +39,6 @@
 .sm-wl{font-size:16px;line-height:1.1}
 .sm-w{font-size:20px;letter-spacing:0}
 .sm-btn[data-g="w"] .sm-w{font-size:16px;line-height:1.1}
-.sm-seed{box-sizing:border-box;width:240px;height:72px;line-height:68px;border:2px solid var(--rk-accent,#ffc83d);border-radius:var(--rk-r-m,16px);
-  background:var(--rk-bg-800,#1a2132);text-align:center;font-size:32px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.sm-seed.ph{color:#ffffff66}
-.sm-pad{margin-left:84px;display:grid;grid-template-columns:repeat(6,64px);gap:8px}
-.sm-key{width:64px;min-height:64px;padding:0;border-radius:var(--rk-r-m,16px)}
-.sm-notice{height:40px;display:flex;align-items:center;gap:8px;font-size:20px;white-space:nowrap}
-.sm-notice[hidden]{display:flex;visibility:hidden}
 .sm-actions{display:flex;gap:24px;height:96px;align-items:stretch}
 .sm-actions .sm-main{flex:1;height:96px;font-size:32px}
 .sm-actions .back{width:148px;flex:none;height:96px;border-radius:var(--rk-r-m,16px)}
