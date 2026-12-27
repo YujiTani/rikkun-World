@@ -33,6 +33,7 @@ const T: Record<YokaiId, Record<2 | 3, Record<number, number>>> = {
   },
   // NOPPERA-1: 色は アートが 見本 v2 の あとで きめる ので 登録表から 読む（形に ぬられて いるか を 下で 見る）
   noppera_tsurutsuru: YOKAI_DEFS.noppera_tsurutsuru?.colors ?? { 2: {}, 3: {} },
+  yuki_jijii: YOKAI_DEFS.yuki_jijii?.colors ?? { 2: {}, 3: {} },
 };
 const KINDS = Object.keys(T) as YokaiId[];
 

@@ -19,7 +19,7 @@ import { YOKAI_DEFS, mapKinds, yokaiAchievementNames, yokaiAi, yokaiBasis, yokai
 
 interface Expect {
   name: string;
-  basis: { target: number; attack: number; xp: number; projectile: boolean; frontOnly: boolean };
+  basis: { target: number; attack: number; xp: number; projectile: boolean; frontOnly: boolean; ranged?: boolean };
   motion: { hitSeconds: number; attackSeconds: number; reach: number; speed: number; cooldownSeconds: number; avoidsWater: boolean };
   ai: { stepUp: number; radius: number; height: number; eyeHeight: number; turnDegPerSec: number; marksHeight: number; flies: boolean };
   sense: { sight: number; giveUp: number; shinobi: boolean };
@@ -118,6 +118,23 @@ const EXPECT: Record<YokaiKind, Expect> = {
     head: YOKAI_DEFS.noppera_tsurutsuru?.head,
     base: 0, // 国の表には 足さない（どこの国でも の 表 = yokai/everywhere.ts）
   },
+  // YUKI-1 PR1（docs/design/YUKI-1.md §4.1）。色・頭の印・目の高さ・向きの速さ・まるの高さは 形に 合わせて きめる ので 登録表から 読む
+  yuki_jijii: {
+    name: 'ゆきじじい',
+    basis: { target: 9, attack: 3, xp: 27, projectile: false, frontOnly: false, ranged: true },
+    motion: { hitSeconds: 1.0, attackSeconds: 3.2, reach: 2.2, speed: 1.2, cooldownSeconds: 0.8, avoidsWater: true },
+    ai: {
+      stepUp: 1, radius: 0.6, height: 1.8, flies: false,
+      eyeHeight: YOKAI_DEFS.yuki_jijii?.ai.eyeHeight,
+      turnDegPerSec: YOKAI_DEFS.yuki_jijii?.ai.turnDegPerSec,
+      marksHeight: YOKAI_DEFS.yuki_jijii?.ai.marksHeight,
+    },
+    sense: { sight: 18, giveUp: 24, shinobi: true },
+    drops: [], // PR4 で 足す
+    colors: YOKAI_DEFS.yuki_jijii?.colors,
+    head: YOKAI_DEFS.yuki_jijii?.head,
+    base: 0,
+  },
 };
 
 const dropsOf = (e: Expect) => e.drops.map(([item, chance, max]) => ({ item, chance, max }));
@@ -132,7 +149,7 @@ describe('登録表（妖怪）', () => {
 
   it('見せ方は これまでの表と 同じ値（名前・元の数・動き・AI・感知・ドロップ・色・頭の印・国の土台・実績）', () => {
     expect(yokaiNames()).toEqual(pickOf((e) => e.name));
-    expect(yokaiBasis()).toEqual(pickOf((e) => e.basis));
+    expect(yokaiBasis()).toEqual(pickOf((e) => ({ ...e.basis, ranged: e.basis.ranged ?? false })));
     expect(yokaiMotion()).toEqual(pickOf((e) => e.motion));
     expect(yokaiAi()).toEqual(pickOf((e) => e.ai));
     expect(yokaiSense()).toEqual(pickOf((e) => e.sense));
@@ -157,8 +174,8 @@ describe('登録表（妖怪）', () => {
       expect(ATTACK_DAMAGE[k], k).toBe(yokaiStrength(k).attack);
     }
     // 強さ（体力の 式の 結果。からかさ = 8 が 物さし。値は これまでの ゲームの もの）
-    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8, noppera_tsurutsuru: 8 });
-    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2, noppera_tsurutsuru: 2 });
+    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8, noppera_tsurutsuru: 8, yuki_jijii: 24 });
+    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2, noppera_tsurutsuru: 2, yuki_jijii: 3 });
   });
 
   it('SENSE.kinds は 登録表の 複製（main.ts が その場で 書きかえても 登録表は かわらない）', () => {
@@ -185,12 +202,13 @@ describe('登録表（妖怪）', () => {
   it('抽選の順 YOKAI_DRAW_ORDER・見本の並び YOKAI_ORDER に 全種類が 1 回ずつ（抽選の順は 乱数の 結果を きめるので 今のまま）', () => {
     expect([...YOKAI_DRAW_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
     expect([...YOKAI_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
-    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki', 'noppera_tsurutsuru']); // TAKO-1・NOPPERA-1: うしろに 足す
-    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru']);
+    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki', 'noppera_tsurutsuru', 'yuki_jijii']); // TAKO-1・NOPPERA-1・YUKI-1: うしろに 足す
+    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru', 'yuki_jijii']);
   });
 
   it('どの妖怪も どこかの国で 重み > 0 か、どこの国でも の 表に ある（足し忘れて 一度も 出ない 妖怪を 作らない）', () => {
-    for (const k of YOKAI_IDS) {
+    // YUKI-1: 雪の 2 人は PR3 まで 自動で 出さない（PR3 で 「どこの国でも」の 割合を 見る 形に 直す）
+    for (const k of YOKAI_IDS.filter((x) => x !== 'yuki_jijii')) {
       const everywhere = (EVERYWHERE_SPAWN.weights[k] ?? 0) > 0;
       expect(everywhere || COUNTRY_TABLE.some((r) => (r.yokai[k] ?? 0) > 0), `${k} が どの国にも 出ない`).toBe(true);
     }
@@ -228,6 +246,7 @@ describe('登録表（妖怪）', () => {
       rokurokubi: { ...none, longNeck: true },
       tako_hachimaki: { ...none, swims: true },
       noppera_tsurutsuru: { ...none, circles: true },
+      yuki_jijii: none,
     });
   });
 });
