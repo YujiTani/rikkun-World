@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shellGeometry, shellMaterial } from './focusShell';
 import type { YokaiKind, YokaiTitle } from '../contracts';
 import { buildNickMarks, createNushiFlames, updateNushiFlames, type NickMarkKind, type NickMarks } from './nickMarks';
 
@@ -96,6 +97,8 @@ export function makeBlinkRows(
 /** 箱の形は大きさごとに使いまわす */
 /** ねらわれたときの ふちどり: 黄色（--rk-accent に近い）・裏面だけ・ライトなし・点滅なし */
 const FOCUS_MAT = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.BackSide, fog: false });
+/** 箱で ない 形の ふちどり（focusShell.ts） */
+const FOCUS_SHELL_MAT = shellMaterial(FOCUS_MAT);
 const FOCUS_TMP = new THREE.Vector3();
 const FOCUS_MIN_DIM = 0.05;
 /** ふちの太さ（ブロック何こ分）: 距離 × 0.010 を、細すぎ・太すぎにならない範囲に */
@@ -222,7 +225,7 @@ export abstract class YokaiBase {
 
   private parts: Part[] = [];
   private readonly flatMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  private readonly focusHulls: { hull: THREE.Mesh; src: THREE.Mesh; w: number; h: number; d: number; center: THREE.Vector3 }[] = [];
+  private readonly focusHulls: { hull: THREE.Mesh; src: THREE.Mesh; w: number; h: number; d: number }[] = [];
   private _focused = false;
   private silhouetteOn = false;
   private flashOn = false;
@@ -260,28 +263,24 @@ export abstract class YokaiBase {
   /** 各箱の子として作る。子なので 首・手足・傘の動きにそのまま付いてくる。新しい妖怪にも finish() で自動で付く */
   private buildFocusHulls(): void {
     for (const p of this.parts) {
-      const g = p.mesh.geometry as THREE.BufferGeometry & { parameters?: { width?: number; height: number; depth: number } };
+      const g = p.mesh.geometry as THREE.BufferGeometry & { parameters?: { width: number; height: number; depth: number } };
       const q = g.parameters;
-      let w = q?.width;
-      let h = q?.height;
-      let d = q?.depth;
-      // 箱で ない 形（registerPart）は 外わくで。まん中が ずれて いるので ふくらませる ときに もどす
-      const center = new THREE.Vector3();
+      // 箱で ない 形（registerPart）は 面の 向きに そって ふくらませる（focusShell.ts）
       if (!q) {
-        g.computeBoundingBox();
-        const size = g.boundingBox!.getSize(new THREE.Vector3());
-        g.boundingBox!.getCenter(center);
-        w = size.x;
-        h = size.y;
-        d = size.z;
+        const shell = new THREE.Mesh(shellGeometry(g), FOCUS_SHELL_MAT);
+        shell.visible = false;
+        shell.userData.focusHull = true;
+        p.mesh.add(shell);
+        this.focusHulls.push({ hull: shell, src: p.mesh, w: 0, h: 0, d: 0 });
+        continue;
       }
       // 顔の板のような うすい箱には付けない（ふくらませると 大きくなりすぎる）
-      if (w === undefined || Math.min(w, h!, d!) < FOCUS_MIN_DIM) continue;
+      if (Math.min(q.width, q.height, q.depth) < FOCUS_MIN_DIM) continue;
       const hull = new THREE.Mesh(g, FOCUS_MAT);
       hull.visible = false;
       hull.userData.focusHull = true;
       p.mesh.add(hull);
-      this.focusHulls.push({ hull, src: p.mesh, w, h: h!, d: d!, center });
+      this.focusHulls.push({ hull, src: p.mesh, w: q.width, h: q.height, d: q.depth });
     }
   }
 
@@ -307,9 +306,13 @@ export abstract class YokaiBase {
     const wd = Math.min(FOCUS_MAX_W, Math.max(FOCUS_MIN_W, dist * FOCUS_PER_DIST));
     for (const e of this.focusHulls) {
       e.src.getWorldScale(FOCUS_TMP);
-      const k = (2 * wd) / Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
+      const scale = Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
+      if (e.hull.morphTargetInfluences) {
+        e.hull.morphTargetInfluences[0] = wd / scale;
+        continue;
+      }
+      const k = (2 * wd) / scale;
       e.hull.scale.set(1 + k / e.w, 1 + k / e.h, 1 + k / e.d);
-      e.hull.position.set((-e.center.x * k) / e.w, (-e.center.y * k) / e.h, (-e.center.z * k) / e.d);
     }
   }
 
