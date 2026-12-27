@@ -1,0 +1,94 @@
+# YUKI-1: テストと 実装の 約束（PR1 = 雪じじいだけ。designer 2026-12-27）
+
+仕様は `docs/design/YUKI-1.md` 1.2 版。PR1 の 受け入れ基準は AC1〜AC10・AC36・AC37・AC39・AC43・AC44 の 雪じじいの 分。
+まだ コードに ない 名前なので、tester は 書きながら 変えて よい（変えたら ここも 直す）。テストの あとは、developer が 変えたいとき tester に 戻す。
+
+## id と ファイル
+| 物 | 名前 |
+|---|---|
+| 妖怪の id | `yuki_jijii`（PR2: `yuki_onna`） |
+| 値 | `src/content/yokai/yuki_jijii.ts` の `YUKI_JIJII: YokaiDef` |
+| 形 | `src/yokai/models/yuki_jijii.ts`（`createYokai(id)` で 作れる） |
+| わざを えらぶ・進める 係 | `src/yokai/ai/moves.ts`（名前は 目安。chase.ts には 分かれ道だけ） |
+| 氷の 壁の 数 | `src/yokai/ai/iceWallTuning.ts` の `ICE_WALL_TUNING` |
+| 氷の 壁の 係 | `src/yokai/ai/iceWall.ts`（名前は 目安） |
+
+## 並び
+`YOKAI_IDS`・`YOKAI_DRAW_ORDER`・`YOKAI_ORDER` は うしろに 足す（のっぺら小僧の つぎ）。`yokaiWeights` の 既定にも `yuki_jijii: 1`。
+**PR1 では 自動で 出さない**: `country.base: 0`、`EVERYWHERE_SPAWN` にも 入れない（PR3 で 入れる）。
+
+## YokaiDef の 値（`YUKI_JIJII`）
+- `name: 'ゆきじじい'`・`achievement: { name: 'ゆきじじい' }`
+- `basis: { target: 9, attack: 3, xp: 27, ranged: true }`
+- `motion`: `hitSeconds 1.0`・`attackSeconds 3.2`・`reach 2.2`・`speed 1.2`・`cooldownSeconds 0.8`（へいきん。強さの 式だけが 使う）・`avoidsWater true`
+- `ai`: `stepUp 1`・`radius 0.6`・`height 1.8`・`flies false`（目の 高さ・向きを かえる 速さ・印の 高さは 仕様に ない。形に 合わせて 決める。テストで 数を 固定しない）
+- `sense: { sight: 18, giveUp: 24, shinobi: true }`
+- `drops: []`（PR4 で 足す）。`dama` は PR3 で 足す。
+
+## YokaiDef に 足す 欄
+- `basis.ranged?: boolean`（書かない = false）: こわさの 式だけで ×2。**`basis.projectile` は 書かない**（書くと、今の `contact.ts` が ぜんぶの 当たりを 火の玉に する）。`yokaiBasis()` にも 出る。
+- `attackCap?: { normal: number; nushi: number }`（6・8。`normal` は 二つ名なし・おやぶん・たいしょう。書かない = 今の `ATTACK_CAP`）。`yokaiStrength` が、M・二つ名・つよさを かけた あとで 見る。
+- `cooldownSteps?: { min: number; max: number }`（36・60。書かない 妖怪は 今の `cooldownSeconds`）。
+- `moves?`: わざの 表。時間は ステップ、距離は ブロック。書かない 妖怪は 今の 1 つの 攻撃の まま。
+
+```ts
+moves: {
+  staff:    { windup: 60, active: 12, recover: 120, attack: 4, range: { min: 0, max: 2.2 }, hitStep: 60, forward: 2.4, width: 1.2 },
+  snowball: { windup: 63, active: 9,  recover: 120, attack: 3, range: { min: 3, max: 10 }, hitStep: 63, aimLockStep: 42, speed: 7, distance: 10, size: 1.0 },
+  wall:     { windup: 30, active: 12, recover: 60, hitStep: 30 },
+}
+```
+
+- `hitStep` = 攻撃を 始めてから 当たり・投げる・壁が 出る まで。`aimLockStep` = 向きが 決まる ステップ（staff は 始まりで 決まるので 書かない）。
+- `yokaiMoveAttack(kind, move, m?, title?, level?)`（`src/yokai/stats.ts`）= わざの 攻撃力（上限 込み）。仕様 §4.7 の 杖の 表は これで 見る。3 の わざは `yokaiStrength(...).attack` と 同じ。
+- `state` は、壁も ふくめて 合図〜隙の 間 ずっと `'attack'`。
+
+## ICE_WALL_TUNING の キー
+`width 3`・`height 2`・`thickness 0.4`・`forward 1.5`・`lifeSteps 360`・`meltSteps 30`（`lifeSteps` に ふくむ）・`hits 3`・`minColumns 2`・`chance 0.7`・`aimSteps 15`・`selfMinDistance 4`・`cooldownSteps 720`（出してから）・`retrySteps 120`
+
+## 乱数（必須）
+わざ・壁・「次の 攻撃まで」の 乱数は **1 体ずつ べつの 列**（seed と 妖怪の id から 作る）。出現・二つ名・ドロップの 列を 使わない。
+
+## YokaiManagerOptions に 足す 口
+- `bowAim?: (who: 1 | 2) => { origin: Vec3; dir: Vec3 } | null`: 弓を 引いて いる 人の ねらい。引いて いなければ null。口が なければ いつも null。
+- `animalAt?: (x: number, y: number, z: number) => boolean`: その マスに 動物が いるか（壁の 列を 出さない）。口が なければ いつも false。
+
+## 窓口（YokaiManager）
+- `moveInfo(id): { move: 'staff' | 'snowball' | 'wall' | null; phase: 'windup' | 'active' | 'recover' | null; step: number; cool: number; who: 1 | 2 } | null`
+  - `moves` の ない 妖怪・いない id は null。攻撃して いない ときは `move`・`phase` が null・`step` 0。`cool` = 次の 攻撃までの のこり。
+- `attackNow(id, move?)`: `move` を 書くと その わざを 始める（距離・まち時間・きっかけを 見ない）。返す `hitInSteps` は その わざの `hitStep`。`move` を 書かない 妖怪は 今の まま。
+- `iceWalls(): IceWallView[]`
+  - `{ id: number; owner: number; cells: { x: number; y: number; z: number }[]; box: { min: Vec3; max: Vec3 }; faces: 'x' | 'z'; hitsLeft: number; ageSteps: number }`
+  - `cells` は 3 列なら 6 マス、2 列なら 4 マス。`faces` = 向いて いる じく。消えた 壁は 入らない。
+- `iceWallRay(origin, dir, max): { id: number; distance: number } | null`: 線が 当たる いちばん 近い 壁。
+- `iceWallAt(x, y, z): boolean`: その マスに 壁が あるか（ブロックを 置けない・プレイヤーが 通れない の 両方が ここを 読む）。
+- `hitIceWall(id, by): 'crack' | 'broken' | null`
+  - `by: 'hand' | 'pickaxe' | 'arrow' | 'pierce' | 'legend' | 'reflect'`。`hand`（すで・刀・ほかの 道具）・`arrow`・`pierce`（黒龍）は 1 回と 数え、`pickaxe`・`legend`・`reflect` は 1 回で われる。もう ない 壁は null。
+
+## 雪玉
+- 今の 火の玉と 同じ 列に 入れる。`FireballView` に `shot: 'fire' | 'snow'` を 足す。**杖・壁・雪玉の どれでも `shot: 'fire'` は 0 こ**（AC2）。
+- `fireballs()`（数）は 雪玉も 数える。はね返す・ドームで 消える は 今の 口の まま（`reflectFireball`・`onDomeErase`）。
+- 出来事 `fireball`・`fireballEnd` に `shot?: 'fire' | 'snow'` を 足す（省略 = 火の玉）。
+- 当たったときの `combat.damage` の `by` は `'yuki_jijii'`（今は `'chochin'` と 決めうち）、4 つ目は 今と 同じ `'ball'`。パリィに 聞く `by` は `'fireball'`。
+
+## 出来事（YokaiEvent）に 足す 物
+`iceWall`（`{ tick; id; owner; position }`。壁が 出た）・`iceWallHit`（`{ tick; id; hitsLeft; position }`）・`iceWallEnd`（`{ tick; id; why: 'melt' | 'broken'; position }`）。音と かけらの 合図。
+
+## window.__rikkun.yokai（`src/yokai/hook.ts`）
+- `move(id)` = `moveInfo`、`attackNow(id, move?)`、`iceWalls()`、`hitIceWall(id, by)`。
+- 出す ときは 今の `spawn('yuki_jijii', x, y, z, { ai, title, m })`。
+
+## 形（AC36・37）
+`createYokai('yuki_jijii')`: 三角形・描画が ふつう・おやぶん 900・20、たいしょう 956・28、ヌシ 1,004・32 以下。数え方は `noppera_tsurutsuru.test.ts` の `stats` と 同じ。わざの ふえは 雪玉 300・6、杖 230・4、壁 160・4 以下で、おわると ＋0。
+
+## テストの 準備で 直す・気を つける 所
+- すでの 回数 24・やられるまで 7 回（杖 5 回）は、`yuki_jijii` だけの 例外（仕様 §4.1）。ほかの 妖怪の きまりは ゆるめない。
+- `content/yokai/registry.test.ts`: `basis` に `ranged` が 増える。「どこかの 国で 重み > 0」は、PR1 の 間 `yuki_jijii` だけ 外す（PR3 で「どこの国でも」の 割合を 見る 形に 直す）。
+- 出現の 列は 変わらない（自動で 出さない）。今の 出現の fixture は 作りなおさない。
+- 実績の ようかいダマの 表（`dama/achieveDama.ts`。タコはちまきと 同じ 段）・メダルの 絵・`content/__snapshots__/content.json` は、開発で いっしょに 直す。
+- **のっぺら小僧の 実装は、この ツリーに まだ ない**（2026-12-27 に あるのは テストと 約束だけ）。先に 入る 前提。
+
+## 後の PR で 足す 所
+- PR2: `yuki_onna`、わざ `breath`・`icicle`・`freeze`、足が おそい・こおるの 窓口。息が 壁で 止まる こと。
+- PR3: ペアの 相手、かばう（壁の きっかけに 雪女の 分）、のこされた とき（雪じじいが たおれたら 壁が とける AC24）、`EVERYWHERE_SPAWN`、`dama`。
+- PR4: `drops`、ヌシの わざ `bigball`、プレイヤーの 杖の 壁（矢と 体を 通す）。

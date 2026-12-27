@@ -2,16 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { ALLOWED_TEXT, BUTTON_TEXTS, DOLL_LABEL, PAGE_TITLE } from './texts';
 import { COURSE_START_X, FIXED_DT, PreviewController, REVIVE_SECONDS, SPIN_SECONDS, STAIR_X, yokaiX } from './controller';
 import { Chochin } from '../yokai';
-import { COURSE } from '../yokai';
+import { COURSE, YOKAI_ORDER } from '../yokai';
 
 function run(c: PreviewController, seconds: number): void {
   for (let i = 0; i < Math.round(seconds / FIXED_DT); i++) c.update(FIXED_DT);
 }
 
 describe('見本ページ', () => {
-  it('AC1: 妖怪 4 体と人形が左から順に 4 ブロックおきに並ぶ', () => {
+  it('AC1: 妖怪と人形が左から順に 4 ブロックおきに並ぶ', () => {
     const c = new PreviewController();
-    expect(c.yokai.map((y) => y.id)).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki']);
+    expect(c.yokai.map((y) => y.id)).toEqual([...YOKAI_ORDER]);
     expect(c.doll.group.visible).toBe(true);
     const xs = c.anchors.filter((a) => a.kind === 'yokai').map((a) => a.position.x);
     expect(xs[1]! - xs[0]!).toBe(4);
