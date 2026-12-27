@@ -29,6 +29,8 @@ export interface UiRect {
 export interface UiEl {
   /** 目印（tag#id.class） */
   path: string;
+  /** data-testid（なければ 空） */
+  testid: string;
   tag: string;
   classes: string[];
   /** その要素が自分で持つ文字（子の文字は ふくまない） */
@@ -113,6 +115,7 @@ export async function snapshotUi(page: Page, opts: SnapshotOptions = {}): Promis
       const id = el.id ? `#${el.id}` : '';
       out.push({
         path: `${tag}${id}${classes.length ? '.' + classes.join('.') : ''}`,
+        testid: el.getAttribute('data-testid') ?? '',
         tag,
         classes,
         text,

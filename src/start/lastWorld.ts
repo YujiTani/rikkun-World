@@ -1,6 +1,7 @@
 // START-1 §4.1・§4.2: 前に 遊んだ 世界（「つづきから」）と 同じ シードの 保存を 調べる。読むだけ（保存は 消さない・書かない）。
 import { GEN_CONFIG } from '../world/gen/config';
-import { SAVE_ID, type PersistBackend } from '../save/backend';
+import type { PersistBackend } from '../save/backend';
+import { saveIdFor } from '../save/saveId';
 import { isReadableGen } from '../save/SaveManager';
 import { readSavedStrength } from '../yokai/strengthPref';
 import type { StrengthLevel } from '../yokai/stats';
@@ -13,8 +14,7 @@ interface Store {
   setItem(key: string, value: string): void;
 }
 
-/** ふだんの シード → 'vox-main'、ほかは `vox-seed-N`（main.ts の saveId と 同じ） */
-export const saveIdFor = (seed: number): string => (seed === GEN_CONFIG.defaultSeed ? SAVE_ID : `vox-seed-${seed}`);
+export { saveIdFor };
 
 function readStartObject(store: Store | null): Record<string, unknown> {
   try {

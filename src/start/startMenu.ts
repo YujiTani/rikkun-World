@@ -1,47 +1,44 @@
 // START-1: スタートメニューの 画面（HTML。仕様 §3）。動きは startModel.ts。ここは 描いて、押された ものを 渡すだけ。
 // 漢字は 使わない（ひらがな・カタカナ・数字・絵文字）ので ruby() は いらない。
 import './startMenu.css';
-import { markUrl } from '../ui/medalArt';
-import type { StrengthLevel } from '../yokai/stats';
+import { isHeldEnter } from './startMenuPolicy';
 import { WEIGHTS, type Weight } from './gfxPref';
+import { mountListView } from './listView';
+import { mountNewView } from './newView';
 import type { StartButton, StartModel, StartViewState } from './startModel';
+import { formatCount } from './worldFormat';
 
 export interface StartMenuView {
   /** startModel の onChange から 呼ぶ（画面を 合わせる） */
   render(): void;
-  /** まどを 1 回 ゆらす（10 けた目） */
-  shake(): void;
+  /** まどを 1 回 ゆらす（入らない 字・10 けた目） */
+  shake(target: 'name' | 'seed'): void;
   /** 画面を 消す（キーの 受けつけも やめる） */
   close(): void;
 }
 
-const markImgs = (n: number, cls = 'sm-mk'): string =>
-  Array.from({ length: n }, () => `<img class="${cls}" src="${markUrl('karakasa')}" alt="">`).join('');
 const weightMarks = (n: number): string => `<span class="sm-w">${'✦'.repeat(n)}</span>`;
 /** 5 つを 1 行に 入れるので、長い 名前は 2 行に わける */
 /** おもさの 名前（長い 物は ことばの 区切りで 2 行。1 行ずつ 別の span） */
 const WEIGHT_LABEL: Record<Weight, readonly string[]> = { min: ['いちばん', 'かるい'], xlight: ['とても', 'かるい'], light: ['かるい'], normal: ['ふつう'], fine: ['きれい'] };
-const LEVEL_MARKS: Record<StrengthLevel, number> = { easy: 1, normal: 2, hard: 3 };
-const LEVEL_LABEL: Record<StrengthLevel, string> = { easy: 'やさしい', normal: 'ふつう', hard: 'つよい' };
-
-const DIGIT_ORDER = ['1', '2', '3', '4', '5', 'back', '6', '7', '8', '9', '0'] as const;
-
 function faceImg(kind: 'girl' | 'boy'): string {
   // 公開ビルドは 相対パス（GitHub Pages）。読めないときは 絵を 消して 字だけ
   return `<img class="sm-face" src="./models/char/${kind}/face.png" alt="" onerror="this.style.display='none'">`;
 }
 
+/** 画面が 受ける キー（ほかは ブラウザに まかせる） */
+const LIST_KEYS: readonly string[] = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab', 'Escape', 'Enter'];
+
 export function mountStartMenu(model: () => StartModel, parent: HTMLElement = document.body): StartMenuView {
   const root = document.createElement('div');
   root.className = 'sm-root';
   const charRow = model().state().charRow; // ?char=block は キャラの 行を 作らない
-  const keys = DIGIT_ORDER.map((k) => `<button type="button" class="sm-btn sm-key" data-testid="start-key-${k}" data-press="key-${k}">${k === 'back' ? '⌫' : k}</button>`).join('');
   root.innerHTML = `
 <div class="sm-panel" data-testid="start-menu">
   <h1 class="sm-title">りっくんワールド</h1>
   <button type="button" class="sm-btn sm-main sm-card" data-testid="start-continue" data-press="continue" style="margin-top:16px">
     <span class="l"><span class="sm-ico">▶</span><span class="sm-ico">🏠</span><span>つづきから</span></span>
-    <span class="r" data-r><span data-cont-seed>シード</span><span data-cont-marks></span></span>
+    <span class="r" data-r></span>
   </button>
   <button type="button" class="sm-btn sm-begin" data-testid="start-new" data-press="new" style="margin-top:16px">
     <span class="sm-ico">✨</span><span>はじめから</span>
@@ -59,39 +56,17 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
       (w, i) => `<button type="button" class="sm-btn" data-g="w" data-testid="start-weight-${w}" data-press="weight-${w}" aria-pressed="false">${weightMarks(i + 1)}${WEIGHT_LABEL[w].map((t) => `<span class="sm-wl">${t}</span>`).join('')}</button>`,
     ).join('\n    ')}
   </div>
-</div>
-<div class="sm-panel" data-testid="start-new-screen" hidden>
-  <h1 class="sm-head">あたらしい せかい</h1>
-  <div class="sm-row" style="margin-top:16px"><span class="sm-lab">シード</span>
-    <div class="sm-seed ph" data-testid="start-seed" data-seed>20261012</div>
-    <button type="button" class="sm-btn" data-testid="start-random" data-press="random" style="min-width:172px"><span class="sm-ico">🎲</span><span>ランダム</span></button>
-  </div>
-  <div class="sm-pad" style="margin-top:12px">${keys}</div>
-  <div class="sm-notice" data-testid="start-existing" data-existing style="margin-top:8px" hidden><span class="sm-ico" style="font-size:24px;width:auto">🏠</span><span>この シードの せかいは もう あるよ。つづきから あそぶよ</span></div>
-  <div class="sm-row" style="margin-top:16px"><span class="sm-lab">つよさ</span>
-    ${(['easy', 'normal', 'hard'] as const)
-      .map((l) => `<button type="button" class="sm-btn" data-g="s" data-testid="start-strength-${l}" data-press="strength-${l}" aria-pressed="false">${markImgs(LEVEL_MARKS[l])}<span>${LEVEL_LABEL[l]}</span></button>`)
-      .join('')}
-  </div>
-  <div class="sm-actions" style="margin-top:24px">
-    <button type="button" class="sm-btn back" data-testid="start-back" data-press="back"><span class="sm-ico">◀</span><span>もどる</span></button>
-    <button type="button" class="sm-btn sm-main" data-testid="start-go" data-press="go"><span class="sm-ico">▶</span><span>スタート</span></button>
-  </div>
 </div>`;
+  const newView = mountNewView(model, root);
+  const listView = mountListView(model, root);
   parent.appendChild(root);
 
   const q = <T extends HTMLElement>(sel: string): T => root.querySelector<T>(sel)!;
   const p1 = q('[data-testid="start-menu"]');
-  const p2 = q('[data-testid="start-new-screen"]');
   const btn = (id: string): HTMLButtonElement => q<HTMLButtonElement>(`[data-testid="${id}"]`);
-  const seedEl = q('[data-seed]');
-  const noticeEl = q('[data-existing]');
   const contR = q('[data-r]');
-  const contSeed = q('[data-cont-seed]');
-  const contMarks = q('[data-cont-marks]');
   let lastScreen: StartViewState['screen'] | null = null;
   let lastFocus: StartViewState['focus'] | null = null;
-  let lastMarks = '';
   let closed = false;
 
   const setPressed = (id: string, on: boolean): void => btn(id).setAttribute('aria-pressed', String(on));
@@ -100,18 +75,9 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
     if (closed) return;
     const s = model().state();
     p1.hidden = s.screen !== 'menu';
-    p2.hidden = s.screen !== 'new';
-    // 1 枚目
     const cont = btn('start-continue');
     cont.disabled = s.continue === null;
-    if (s.continue) {
-      contSeed.textContent = `シード ${s.continue.seed}`;
-      const marks = `${s.continue.strength}`;
-      if (marks !== lastMarks) {
-        contMarks.innerHTML = markImgs(LEVEL_MARKS[s.continue.strength], 'sm-mk');
-        lastMarks = marks;
-      }
-    }
+    contR.textContent = s.continue ? formatCount(s.continue.count) : '';
     contR.hidden = s.continue === null;
     const nw = btn('start-new');
     nw.classList.toggle('sm-main', s.continue === null);
@@ -121,17 +87,9 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
       setPressed('start-char-boy', s.char === 'boy');
     }
     for (const w of WEIGHTS) setPressed(`start-weight-${w}`, s.weight === w);
-    // 2 枚目
-    seedEl.textContent = s.seedText === '' ? '20261012' : s.seedText;
-    seedEl.classList.toggle('ph', s.seedText === '');
-    noticeEl.hidden = !s.existing;
-    for (const l of ['easy', 'normal', 'hard'] as const) {
-      const b = btn(`start-strength-${l}`);
-      b.setAttribute('aria-pressed', String(s.strength === l));
-      b.disabled = s.strengthLocked;
-    }
-    btn('start-go').setAttribute('aria-disabled', String(s.existingChecking));
-    // キーボードの 選択（フォーカス）
+    newView.render(s);
+    listView.render(s);
+    // 1 枚目の キーボードの 選択（フォーカス）。はじめから・一覧は それぞれの 画面が 合わせる
     if (s.screen !== lastScreen || s.focus !== lastFocus) {
       if (s.screen === 'menu') (s.focus === 'continue' && s.continue ? cont : nw).focus({ preventScroll: true });
       lastScreen = s.screen;
@@ -158,18 +116,37 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
 
   const onKey = (e: KeyboardEvent): void => {
     if (closed || e.ctrlKey || e.metaKey || e.altKey) return;
-    if (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || e.key === 'Escape' || e.key === 'Enter') {
+    // 日本語入力の 変換の とちゅうの キー（Enter・Esc・Backspace も）は 日本語入力の もの
+    if (e.isComposing || e.keyCode === 229) return;
+    const st = model().state();
+    const el = e.target instanceof Element ? e.target : null;
+    const handled = (): void => {
       e.preventDefault();
       e.stopPropagation();
-      // Enter は フォーカスの ある ボタンを 押す（Tab で 移した ときも）。数字・⌫ の ボタンでは スタートの 意味
-      const target = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-press]');
-      const press = target?.dataset.press as StartButton | undefined;
-      if (e.key === 'Enter' && press && !press.startsWith('key-')) {
-        const st = model().state();
+    };
+    if (isHeldEnter(e.key, e.repeat)) {
+      handled();
+      return;
+    }
+    if (st.screen === 'list') {
+      if (!LIST_KEYS.includes(e.key)) return;
+      handled();
+      model().key(e.key, e.shiftKey);
+      return;
+    }
+    if (e.key === 'Enter') {
+      handled();
+      // Enter は フォーカスの ある ボタンを 押す（Tab で 移した ときも）。まどの 中は スタートへ 移るだけ
+      const press = el?.closest<HTMLElement>('[data-press]')?.dataset.press as StartButton | undefined;
+      if (press && press !== 'seed-field') {
         if (st.screen === 'menu' && st.checking) return; // 調べている あいだは Enter が きかない
         model().press(press);
-        return;
-      }
+      } else model().key(e.key);
+    } else if (e.key === 'Escape') {
+      handled();
+      model().key(e.key);
+    } else if ((/^[0-9]$/.test(e.key) || e.key === 'Backspace') && !(el instanceof HTMLInputElement)) {
+      handled();
       model().key(e.key);
     }
   };
@@ -178,11 +155,7 @@ export function mountStartMenu(model: () => StartModel, parent: HTMLElement = do
   render();
   return {
     render,
-    shake() {
-      seedEl.classList.remove('sm-shake');
-      void seedEl.offsetWidth;
-      seedEl.classList.add('sm-shake');
-    },
+    shake: (target) => newView.shake(target),
     close() {
       closed = true;
       window.removeEventListener('keydown', onKey, true);

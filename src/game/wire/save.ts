@@ -15,7 +15,9 @@ import { type FarmPlacement, type ItemId, CROP_KINDS, SEED_ITEM } from '../../co
 import { type StepContext, createAchievementsHook } from '../../achievements';
 import { createStorageHook } from '../../storage/hook';
 import { itemIconPixels } from '../../ui/itemIcon';
-import { SaveManager, stripResetParam, isBodyPlaceable, exportSave, EXPORT_FILE_NAME, importSave, PENDING_KEY } from '../../save';
+import { SaveManager, stripResetParam, isBodyPlaceable, importSave, removePendingOf } from '../../save';
+import { damaOfMeta, WorldRecorder } from '../../save/worldRecord';
+import { wireWorldSave } from './worldSave';
 import { ColumnIO } from '../../save/columnIO';
 import { StreamHost } from '../../world/stream/StreamHost';
 import { PrepCard } from '../../ui/prep';
@@ -52,9 +54,21 @@ export function wireSave(deps: WiredAchievements) {
     countryWatch, animals, deliverAnimalEvents, legendBook, ninjaBook, kodachi, ninjaHave, samuraiBook,
     samuraiHave, farm, saveOptions, island, hud, renderer, frameClock, raiseAboveBlocks, startPoint,
     playOverlay, m7, celebrate, lock, book, screen, inventoryScreen, toItemsTab, house, setTitleReturn, shafts, screenLock,
+    fxSound, strengthLevel, priorInfo, newWorldName,
   } = deps;
   // MINE-1C: ShaftWorld は 世界ごとに 1 つ〔wireBoot が 作り、生成・先読み・実績・surface・置きもの・窓口が みんな 同じ ものを 見る〕
   shafts.warm([spawnPlain()], SHAFT_CONFIG.plan.prepWarmMs); // はじめの 場所の まわりの 区画を じゅんびちゅうに 先に 計画する
+  // WORLD-1: この 世界の 情報（本体と いっしょに 書く）
+  const recorder = new WorldRecorder({
+    saveId,
+    seed,
+    strength: strengthLevel,
+    prior: priorInfo,
+    existed: restored.meta !== null || restored.keys.size > 0,
+    newName: newWorldName,
+    now: () => Date.now(),
+    dama: () => (shared.dama ? shared.dama.count(1) + shared.dama.count(2) : null),
+  });
   // 自動セーブ（?nosave=1 は保存しない、?reset=1 は消してから始める。消すのは開発サーバーだけ）
   const save = new SaveManager({
     world,
@@ -72,6 +86,7 @@ export function wireSave(deps: WiredAchievements) {
     spawn: spawnPlain, // 保存の meta に 書くだけ（スタートへ もどす動きは しない）
     store,
     tick: () => game.tick,
+    worldInfo: () => recorder.info(),
     strength: strengthToWrite,
     settings: screenSettings,
     bags: { serialize: () => combat.serializeBags(), deserialize: (d) => combat.deserializeBags(d) },
@@ -296,18 +311,15 @@ export function wireSave(deps: WiredAchievements) {
     }),
   );
   save.bindPageEvents(window, document);
+  // WORLD-1: 遊んだ 時間・サムネイル・お知らせ・空き容量
+  const { saveHook: worldSaveHook, exportCurrent } = wireWorldSave({
+    shared, game, hud, fxSound, lock, screen, book, combat, saveId, seed, idb, save, recorder, columnIO, worldReady,
+    nosave: saveOptions.nosave,
+  });
   if (idb) {
     // おとな向け: ほぞんを ファイル（.rikkun.gz）に だす・よみこむ（Safari の 7 日消去にそなえる）
     playOverlay.mountAdult({
-      exportSave: async () => {
-        await save.now();
-        const bytes = await exportSave(idb, saveId);
-        const a = document.createElement('a');
-        a.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: 'application/gzip' }));
-        a.download = EXPORT_FILE_NAME;
-        a.click();
-        setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-      },
+      exportSave: exportCurrent,
       importSave: async (file) => {
         await runImport({
           confirm: () => window.confirm('いまの せかいが ファイルの ものに かわります。いいですか？'),
@@ -315,8 +327,9 @@ export function wireSave(deps: WiredAchievements) {
           resumeSave: () => save.resume(),
           idle: () => save.idle(),
           writeFile: async () => {
-            await importSave(idb, saveId, new Uint8Array(await file.arrayBuffer()), seed);
-            store?.removeItem(PENDING_KEY);
+            // 名前・作った 日は 開いて いる 世界の まま（WORLD-1 §4.8）
+            await importSave(idb, saveId, new Uint8Array(await file.arrayBuffer()), seed, (meta) => ({ ...recorder.info(), dama: damaOfMeta(meta) }));
+            if (store) removePendingOf(store, saveId);
           },
           leaveDuo: (reason) => shared.leaveDuo(reason), // 2P の 持ち物は 保存に 書かない（ファイルの p2 を のこす。COOP-1 AC72）
           reload: reloadPage,
@@ -325,7 +338,7 @@ export function wireSave(deps: WiredAchievements) {
       },
     });
   }
-  return { save, host, worldReady, streamFrame, farmVisual, trackOldFarmSeeds, shafts };
+  return { save, host, worldReady, streamFrame, farmVisual, trackOldFarmSeeds, shafts, worldSaveHook };
 }
 
 type WiredSave = WiredAchievements & ReturnType<typeof wireSave>;
@@ -457,7 +470,7 @@ export function wireLoop(deps: WiredFrame) {
     shared, game, rig, overlay, frameClock, host, streamFrame, controller, renderer, world, blobShadow,
     lock, screen, parry, tools, craft, log, inventoryScreen, inventory, pickupLog, armor, storage,
     achievements, pageModel, syncPages, celebrate, dig, actionHint, yokaiFocus, combat, store, weighted,
-    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan, worldReady,
+    startBoot, strengthLevel, timeSettings, time, playOverlay, startPlan, worldReady, seed,
   } = deps;
   // ヒットストップで 世界が 止まっている 間も カメラの ゆれだけは 動く
   game.onFrozenUpdate((dt) => rig.updateFrozen(dt));
@@ -550,7 +563,7 @@ export function wireLoop(deps: WiredFrame) {
   const lockHook = createLockHook(lock);
   const combatHook = createCombatHook(combat);
   const shadowStart = weighted.shadow;
-  startBoot.setInfo({ strength: strengthLevel, microR: weighted.microR, ring: weighted.ring, shadowBuilt: shadowStart.build });
+  startBoot.setInfo({ seed, strength: strengthLevel, microR: weighted.microR, ring: weighted.ring, shadowBuilt: shadowStart.build });
   const { setShadow, isOn } = wireShadow({
     game,
     start: shadowStart,
