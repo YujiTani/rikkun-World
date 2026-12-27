@@ -10,7 +10,7 @@ export { CENTER, FEET, flatWorld } from './nopperaTestKit';
 export const KIND = 'yuki_jijii' as const;
 export const OX = 40.25;
 
-export interface Hit {
+interface Hit {
   amount: number;
   by: YokaiKind;
   kind: DamageKind | undefined;

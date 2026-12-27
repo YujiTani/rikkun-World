@@ -60,6 +60,13 @@
 
 **回りこむ 妖怪（NOPPERA-1。のっぺら小僧の なかま）**: id は `content/yokai/ids.ts` の `CIRCLING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない）。`<kind>.ts` に `traits.circles: true` と `circle`（`strike` = 攻撃の わざ、`hitBox` = 体の 当たりの 箱。ブロック）を 書く。3 つの そろいは `yokai/traits.test.ts` が 確かめる。攻撃を 始める 距離と 当たる 前の 長さは `motion.reach` の 1 か所。まわり方の 数は `yokai/ai/circleTuning.ts`（3 種 共通）。新しい わざは `types.ts` の `YokaiCircle.strike` に しゅるいを 足す。形の 土台は `yokai/models/nopperaBase.ts`。
 
+**わざの 表を 持つ 妖怪（YUKI-1。ゆきじじい = 見本。杖・雪玉・氷の 壁）**: 上の 4 か所に 加えて、次を 書く。
+1. `<kind>.ts` の `moves`（`staff`・`snowball`・`wall` の 3 つ とも。区間と 当たりの 数は ステップ、距離は ブロック。型は `types.ts` の `YokaiMoves`）。いっしょに `attackCap`（攻撃力の 上限）・`cooldownSteps`（次の 攻撃まで）・`basis.ranged`（こわさの 式で とびどうぐ 扱い。当たりは 火の玉に ならない）も 要れば 書く。`moves` が あると `ai/moves.ts` が わざ えらび・向き・壁の きっかけを 受け持つ（id で 分ける 所は ない）。
+2. `yokai/ai/chase.ts` の switch は ゆきじじいの `case` に 種類を 並べる（近づいて わざを 始める 動きは 共通）。
+3. 形（`yokai/models/<kind>.ts`）は `setMove(name)` を 上書きして、次の `attack()` の 動きを わざごとに 分ける。箱で ない 面の 形は `registerPart` で 登録する（白く 光る・ふちどりは `yokai/focusShell.ts`）。手本は `yuki_jijii.ts`・`yuki_jijiiShape.ts`・`yuki_jijiiPose.ts`。
+4. 氷の 壁の 数（大きさ・寿命・たたく 回数・きっかけ）は `yokai/ai/iceWallTuning.ts` の 1 か所（種類ごとでは なく 共通）。壁に 当たる 道具を 足す ときは `combat/iceWallStrike.ts` を 通す。
+5. 3 つと ちがう わざを 持たせる ときは、`types.ts` の `YokaiMoves`・`ai/moves.ts` の `YokaiMoveName` と その switch（`never` で 書き忘れは 型エラー）を 広げる。
+
 **ようかいダマの こ数を かえる**: `<kind>.ts` の `dama: { min, max }`（二つ名なしの とき。書かない = `dama/damaTuning.ts` の `DAMA.normal`）。
 
 **およぐ 妖怪（TAKO-1。タコはちまき）**: `traits.swims` の 印と `swim`（およぐ・すみ・ぺちん・けむり・画面の 暗さの 数。ぜんぶ `<kind>.ts` 1 か所）を 書く。動きは `yokai/ai/swim.ts`・水の 見方は `yokai/ai/swimTerrain.ts`、水の 列の わき方の 上限は `yokai/ai/config.ts` の `takoHachimakiMax`（陸の くじには 入らない = `countryPick.ts`）。すなはまで 多めに するのは `countryTable.ts` の `emphasis(...)` に 種類を 足す。
