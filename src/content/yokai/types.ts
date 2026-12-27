@@ -26,6 +26,10 @@ export interface YokaiBasis {
   projectile?: boolean;
   /** 前にしか攻撃しないか（書かない = false） */
   frontOnly?: boolean;
+  /** 遠くから 飛んできて 当てるか（書かない = false）。こわさの式で ×2（MOMEN-1。projectile の たまは 飛ばさない） */
+  fromFar?: boolean;
+  /** ふだんは 刀が とどかないか（書かない = false）。こわさの式で ×2（MOMEN-1） */
+  outOfReach?: boolean;
 }
 
 /** 動きの数（体力 hp は 強さの式で 計算して YokaiStats に 入れる） */
@@ -98,6 +102,8 @@ export interface YokaiTraits {
   swims?: boolean;
   /** まっすぐ 来ないで まわりを 大きく まわってから とびこむ（NOPPERA-1。ai/circle.ts。数は circleTuning.ts と YokaiDef の circle） */
   circles?: boolean;
+  /** 高い 所を まわって、空から 突進する（MOMEN-1。ai/soar.ts。数は ai/soarTuning.ts） */
+  soars?: boolean;
   /** 夜でも 暗くしない「光る」体の色（もとの色。色ちがいの段階の色は 自動でそろう）（ちょうちんの 胴） */
   glowColors?: readonly number[];
 }
@@ -202,6 +208,10 @@ export interface YokaiDef {
   swim?: YokaiSwim;
   /** 回りこみの あとの わざの 数（traits.circles の 妖怪だけ） */
   circle?: YokaiCircle;
+  /** 二つ名の 速さの 倍率を 1 に する（書かない = 二つ名の 表の とおり） */
+  titleSpeedFixed?: boolean;
+  /** 攻撃力の 上限（体力。M・二つ名・つよさを ぜんぶ かけた あとで 見る）。normal = ふつう〜たいしょう。書かない = stats.ts の ATTACK_CAP */
+  attackCap?: { normal: number; nushi: number };
   /** 二つ名なしの ときに 落とす ようかいダマ（こ。min〜max を 同じ わりあいで）。書かない = dama/damaTuning.ts の DAMA.normal */
   dama?: { min: number; max: number };
 }

@@ -1,4 +1,5 @@
 import { CHOCHIN } from './chochin';
+import { ITTAN_MOMEN } from './ittan_momen';
 import { YOKAI_IDS, type YokaiKind } from './ids';
 import { KARAKASA } from './karakasa';
 import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
@@ -25,6 +26,7 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   rokurokubi: ROKUROKUBI,
   tako_hachimaki: TAKO_HACHIMAKI,
   noppera_tsurutsuru: NOPPERA_TSURUTSURU,
+  ittan_momen: ITTAN_MOMEN,
 };
 
 /** 全種類（ids.ts の 順）から { 種類: 値 } を 作る（全件そろう） */
@@ -45,7 +47,15 @@ export function yokaiNames(): Record<YokaiKind, string> {
 export function yokaiBasis(): Record<YokaiKind, Required<YokaiBasis>> {
   return mapKinds((k) => {
     const b = YOKAI_DEFS[k].basis;
-    return { target: b.target, attack: b.attack, xp: b.xp, projectile: b.projectile ?? false, frontOnly: b.frontOnly ?? false };
+    return {
+      target: b.target,
+      attack: b.attack,
+      xp: b.xp,
+      projectile: b.projectile ?? false,
+      frontOnly: b.frontOnly ?? false,
+      fromFar: b.fromFar ?? false,
+      outOfReach: b.outOfReach ?? false,
+    };
   });
 }
 
@@ -104,6 +114,7 @@ export function yokaiTraits(): Record<YokaiKind, Required<YokaiTraits>> {
       longNeck: t.longNeck ?? false,
       swims: t.swims ?? false,
       circles: t.circles ?? false,
+      soars: t.soars ?? false,
       glowColors: t.glowColors ?? [],
     };
   });

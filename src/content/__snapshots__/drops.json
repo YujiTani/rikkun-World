@@ -108,6 +108,13 @@
         "max": 2
       }
     ],
+    "ittan_momen": [
+      {
+        "chance": 0.7,
+        "item": "cloth",
+        "max": 3
+      }
+    ],
     "karakasa": [
       {
         "chance": 0.7,

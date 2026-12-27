@@ -1,6 +1,7 @@
 import type { YokaiKind } from '../../contracts';
 import type { YokaiBase } from '../common';
 import { Chochin } from './chochin';
+import { IttanMomen } from './ittan_momen';
 import { Karakasa } from './karakasa';
 import { NopperaTsurutsuru } from './noppera_tsurutsuru';
 import { Nurikabe } from './nurikabe';
@@ -15,4 +16,5 @@ export const YOKAI_MODELS = {
   rokurokubi: () => new Rokurokubi(),
   tako_hachimaki: () => new TakoHachimaki(),
   noppera_tsurutsuru: () => new NopperaTsurutsuru(),
+  ittan_momen: () => new IttanMomen(),
 } satisfies Record<YokaiKind, () => YokaiBase>;

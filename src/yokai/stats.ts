@@ -1,4 +1,4 @@
-import { mapKinds, yokaiBasis, yokaiMotion, yokaiNames } from '../content/yokai/registry';
+import { YOKAI_DEFS, mapKinds, yokaiBasis, yokaiMotion, yokaiNames } from '../content/yokai/registry';
 import type { YokaiMotion } from '../content/yokai/types';
 import type { YokaiKind, YokaiTitle } from '../contracts';
 import { TITLE_RULES } from './title';
@@ -29,6 +29,10 @@ export const FEAR_RULES = {
   longGapSeconds: 4.8,
   longGapMul: 0.5,
   frontOnlyMul: 0.5,
+  /** 遠くから 飛んできて 当てる（MOMEN-1） */
+  fromFar: 2,
+  /** ふだんは 刀が とどかない（MOMEN-1） */
+  outOfReach: 2,
   /** 合図（攻撃を始めてから当たるまで）がこの秒数以上 → ×1/2 */
   longWindupSeconds: 1.5,
   longWindupMul: 0.5,
@@ -80,27 +84,36 @@ export function yokaiStrength(kind: YokaiKind, m = 1, title: YokaiTitle = 'none'
   const t = TITLE_RULES[title];
   let fear = b.attack / STRENGTH_SCALE.attack;
   if (b.projectile) fear *= FEAR_RULES.projectile;
+  if (b.fromFar) fear *= FEAR_RULES.fromFar;
+  if (b.outOfReach) fear *= FEAR_RULES.outOfReach;
   if (mo.attackSeconds + mo.cooldownSeconds >= FEAR_RULES.longGapSeconds - 1e-9) fear *= FEAR_RULES.longGapMul;
   if (b.frontOnly) fear *= FEAR_RULES.frontOnlyMul;
   if (mo.hitSeconds >= FEAR_RULES.longWindupSeconds) fear *= FEAR_RULES.longWindupMul;
   const baseHp = ceilEps((STRENGTH_SCALE.hp * b.target) / fear);
   const mul = STRENGTH_MUL[level];
-  const attack = Math.max(1, Math.min(ATTACK_CAP, ceilEps(b.attack * (1 + (m - 1) * ATTACK_M_RATE) * mul.attack) + t.attackAdd));
+  const def = YOKAI_DEFS[kind];
+  const cap = def.attackCap ? def.attackCap[title === 'nushi' ? 'nushi' : 'normal'] : ATTACK_CAP;
+  const attack = Math.max(1, Math.min(cap, ceilEps(b.attack * (1 + (m - 1) * ATTACK_M_RATE) * mul.attack) + t.attackAdd));
   return {
     fear,
     hp: Math.max(1, ceilEps(baseHp * m * t.hpMul * mul.hp)),
     attack,
     xp: ceilEps(b.xp * m * t.xpMul),
     strength: (baseHp / STRENGTH_SCALE.hp) * fear,
-    speedMul: t.speedMul,
+    speedMul: titleSpeedMul(kind, title),
     dropRolls: t.dropRolls,
   };
+}
+
+/** 二つ名の 速さの 倍率（titleSpeedFixed の 妖怪は 1） */
+function titleSpeedMul(kind: YokaiKind, title: YokaiTitle): number {
+  return YOKAI_DEFS[kind].titleSpeedFixed ? 1 : TITLE_RULES[title].speedMul;
 }
 
 /** 二つ名をふくめた動きの数（はやさ ×二つ名）。体力は M で変わるので yokaiStrength で見る */
 export function yokaiStats(kind: YokaiKind, title: YokaiTitle = 'none'): YokaiStats {
   const base = YOKAI_STATS[kind];
-  return { ...base, speed: base.speed * TITLE_RULES[title].speedMul };
+  return { ...base, speed: base.speed * titleSpeedMul(kind, title) };
 }
 
 function build(kind: YokaiKind): YokaiStats {

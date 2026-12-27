@@ -10,13 +10,14 @@ import { rollEverywhere } from '../everywhere';
 import type { StaggerBook } from '../stagger';
 import { YOKAI_STATS, yokaiStrength } from '../stats';
 import { KIND_TRAITS } from '../traits';
-import { syncTransform } from './body';
+import { boxFreeAt, syncTransform } from './body';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DEG, type Ent, type YokaiField } from './entity';
 import { nearestWho } from './target';
 import type { YokaiEvents } from './events';
 import type { SpawnOptions, YokaiManagerOptions } from './managerTypes';
 import type { YokaiPlacement } from './placement';
+import { SOAR_TUNING } from './soarTuning';
 import { swimOf, swimTarget, waterDepthBelow, swimYAt } from './swimTerrain';
 import { collectFloors, groundSupport, isRoofed, isUnderground } from './terrain';
 import { isDeepWater } from '../../world/blocks/water';
@@ -156,6 +157,7 @@ export class YokaiSpawner {
       stagPhase: 0,
       swim: null,
       circle: null,
+      soar: null,
       // 自動で 出た 妖怪だけ 見つけられない まま 去る（MINE-1A §4.3。ふくらんで 出てくるのも 自動の 出現だけ）
       auto: how.auto,
       foundAt: f.steps,
@@ -294,7 +296,7 @@ export class YokaiSpawner {
       let out: YokaiKind = kind;
       const other = rollEverywhere(config.yokaiWeights, lotRng);
       if (other) {
-        const otherFeet = this.standAt(other, x, z, top, night);
+        const otherFeet = KIND_TRAITS[other].soars ? this.skyAt(other, x, z, top, c.y, night) : this.standAt(other, x, z, top, night);
         if (!Number.isNaN(otherFeet)) {
           out = other;
           feet = otherFeet;
@@ -323,6 +325,21 @@ export class YokaiSpawner {
       if (!night && !isRoofed(world, x, T, z, ai.height)) return NaN;
     } else if (!isRoofed(world, x, T, z, ai.height) && !night) return NaN;
     return T;
+  }
+
+  /**
+   * MOMEN-1 §4.2: 空を 飛ぶ 妖怪が (x, z) の 上に 出られるなら その 高さ（床 ＋ 4 と プレイヤーの 足 ＋ 12 の 高い方）、だめなら NaN。
+   * よる・空が 見える・ほかに いない（世界に 1 体）・体が 入る、の ときだけ
+   */
+  private skyAt(kind: YokaiKind, x: number, z: number, top: number, playerY: number, night: boolean): number {
+    const { world, f } = this.d;
+    if (!night) return NaN;
+    for (const e of f.ents) if (KIND_TRAITS[e.kind].soars && e.state !== 'dying' && e.state !== 'leaving') return NaN;
+    const ai = KIND_AI[kind];
+    if (isRoofed(world, x, top, z, ai.height)) return NaN;
+    const y = Math.max(top + SOAR_TUNING.minGroundGap, playerY + SOAR_TUNING.circleHeight);
+    const r = ai.radius;
+    return boxFreeAt(world, x - r, y, z - r, x + r, y + ai.height, z + r) ? y : NaN;
   }
 
   /**
@@ -423,7 +440,7 @@ export class YokaiSpawner {
     }
   }
 
-  private startLeave(e: Ent, why: 'dawn' | 'forget' | 'yakata'): void {
+  startLeave(e: Ent, why: 'dawn' | 'forget' | 'yakata'): void {
     const { events } = this.d;
     e.state = 'leaving';
     e.model.die();
