@@ -13,7 +13,7 @@ const FLOOR = 8;
 async function open(page: Page) {
   await page.goto('/?nosave=1');
   await page.waitForFunction(() => window.__rikkun?.ready === true);
-  await page.evaluate(() => {
+  await page.evaluate((y) => {
     const h = (window as any).__rikkun;
     h.achievements.mute(true);
     h.pause();
@@ -22,8 +22,9 @@ async function open(page: Page) {
     h.settings.set('yokaiAutoSpawn', false);
     h.settings.set('yokaiWander', false);
     h.yokai.clear();
-    h.player.set({ position: { x: 24.5, y: 40, z: 24.5 }, velocity: { x: 0, y: 0, z: 0 } });
-  });
+    // 床の 高さに 置く。高い 所に 置くと 床を 敷く 間に 落ちて、落下ダメージで やられる（妖怪は やられた 人を 追わない）
+    h.player.set({ position: { x: 24.5, y: y + 1, z: 24.5 }, velocity: { x: 0, y: 0, z: 0 } });
+  }, FLOOR);
   await installArena(page);
   await page.evaluate((y) => {
     const h = (window as any).__rikkun;
@@ -74,7 +75,7 @@ test.describe('NOPPERA-1 つるつるこぞう', () => {
       h.input.press('primary');
       h.step(1);
       h.input.release('primary');
-      h.step(5);
+      h.step(35); // すでの パンチは 30 ステップ目に 当たる
       const onGround = h.drops.list().filter((d: any) => d.item === 'waraji').length;
       const events = h.yokai.events();
       h.step(60);
