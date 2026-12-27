@@ -114,6 +114,11 @@ function build(kind: MarkKind): Pixels {
       c.disc(8, 6, 5, C.sand).rect(6, 2, 2, 2, C.white).rect(4, 11, 8, 4, C.blue).rect(4, 13, 8, 1, C.yellow);
       c.rect(1, 9, 3, 2, C.sand).rect(12, 9, 3, 2, C.sand).rect(1, 11, 1, 3, C.red).rect(3, 11, 1, 3, C.red).rect(12, 11, 1, 3, C.red).rect(14, 11, 1, 3, C.red);
       break;
+    case 'yuki_jijii': // ゆきじじい: 雪の のった わらの かさ ＋ 白い ひげ ＋ 青い 目
+      c.disc(8, 11, 5, C.sand).rect(5, 9, 2, 1, C.blue).rect(9, 9, 2, 1, C.blue);
+      c.rect(4, 11, 8, 3, C.white).rect(6, 14, 4, 2, C.white);
+      c.map(['.....XXXX.....', '...XXXXXXXX...', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX'], { X: C.yellow }, 1, 4).rect(6, 2, 4, 2, C.white).rect(5, 3, 6, 2, C.white);
+      break;
     case 'heart':
       c.map(
         ['..XXX...XXX....', '.XXXXX.XXXXX...', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', 'XXXXXXXXXXXXX..', '.XXXXXXXXXXX...', '..XXXXXXXXX....', '...XXXXXXX.....', '....XXXXX......', '.....XXX.......', '......X........'],

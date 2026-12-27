@@ -153,6 +153,9 @@
     "defeat.noppera_tsurutsuru.1",
     "defeat.noppera_tsurutsuru.10",
     "defeat.noppera_tsurutsuru.50",
+    "defeat.yuki_jijii.1",
+    "defeat.yuki_jijii.10",
+    "defeat.yuki_jijii.50",
     "defeat.low.1",
     "defeat.low.5",
     "defeat.low.20",
@@ -1155,7 +1158,8 @@
     "rokurokubi",
     "nurikabe",
     "tako_hachimaki",
-    "noppera_tsurutsuru"
+    "noppera_tsurutsuru",
+    "yuki_jijii"
   ],
   "YOKAI_ORDER": [
     "karakasa",
@@ -1163,7 +1167,8 @@
     "nurikabe",
     "rokurokubi",
     "tako_hachimaki",
-    "noppera_tsurutsuru"
+    "noppera_tsurutsuru",
+    "yuki_jijii"
   ],
   "fuelOrder": [
     "coal_ore",

@@ -12,6 +12,7 @@ import type { YokaiEvents } from './events';
 import { angleDiff, toLocalXZ, yawToward } from './geometry';
 import type { YokaiManagerOptions } from './managerTypes';
 import type { YokaiFall } from './fall';
+import type { YokaiMoves } from './moves';
 import type { YokaiMover } from './mover';
 import { findNeckRoute, type P3 } from './neckRoute';
 import { SENSE, type KindSense } from './senseTuning';
@@ -32,6 +33,8 @@ interface ChaseDeps {
   circleRng: Rng;
   mover: Pick<YokaiMover, 'walk'>;
   fall: Pick<YokaiFall, 'speedOf'>;
+  /** わざの 表を 持つ 妖怪の えらび方 */
+  moves: Pick<YokaiMoves, 'pick' | 'start'>;
 }
 
 /**
@@ -286,6 +289,19 @@ export class YokaiChaser {
         if (canAttack && dist <= YOKAI_STATS.rokurokubi.reach && this.planNeck(e)) {
           this.turn(e, yawToward(ux, uz), 1);
           this.startAttack(e);
+          return 0;
+        }
+        if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
+        else this.turn(e, yawToward(ux, uz), dt);
+        break;
+      }
+      case 'yuki_jijii': {
+        // わざを 持つ 妖怪: 杖か 雪玉が とどけば 始め、とどかなければ まっすぐ 近づく（moves.ts）
+        hold = 1.5;
+        const move = canAttack ? this.d.moves.pick(e, dist, dy) : null;
+        if (move) {
+          this.turn(e, yawToward(ux, uz), 1);
+          this.d.moves.start(e, move);
           return 0;
         }
         if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);

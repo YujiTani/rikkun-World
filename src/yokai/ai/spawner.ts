@@ -155,6 +155,8 @@ export class YokaiSpawner {
       stag: false,
       stagPhase: 0,
       swim: null,
+      moves: null,
+      hurtBy: 0,
       circle: null,
       // 自動で 出た 妖怪だけ 見つけられない まま 去る（MINE-1A §4.3。ふくらんで 出てくるのも 自動の 出現だけ）
       auto: how.auto,

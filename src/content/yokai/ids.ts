@@ -10,5 +10,5 @@
  * 印（traits.circles）・わざ（circle）との そろいは yokai/traits.test.ts が 確かめる。
  */
 export const CIRCLING_YOKAI_IDS = ['noppera_tsurutsuru'] as const;
-export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', ...CIRCLING_YOKAI_IDS] as const;
+export const YOKAI_IDS = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', ...CIRCLING_YOKAI_IDS, 'yuki_jijii'] as const;
 export type YokaiKind = (typeof YOKAI_IDS)[number];

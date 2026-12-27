@@ -1,4 +1,5 @@
-import type { Vec3, YokaiKind } from '../contracts';
+import type { IceWallHitBy, Vec3, YokaiKind } from '../contracts';
+import type { YokaiMoveName } from './ai/moves';
 import type { SpawnOptions, YokaiManager } from './ai/YokaiManager';
 
 /** `window.__rikkun.yokai`（M3 §6.1）を返す */
@@ -21,7 +22,13 @@ export function createYokaiHook(m: YokaiManager) {
       /** WEAPON-5: よろけの のこり。よろけて いなければ null */
       stagger: (id: number) => m.stagger(id),
       /** WEAPON-5: すぐ 攻撃を 始めさせる（ai が false でも）。hitInSteps = 当たりを 見るまで（火の玉は 投げるまで）。できなければ null */
-      attackNow: (id: number) => m.attackNow(id),
+      attackNow: (id: number, move?: YokaiMoveName) => m.attackNow(id, move),
+      /** YUKI-1: わざの 表の ある 妖怪の 今の わざ・区間・次の 攻撃まで。ほかは null */
+      move: (id: number) => m.moveInfo(id),
+      /** YUKI-1: 出て いる 氷の 壁 */
+      iceWalls: () => m.iceWalls(),
+      /** YUKI-1: 氷の 壁を たたく */
+      hitIceWall: (id: number, by: IceWallHitBy) => m.hitIceWall(id, by),
       /** WEAPON-5: 飛んでいる 火の玉（はね返した分も） */
       fireballList: () => m.fireballList(),
       /** COUNTRY-1 §8: その場所で 使う 国の行 × 全体の倍率 */

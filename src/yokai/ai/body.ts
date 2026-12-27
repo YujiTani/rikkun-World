@@ -70,6 +70,9 @@ export function boxesOf(e: Ent, out: OBox[]): OBox[] {
       case 'tako_hachimaki':
         out.push({ cx: 0, cy: 0.95, cz: 0, hx: 0.6, hy: 0.9, hz: 0.55 });
         break;
+      case 'yuki_jijii':
+        out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.6, hy: 0.9, hz: 0.6 });
+        break;
       default: {
         const unreachable: never = e.kind;
         throw new Error(`boxesOf: 知らない妖怪 ${String(unreachable)}`);

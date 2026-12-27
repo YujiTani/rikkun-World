@@ -52,8 +52,13 @@ export type YokaiEvent =
   | { type: 'spawn'; tick: number; id: number; kind: YokaiKind; position: Vec3 }
   | { type: 'attackStart'; tick: number; id: number; kind: YokaiKind }
   | { type: 'attackHit'; tick: number; id: number; kind: YokaiKind; hitPlayer: boolean; position: Vec3 }
-  | { type: 'fireball'; tick: number; id: number; position: Vec3 }
-  | { type: 'fireballEnd'; tick: number; position: Vec3; hitPlayer: boolean }
+  /** shot 省略 = 火の玉（'snow' = ゆきじじいの 雪玉） */
+  | { type: 'fireball'; tick: number; id: number; position: Vec3; shot?: ProjectileShot }
+  | { type: 'fireballEnd'; tick: number; position: Vec3; hitPlayer: boolean; shot?: ProjectileShot }
+  /** YUKI-1: 氷の 壁が 出た・ひびが ふえた・なくなった（音と かけらの 合図）。iceWall* の id は 壁の id */
+  | { type: 'iceWall'; tick: number; id: number; owner: number; position: Vec3 }
+  | { type: 'iceWallHit'; tick: number; id: number; hitsLeft: number; position: Vec3 }
+  | { type: 'iceWallEnd'; tick: number; id: number; why: 'melt' | 'broken'; position: Vec3 }
   /** LIVE-4: `by` = 体力 を へらした の は だれ か（落下 など は 省略） */
   | { type: 'hurt'; tick: number; id: number; kind: YokaiKind; position: Vec3; by?: YokaiHurtBy }
   | { type: 'defeat'; tick: number; id: number; kind: YokaiKind; position: Vec3; reward: number; title: YokaiTitle }
@@ -67,6 +72,24 @@ export interface YokaiRayHit {
   kind: YokaiKind;
   /** 線の始まりから当たりの箱の面まで */
   distance: number;
+}
+
+/** 飛んで くる 玉の 種類 */
+export type ProjectileShot = 'fire' | 'snow';
+
+/** 氷の 壁を たたいた もの。hand（すで・刀・ほかの 道具）・arrow・pierce（黒龍）は 1 回、pickaxe・legend・reflect は 1 回で われる */
+export type IceWallHitBy = 'hand' | 'pickaxe' | 'arrow' | 'pierce' | 'legend' | 'reflect';
+
+/** 出て いる 氷の 壁（写し） */
+export interface IceWallView {
+  id: number;
+  owner: number;
+  cells: { x: number; y: number; z: number }[];
+  box: { min: Vec3; max: Vec3 };
+  /** 板が 向いて いる じく */
+  faces: 'x' | 'z';
+  hitsLeft: number;
+  ageSteps: number;
 }
 
 /** 妖怪たち。担当 B が `src/yokai/`（モデルは既存）と `src/yokai/ai/` で実装する */
@@ -87,6 +110,12 @@ export interface YokaiWorld {
   damage(id: number, amount: number, from: Vec3, knock?: YokaiKnock, by?: YokaiHurtBy, /** COOP-1: たおした 人（省くと 1P） */ who?: 1 | 2): number | void;
   /** そのマスに妖怪の当たりの箱が重なっているか（ブロックを置けない） */
   occupies(x: number, y: number, z: number): boolean;
+  /** YUKI-1: 線が 当たる いちばん 近い 氷の 壁（なければ null） */
+  iceWallRay?(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null;
+  /** YUKI-1: その マスに 氷の 壁が あるか（置けない・通れない） */
+  iceWallAt?(x: number, y: number, z: number): boolean;
+  /** YUKI-1: 氷の 壁を たたく。もう ない 壁は null */
+  hitIceWall?(id: number, by: IceWallHitBy): 'crack' | 'broken' | null;
   /** WEAPON-9: (x, z) の ほうへ 水平に dist だけ すいよせる（ふだんの 当たり判定の 中で。上下は かえない） */
   pull?(id: number, x: number, z: number, dist: number): void;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */

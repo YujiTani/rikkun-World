@@ -1,8 +1,9 @@
-import type { YokaiKind, YokaiState, YokaiTitle } from '../../contracts';
+import type * as THREE from 'three';
+import type { ProjectileShot, YokaiKind, YokaiState, YokaiTitle } from '../../contracts';
 import type { YokaiBase } from '../common';
-import type { Fireball } from '../models/chochin';
 import type { KindAi } from './config';
 import type { HpBar } from './hpBar';
+import type { MoveState } from './moves';
 
 /** 1 ステップの長さ（秒） */
 export const DT = 1 / 60;
@@ -151,6 +152,10 @@ export interface Ent {
   stagPhase: number;
   /** TAKO-1: およぐ 妖怪（traits.swims）だけ。ほかは null */
   swim: SwimState | null;
+  /** YUKI-1: わざの 表の ある 妖怪（content の moves）が はじめて 使う ときに 入る。ほかは null */
+  moves: MoveState | null;
+  /** さいごに 体力を へらした 人（氷の 壁の 向き）。まだ なければ 0 */
+  hurtBy: 0 | 1 | 2;
   /** NOPPERA-1: 回りこむ 妖怪（traits.circles）が 追いかけ始めたら 入る。ほかは null */
   circle: CircleState | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
@@ -165,9 +170,26 @@ export interface Ent {
   graceUntil: number;
 }
 
+/** 飛んで いる 玉の 形と 動き（火の玉 = models/chochin.ts・雪玉 = models/yukiFx.ts） */
+export interface Projectile {
+  readonly group: THREE.Group;
+  readonly position: THREE.Vector3;
+  readonly dir: THREE.Vector3;
+  speed: number;
+  alive: boolean;
+  start(pos: THREE.Vector3, dir: THREE.Vector3): void;
+  update(dt: number): void;
+  reflect(dir: THREE.Vector3, speed: number, range: number): void;
+}
+
 export interface LiveFireball {
   id: number;
-  fb: Fireball;
+  fb: Projectile;
+  shot: ProjectileShot;
+  /** 出した 妖怪の 種類（当たった ときの by） */
+  kind: YokaiKind;
+  /** 当たりを 見る 箱の 半分（ブロック） */
+  half: number;
   owner: number;
   /** 出した妖怪の攻撃力（出した時点の数） */
   damage: number;

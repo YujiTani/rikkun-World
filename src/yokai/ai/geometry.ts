@@ -158,7 +158,7 @@ export function surfaceTop(world: VoxelWorld, ix: number, iz: number, startY: nu
  * はじめのセルと終わりのセルは見ない（目がブロックのふちにあっても見える）。
  */
 export function lineOfSight(
-  world: VoxelWorld,
+  world: Pick<VoxelWorld, 'isSolid'>,
   ax: number, ay: number, az: number,
   bx: number, by: number, bz: number,
 ): boolean {

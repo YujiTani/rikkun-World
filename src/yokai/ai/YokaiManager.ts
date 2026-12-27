@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import type {
+  IceWallHitBy,
+  IceWallView,
   TimeOfDay,
   Vec3,
   VoxelWorld,
@@ -18,6 +20,7 @@ import { createRng, type Rng } from '../../world/gen/random';
 import type { YokaiBase } from '../common';
 import { createStaggerBook, type StaggerBook, type StaggerBy, type StaggerInfo } from '../stagger';
 import { YOKAI_STATS } from '../stats';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { KIND_TRAITS } from '../traits';
 import { boxesOf, syncTransform } from './body';
 import { YokaiChaser } from './chase';
@@ -32,6 +35,8 @@ import { YokaiFireballs } from './fireballs';
 import { aabbOverlap, obbBounds, rayObb, yawToward, type Aabb, type OBox } from './geometry';
 import { disposeHpBarMaterials, type HpBarState } from './hpBar';
 import { YokaiHurt } from './hurt';
+import { IceWalls } from './iceWall';
+import { YokaiMoves, type MoveInfo, type YokaiMoveName } from './moves';
 import type { AnnounceInfo, FireballView, HookYokaiEvent, PlayerLike, SpawnOptions, YokaiManagerOptions } from './managerTypes';
 import { YokaiMover } from './mover';
 import { YokaiPlacement } from './placement';
@@ -84,6 +89,8 @@ export class YokaiManager implements YokaiWorld {
   private readonly placement: YokaiPlacement;
   private readonly spawner: YokaiSpawner;
   private readonly swimmer: YokaiSwimmer;
+  private readonly walls: IceWalls;
+  private readonly moves: YokaiMoves;
 
   private readonly boxList: OBox[] = [];
   private readonly aimPool: { id: number; min: Vec3; max: Vec3 }[] = [];
@@ -134,9 +141,19 @@ export class YokaiManager implements YokaiWorld {
     const reeler = (this.reeler = new YokaiReeler({ f, stag: this.stagBook, opts }));
     // 部品には「いま f が ねらっている 人」へ ダメージを とどける 窓口を わたす（1P は PlayerCombat・2P は partner.hurt）
     const target = currentTarget(f, opts.combat, () => this.opts.partner?.());
-    const fireballs = (this.fireballs = new YokaiFireballs({ world, f, combat: target, events, opts, settings: this.S, hurt: this.hurt, reeler, burst: this.burst }));
-    const contact = (this.contact = new YokaiContact({ f, combat: target, config: this.config, events, opts, reeler, stone, fireballs }));
-    this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall });
+    const walls = (this.walls = new IceWalls({
+      world,
+      group: this.group,
+      events,
+      f,
+      playerWidth: AI_CONST.playerWidth,
+      playerHeight: AI_CONST.playerHeight,
+      animalAt: opts.animalAt ? (x, y, z) => this.opts.animalAt?.(x, y, z) ?? false : undefined,
+    }));
+    const moves = (this.moves = new YokaiMoves({ world, f, opts, walls, startAttack: (e) => this.chaser.startAttack(e) }));
+    const fireballs = (this.fireballs = new YokaiFireballs({ world, f, combat: target, events, opts, settings: this.S, hurt: this.hurt, reeler, burst: this.burst, group: this.group, walls, moves }));
+    const contact = (this.contact = new YokaiContact({ f, combat: target, config: this.config, events, opts, reeler, stone, fireballs, moves }));
+    this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall, moves });
     this.swimmer = new YokaiSwimmer({ world, f, combat: target, events, group: this.group, rng, hasPartner: () => this.opts.partner?.() != null });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
@@ -298,6 +315,7 @@ export class YokaiManager implements YokaiWorld {
   }
 
   occupies(x: number, y: number, z: number): boolean {
+    if (this.walls.at(x, y, z)) return true; // YUKI-1: 氷の 壁の マスにも 置けない
     const cell: Aabb = { minX: x, maxX: x + 1, minY: y, maxY: y + 1, minZ: z, maxZ: z + 1 };
     for (const e of this.ents) {
       syncTransform(e);
@@ -306,6 +324,25 @@ export class YokaiManager implements YokaiWorld {
       }
     }
     return false;
+  }
+
+  // ---------------------------------------------------------------- 氷の 壁（YUKI-1）
+
+  /** 出て いる 氷の 壁（写し） */
+  iceWalls(): IceWallView[] {
+    return this.walls.list();
+  }
+
+  iceWallRay(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null {
+    return this.walls.ray(origin, dir, max);
+  }
+
+  iceWallAt(x: number, y: number, z: number): boolean {
+    return this.walls.at(x, y, z);
+  }
+
+  hitIceWall(id: number, by: IceWallHitBy): 'crack' | 'broken' | null {
+    return this.walls.hit(id, by);
   }
 
   drainEvents(): YokaiEvent[] {
@@ -354,6 +391,7 @@ export class YokaiManager implements YokaiWorld {
     for (const e of this.ents) this.disposeEnt(e);
     this.f.ents = [];
     this.fireballs.clear();
+    this.walls.clear();
     this.swimmer.clear();
     this.stagBook.clear();
   }
@@ -369,6 +407,8 @@ export class YokaiManager implements YokaiWorld {
 
   dispose(): void {
     this.clear();
+    this.fireballs.dispose();
+    this.walls.dispose();
     this.burst.dispose();
     disposeHpBarMaterials();
   }
@@ -386,6 +426,7 @@ export class YokaiManager implements YokaiWorld {
     this.placement.tickAnnounce();
     writePlayers(f, this.getPlayer().position, this.opts.partner?.() ?? null);
     aim(f, 1);
+    this.walls.tick(dt);
     const p1Alive = !this.opts.combat.dead();
     // ねらう 相手: ねらえる 人のうち 近い方（攻撃中は かえない）
     for (const e of f.ents) if (e.state !== 'attack') e.target = pickTarget(f, p1Alive, e, this.noticeableFn);
@@ -447,11 +488,15 @@ export class YokaiManager implements YokaiWorld {
       if (e.age >= AI_CONST.appearTicks) e.state = 'idle';
     } else if (e.stag) {
       this.reeler.pose(e);
+      this.moves.rest(e);
     } else {
       this.reeler.clear(e);
       if (e.ai) {
         if (KIND_TRAITS[e.kind].swims) this.swimmer.tick(e);
-        else this.chaser.think(e, dt);
+        else {
+          this.moves.watch(e);
+          this.chaser.think(e, dt);
+        }
       }
     }
     if (KIND_TRAITS[e.kind].turnsToStone && this.stone.stoneTick(e)) return;
@@ -468,13 +513,16 @@ export class YokaiManager implements YokaiWorld {
       e.remove = true;
       return;
     }
-    if (e.state === 'attack') e.attackSteps++;
+    if (e.state === 'attack') {
+      e.attackSteps++;
+      this.moves.tick(e);
+    }
     syncTransform(e);
     e.model.update(dt);
     if (e.state === 'attack' && e.model.attackPhase() === null) {
       e.state = 'chase';
       e.attackSteps = 0;
-      e.cool = Math.round(YOKAI_STATS[e.kind].cooldownSeconds * 60);
+      e.cool = this.moves.coolAfter(e) ?? Math.round(YOKAI_STATS[e.kind].cooldownSeconds * 60);
       e.bestDist = Infinity;
       e.lastProgress = f.steps;
     }
@@ -583,8 +631,9 @@ export class YokaiManager implements YokaiWorld {
   /**
    * テスト窓口 `yokai.attackNow(id)`: すぐ 攻撃を 始めさせる（ai が false でも。きょり・次の攻撃までは 見ない）。
    * hitInSteps = 攻撃を 始めてから 当たりを 見るまで（ちょうちんは 火の玉を 投げるまで）。できない（倒れかけ など）は null。
+   * わざの 表の ある 妖怪は `move` の わざ（省くと いまの 距離で えらぶ。moves.ts の pickNow）。
    */
-  attackNow(id: number): { hitInSteps: number } | null {
+  attackNow(id: number, move?: YokaiMoveName): { hitInSteps: number } | null {
     const f = this.f;
     const e = f.ents.find((q) => q.id === id);
     if (!e || e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.state === 'attack' || e.remove) return null;
@@ -597,8 +646,20 @@ export class YokaiManager implements YokaiWorld {
       aim(f, 1);
       return null;
     }
+    if (this.moves.has(e)) {
+      const name = move ?? this.moves.pickNow(e, d);
+      this.moves.start(e, name);
+      aim(f, 1);
+      return { hitInSteps: YOKAI_DEFS[e.kind].moves![name].hitStep };
+    }
     this.chaser.startAttack(e);
     aim(f, 1);
     return { hitInSteps: Math.round(YOKAI_STATS[e.kind].hitSeconds * 60) };
+  }
+
+  /** テスト窓口 `yokai.move(id)`: わざの 表の ない 妖怪・いない id は null */
+  moveInfo(id: number): MoveInfo | null {
+    const e = this.ents.find((q) => q.id === id);
+    return e && !e.remove ? this.moves.info(e) : null;
   }
 }

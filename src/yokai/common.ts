@@ -222,7 +222,7 @@ export abstract class YokaiBase {
 
   private parts: Part[] = [];
   private readonly flatMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
-  private readonly focusHulls: { hull: THREE.Mesh; src: THREE.Mesh; w: number; h: number; d: number }[] = [];
+  private readonly focusHulls: { hull: THREE.Mesh; src: THREE.Mesh; w: number; h: number; d: number; center: THREE.Vector3 }[] = [];
   private _focused = false;
   private silhouetteOn = false;
   private flashOn = false;
@@ -260,15 +260,28 @@ export abstract class YokaiBase {
   /** 各箱の子として作る。子なので 首・手足・傘の動きにそのまま付いてくる。新しい妖怪にも finish() で自動で付く */
   private buildFocusHulls(): void {
     for (const p of this.parts) {
-      const g = p.mesh.geometry as THREE.BoxGeometry;
+      const g = p.mesh.geometry as THREE.BufferGeometry & { parameters?: { width?: number; height: number; depth: number } };
       const q = g.parameters;
+      let w = q?.width;
+      let h = q?.height;
+      let d = q?.depth;
+      // 箱で ない 形（registerPart）は 外わくで。まん中が ずれて いるので ふくらませる ときに もどす
+      const center = new THREE.Vector3();
+      if (!q) {
+        g.computeBoundingBox();
+        const size = g.boundingBox!.getSize(new THREE.Vector3());
+        g.boundingBox!.getCenter(center);
+        w = size.x;
+        h = size.y;
+        d = size.z;
+      }
       // 顔の板のような うすい箱には付けない（ふくらませると 大きくなりすぎる）
-      if (!q || Math.min(q.width, q.height, q.depth) < FOCUS_MIN_DIM) continue;
+      if (w === undefined || Math.min(w, h!, d!) < FOCUS_MIN_DIM) continue;
       const hull = new THREE.Mesh(g, FOCUS_MAT);
       hull.visible = false;
       hull.userData.focusHull = true;
       p.mesh.add(hull);
-      this.focusHulls.push({ hull, src: p.mesh, w: q.width, h: q.height, d: q.depth });
+      this.focusHulls.push({ hull, src: p.mesh, w, h: h!, d: d!, center });
     }
   }
 
@@ -296,6 +309,7 @@ export abstract class YokaiBase {
       e.src.getWorldScale(FOCUS_TMP);
       const k = (2 * wd) / Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
       e.hull.scale.set(1 + k / e.w, 1 + k / e.h, 1 + k / e.d);
+      e.hull.position.set((-e.center.x * k) / e.w, (-e.center.y * k) / e.h, (-e.center.z * k) / e.d);
     }
   }
 
@@ -384,6 +398,11 @@ export abstract class YokaiBase {
     parent.add(mesh);
     this.parts.push({ mesh, normal: material, baseColor });
     return mesh;
+  }
+
+  /** 箱では ない 形の 部品を 登録する（白く 光る・かげ絵・ふちどりの 対象。材料の dispose も ここから） */
+  protected registerPart(mesh: THREE.Mesh, material: THREE.Material, baseColor: number): void {
+    this.parts.push({ mesh, normal: material, baseColor });
   }
 
   /** 顔の板（おく 0.02）。開いた目と閉じた目（と、あれば怖い顔）のドット絵を受け取る */
@@ -508,6 +527,8 @@ export abstract class YokaiBase {
     if (m === 'move' && this.baseMotion !== 'move') this.moveT = 0;
     this.baseMotion = m;
   }
+  /** わざの 表の ある 妖怪（content の moves）: 次の attack() が どの わざか。ほかは 何も しない */
+  setMove(_name: 'staff' | 'snowball' | 'wall'): void {}
   attack(): void {
     if (this.dying || this.attackT >= 0) return;
     this.attackT = 0;

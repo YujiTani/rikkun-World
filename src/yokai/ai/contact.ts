@@ -7,6 +7,7 @@ import type { Ent, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { aabbOverlap, obbBounds, toWorldXZ, type Aabb, type OBox } from './geometry';
 import type { YokaiFireballs } from './fireballs';
+import type { YokaiMoves } from './moves';
 import type { YokaiManagerOptions } from './managerTypes';
 import { askParry } from './parry';
 import type { YokaiReeler } from './reeler';
@@ -26,7 +27,8 @@ interface ContactDeps {
   opts: Pick<YokaiManagerOptions, 'parry'>;
   reeler: Pick<YokaiReeler, 'applyStagger'>;
   stone: Pick<YokaiStone, 'crush'>;
-  fireballs: Pick<YokaiFireballs, 'take'>;
+  fireballs: Pick<YokaiFireballs, 'take' | 'throwSnow'>;
+  moves: Pick<YokaiMoves, 'onHit'>;
 }
 
 /**
@@ -78,6 +80,14 @@ export class YokaiContact {
       events.emit({ type: 'fireball', tick: events.tick(), id: e.id, position: wpos });
       return;
     }
+    const move = this.d.moves.onHit(e);
+    if (move === 'done') return; // 氷の 壁（攻撃では ない）
+    if (move === 'throw') {
+      const at = this.d.fireballs.throwSnow(e);
+      events.emit({ type: 'attackHit', tick: events.tick(), id: e.id, kind: e.kind, hitPlayer: false, position: at });
+      events.emit({ type: 'fireball', tick: events.tick(), id: e.id, position: at, shot: 'snow' });
+      return;
+    }
     // 箱をワールドでの外わくにして、プレイヤーの体の箱と重なるか
     const bs = e.bodyScale;
     const ob: OBox = { cx: box.cx * bs, cy: box.cy * bs, cz: box.cz * bs, hx: (box.w / 2) * bs, hy: (box.h / 2) * bs, hz: (box.d / 2) * bs };
@@ -87,9 +97,9 @@ export class YokaiContact {
       aabbOverlap(obbBounds(ob, e.x, e.y, e.z, e.yaw, tmpBox), playerBox(f, tmpBox2, padXZ, padY)) &&
       localOverlap(f, e, ob, padXZ, padY);
     // WEAPON-5: パリィに 聞く（ろくろくびは 首の頭への 向き、ほかは 妖怪の足もとへの 向き）
-    let dmg = e.attack;
+    let dmg = move;
     if (hit) {
-      const v = askParry(this.d.opts.parry, f, 'attack', e.id, KIND_TRAITS[e.kind].longNeck ? wpos : { x: e.x, y: e.y, z: e.z }, e.attack);
+      const v = askParry(this.d.opts.parry, f, 'attack', e.id, KIND_TRAITS[e.kind].longNeck ? wpos : { x: e.x, y: e.y, z: e.z }, move);
       if (v?.result === 'success') {
         // 受けた: 攻撃は 取り消し（ダメージ 0・押されない・こわさない・attackHit なし）
         this.d.reeler.applyStagger(e.id, 'parry', f.who);

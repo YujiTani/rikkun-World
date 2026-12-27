@@ -1,4 +1,4 @@
-import { mapKinds, yokaiBasis, yokaiMotion, yokaiNames } from '../content/yokai/registry';
+import { YOKAI_DEFS, mapKinds, yokaiBasis, yokaiMotion, yokaiNames } from '../content/yokai/registry';
 import type { YokaiMotion } from '../content/yokai/types';
 import type { YokaiKind, YokaiTitle } from '../contracts';
 import { TITLE_RULES } from './title';
@@ -68,6 +68,18 @@ export const STRENGTH_MUL: Record<StrengthLevel, { hp: number; attack: number }>
   hard: { hp: 1.5, attack: 1.25 },
 };
 
+/** 攻撃力の式は ここの 1 か所だけ: 元の 攻撃力に 場所・つよさ・二つ名を かけて、上限（妖怪ごとの attackCap、なければ ATTACK_CAP）で 止める */
+function attackFrom(kind: YokaiKind, base: number, m: number, title: YokaiTitle, level: StrengthLevel): number {
+  const own = YOKAI_DEFS[kind].attackCap;
+  const cap = own ? (title === 'nushi' ? own.nushi : own.normal) : ATTACK_CAP;
+  return Math.max(1, Math.min(cap, ceilEps(base * (1 + (m - 1) * ATTACK_M_RATE) * STRENGTH_MUL[level].attack) + TITLE_RULES[title].attackAdd));
+}
+
+/** わざの 攻撃力（上限 込み。わざの 表が ない 妖怪は ふつうの 攻撃力） */
+export function yokaiMoveAttack(kind: YokaiKind, move: 'staff' | 'snowball', m = 1, title: YokaiTitle = 'none', level: StrengthLevel = 'normal'): number {
+  return attackFrom(kind, YOKAI_DEFS[kind].moves?.[move].attack ?? BASIS[kind].attack, m, title, level);
+}
+
 /**
  * (種類, 場所の倍率 M, 二つ名, つよさ) → 体力・攻撃力・経験値（BALANCE §2.2・§2.3・§2.5・§4.5）。
  * - 体力 = 切り上げ（元の体力 × M × 二つ名の倍率）
@@ -79,13 +91,13 @@ export function yokaiStrength(kind: YokaiKind, m = 1, title: YokaiTitle = 'none'
   const mo = MOTION[kind];
   const t = TITLE_RULES[title];
   let fear = b.attack / STRENGTH_SCALE.attack;
-  if (b.projectile) fear *= FEAR_RULES.projectile;
+  if (b.projectile || b.ranged) fear *= FEAR_RULES.projectile;
   if (mo.attackSeconds + mo.cooldownSeconds >= FEAR_RULES.longGapSeconds - 1e-9) fear *= FEAR_RULES.longGapMul;
   if (b.frontOnly) fear *= FEAR_RULES.frontOnlyMul;
   if (mo.hitSeconds >= FEAR_RULES.longWindupSeconds) fear *= FEAR_RULES.longWindupMul;
   const baseHp = ceilEps((STRENGTH_SCALE.hp * b.target) / fear);
   const mul = STRENGTH_MUL[level];
-  const attack = Math.max(1, Math.min(ATTACK_CAP, ceilEps(b.attack * (1 + (m - 1) * ATTACK_M_RATE) * mul.attack) + t.attackAdd));
+  const attack = attackFrom(kind, b.attack, m, title, level);
   return {
     fear,
     hp: Math.max(1, ceilEps(baseHp * m * t.hpMul * mul.hp)),

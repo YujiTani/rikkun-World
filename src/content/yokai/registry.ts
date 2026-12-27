@@ -2,6 +2,7 @@ import { CHOCHIN } from './chochin';
 import { YOKAI_IDS, type YokaiKind } from './ids';
 import { KARAKASA } from './karakasa';
 import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
+import { YUKI_JIJII } from './yuki_jijii';
 import { NURIKABE } from './nurikabe';
 import { ROKUROKUBI } from './rokurokubi';
 import { TAKO_HACHIMAKI } from './tako_hachimaki';
@@ -25,6 +26,7 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   rokurokubi: ROKUROKUBI,
   tako_hachimaki: TAKO_HACHIMAKI,
   noppera_tsurutsuru: NOPPERA_TSURUTSURU,
+  yuki_jijii: YUKI_JIJII,
 };
 
 /** 全種類（ids.ts の 順）から { 種類: 値 } を 作る（全件そろう） */
@@ -45,7 +47,7 @@ export function yokaiNames(): Record<YokaiKind, string> {
 export function yokaiBasis(): Record<YokaiKind, Required<YokaiBasis>> {
   return mapKinds((k) => {
     const b = YOKAI_DEFS[k].basis;
-    return { target: b.target, attack: b.attack, xp: b.xp, projectile: b.projectile ?? false, frontOnly: b.frontOnly ?? false };
+    return { target: b.target, attack: b.attack, xp: b.xp, projectile: b.projectile ?? false, frontOnly: b.frontOnly ?? false, ranged: b.ranged ?? false };
   });
 }
 
