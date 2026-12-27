@@ -148,6 +148,7 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
     }
     expect(await walls()).toHaveLength(0);
     expect(await hpOf()).toBe(full);
+    await holdItems(page, [{ item: 'dirt', count: 5 }]); // すでで たたく 前に 持ち物を 空に したので、持ち直す
     expect(await place(), '対照: 壁が なくなれば 置ける').toEqual({ block: 'dirt', dirt: 4 });
     await page.evaluate((c) => (window.__rikkun as any).world.setBlock(c.x, c.y, c.z, 'air'), cell);
 
