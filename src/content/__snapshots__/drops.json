@@ -150,6 +150,12 @@
         "chance": 1,
         "item": "waraji",
         "max": 1
+      },
+      {
+        "chance": 0.05,
+        "item": "hayate_waraji",
+        "max": 1,
+        "nushiSure": true
       }
     ],
     "nurikabe": [
@@ -254,6 +260,7 @@
     "grass": "common",
     "haniwa": "uncommon",
     "harapan_mimizu": "epic",
+    "hayate_waraji": "rare",
     "hemp": "common",
     "himawari": "common",
     "hotaruishi": "rare",

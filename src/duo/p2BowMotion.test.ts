@@ -40,6 +40,14 @@ describe('つなぎ込み', () => {
     expect(body).toContain("equipped('legs')");
   });
 
+  it('duoPlay の preYokai は 2P の 刀の motion（歩く 倍率・ジャンプ止め）も かける（1P と 同じ）', () => {
+    const src = read('src/game/wire/duoPlay.ts');
+    const body = src.slice(src.indexOf('function preYokai'), src.indexOf('shared.preYokai = preYokai'));
+    expect(body).toContain('l.blade.motion()');
+    expect(body).toMatch(/speedMul = [^;]*bm\.speedMul/);
+    expect(body).toMatch(/jumpLocked = [^;]*bm\.jumpLocked/);
+  });
+
   it('1P の step.ts は moveMulOf（手と 足の 大きい ほう）を 使う', () => {
     expect(read('src/game/step.ts')).toContain('moveMulOf(');
   });

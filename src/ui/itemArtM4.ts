@@ -27,8 +27,8 @@ export const M4_ITEMS = [
 ] as const;
 export type M4ItemId = (typeof M4_ITEMS)[number];
 
-/** ITEM-FX-1: やぶれた おまもり（記念の品）。M4 の 絵と いっしょに この ファイルで 描く */
-const FX1_ITEMS = ['omamori_torn'] as const;
+/** ITEM-FX-1: やぶれた おまもり（記念の品）と はやてわらじ（NOPPERA-1）。M4 の 絵と いっしょに この ファイルで 描く */
+const FX1_ITEMS = ['omamori_torn', 'hayate_waraji'] as const;
 type Fx1ItemId = (typeof FX1_ITEMS)[number];
 
 export function isM4Item(item: ItemId): item is M4ItemId | Fx1ItemId {
@@ -37,6 +37,7 @@ export function isM4Item(item: ItemId): item is M4ItemId | Fx1ItemId {
 
 const FX1_ART: Readonly<Record<Fx1ItemId, () => Rgba[]>> = {
   omamori_torn: () => fromRows(OMAMORI_TORN_C, PAL_OMAMORI_TORN_C),
+  hayate_waraji: () => hayateWarajiPixels(),
 };
 
 const S = 16;
@@ -495,7 +496,7 @@ const HAYATE_WARAJI = [
 const PAL_HAYATE_WARAJI = { A: 0x78dcd8, W: 0xfffaf0, N: 0x2a4a9a, O: 0xe8c878, G: 0xf5c74a, R: 0xd83030 };
 
 /** はやてわらじ の 16x16（id を ItemId に 足したら M4_ITEMS と m4ItemPixels から 呼ぶ） */
-export function hayateWarajiPixels(): Rgba[] {
+function hayateWarajiPixels(): Rgba[] {
   return fromRows(HAYATE_WARAJI, PAL_HAYATE_WARAJI);
 }
 

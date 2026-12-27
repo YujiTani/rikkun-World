@@ -2,7 +2,7 @@ import type { ArmorSlot, BladeTech, ItemId, Vec3, VoxelWorld, W2Settings, YokaiW
 import { tekkoBladeMulOf } from '../craft/samuraiPower';
 import type { ImpactLevel } from '../fx/impact';
 import { createLegendSystem, type LegendEvent, type LegendLoopHandle, type LegendLoopName, type LegendSoundName, type LegendStepCtx, type LegendSystem } from '../legend/LegendSystem';
-import { legendMoveMulOf } from '../legend/defs';
+import { moveMulOf } from '../legend/defs';
 import { feedLegendImpact, newLegendImpactState } from '../legend/legendImpact';
 import { createWaveSystem, type WaveSystem, type WaveView3D } from '../legend/WaveSystem';
 import { bindWho } from './credit';
@@ -73,9 +73,14 @@ export interface P2Legend {
   dispose(): void;
 }
 
-/** 2P の 歩く 倍率: パリィ × わざ（ため中の 歩き・足どめ）× 手に 持つ 物の 速さ（風神剣 1.2 倍。1P の step.ts と 同じ `legendMoveMulOf`） */
-export function p2SpeedMul(parryMul: number, legendMul: number, settings: Pick<W2Settings, 'legendary'>, held: ItemId | null): number {
-  return parryMul * legendMul * legendMoveMulOf(settings, held);
+/** 2P の 歩く 倍率: パリィ × わざ（ため中の 歩き・足どめ）× 手と 足の 速さ（大きい ほう。1P の step.ts と 同じ `moveMulOf`）× 弓。刀と ハンマーは 呼ぶ 側で かける */
+export function p2SpeedMul(parryMul: number, legendMul: number, settings: Pick<W2Settings, 'legendary'>, held: ItemId | null, legs: ItemId | null, bowMul: number): number {
+  return parryMul * legendMul * moveMulOf(settings, held, legs) * bowMul;
+}
+
+/** 2P の ジャンプ止め: パリィ・わざ・ハンマー・弓の どれか 1 つで 止まる（刀は 呼ぶ 側で 足す） */
+export function p2JumpLocked(parry: boolean, legend: boolean, hammer: boolean, bow: boolean): boolean {
+  return parry || legend || hammer || bow;
 }
 
 const NONE: readonly LegendEvent[] = [];

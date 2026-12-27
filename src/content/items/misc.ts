@@ -72,6 +72,16 @@ export const GADGETS = {
     recipe: { count: 1, inputs: [['grass', 3], ['string', 1]] },
     armor: { slot: 'legs', kind: 'fall', value: { normal: 0, ball: 0, fall: 0 } }, // まもりは 0。ジャンプの 高さは GADGET_TUNING.waraji
   },
+  hayate_waraji: {
+    name: 'はやてわらじ',
+    zukan: 'かぜの ように かるい、ふしぎな わらじ。はくと はやく はしれて、ジャンプも すこし ［高｜たか］く なる。のっぺらこぞうが たまに もって いる。',
+    maxStack: 1,
+    rarity: 'rare',
+    category: 'home',
+    info: { use: 'はくと はやく はしれて、ジャンプ が すこし たかく なる（あし）', how: 'ダブルクリック か、てに もって みぎクリック で はく。E の そうび の マス に いれても よい', buttons: ['1-9', 'right'] },
+    wear: 'permanent',
+    armor: { slot: 'legs', kind: 'fall', value: { normal: 0, ball: 0, fall: 0 } }, // まもりは 0。速さと ジャンプの 高さは GADGET_TUNING
+  },
   haniwa: {
     name: 'はにわ',
     zukan: 'ねんどを やいて ［作｜つく］った はにわ。おいて かざると、なんだか おうちを みまもって くれて いる みたい。',

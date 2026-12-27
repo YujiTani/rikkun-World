@@ -72,8 +72,8 @@ function nijiHeld(): Part[] {
   return out;
 }
 
-/** はやてわらじ（NOPPERA-1）の 手に 持つ 形: 藍の 底・太い 赤い 鼻緒・金の むすび目・両わきの 白と 水色の はね。id を ItemId に 足したら HELD_MODELS に 並べる */
-export const HAYATE_WARAJI_HELD: Part[] = [
+/** はやてわらじ（NOPPERA-1）の 手に 持つ 形: 藍の 底・太い 赤い 鼻緒・金の むすび目・両わきの 白と 水色の はね */
+const HAYATE_WARAJI_HELD: Part[] = [
   { size: [0.14, 0.024, 0.27], pos: [0, 0, -0.14], color: 0x2a4a9a },
   { size: [0.11, 0.04, 0.24], pos: [0, 0, -0.14], color: 0xe8c878 },
   { size: [0.13, 0.055, 0.035], pos: [0, 0, -0.17], color: 0xd83030 },
@@ -96,6 +96,7 @@ export const HELD_MODELS: Partial<Record<ItemId, Part[]>> = {
   ...L4_HELD_PARTS, // LEGEND-4（黒龍）
   // LIVE-1 版 3.2
   mushi_ami: NET_HELD_PARTS,
+  hayate_waraji: HAYATE_WARAJI_HELD,
   mushi: BUG_HELD_PARTS,
   bokuto: [
     { size: [0.06, 0.06, 0.2], pos: [0, 0, 0], color: WOOD },

@@ -50,6 +50,11 @@ export const GADGET_TUNING = {
     /** マス。はいている 間の ジャンプの 高さ（ふだんは 1.25）。1 段は こえられ、2 段は とどかない */
     jumpHeight: 1.5,
   },
+  /** はやてわらじ（NOPPERA-1）。ジャンプの 高さは waraji.jumpHeight と 同じ */
+  hayate_waraji: {
+    /** 倍。はいている 間の 歩き・ダッシュの 速さ。手に 持つ 物の 速さとは 大きい ほうだけ（`legend/defs.ts` の moveMulOf） */
+    moveMul: 1.15,
+  },
 } as const;
 
 /** 小物の id（比べる側は ここを 読む。id の 文字を あちこちに 書かない。ルール #304） */
@@ -61,15 +66,21 @@ export const GADGET_ID = {
   omamori: 'omamori',
   omamoriTorn: 'omamori_torn',
   waraji: 'waraji',
+  hayateWaraji: 'hayate_waraji',
 } as const satisfies Record<string, ItemId>;
 
 /**
- * ジャンプの 高さを きめる。足の 防具（なければ null）が waraji なら 表の 高さ、ほかは base。
+ * ジャンプの 高さを きめる。足の 防具（なければ null）が わらじ・はやてわらじ なら 表の 高さ、ほかは base。
  * LEGEND-4: 手に 持つ 物（なければ null）が 黒龍なら base × 2（`LEGEND4_TUNING.kokuryu.jumpMul`）。足の 防具と 重なったら 高い ほう
  */
 export function jumpHeightWith(legs: ItemId | null, base: number, held: ItemId | null = null): number {
-  const feet = legs === GADGET_ID.waraji ? GADGET_TUNING.waraji.jumpHeight : base;
+  const feet = legs === GADGET_ID.waraji || legs === GADGET_ID.hayateWaraji ? GADGET_TUNING.waraji.jumpHeight : base;
   return held !== null && held in HELD_JUMP_MUL ? Math.max(feet, base * HELD_JUMP_MUL[held as keyof typeof HELD_JUMP_MUL]) : feet;
+}
+
+/** 足の 防具が 出す 速さの 倍率（はやてわらじ だけ。ほかは 1） */
+export function legsMoveMulOf(legs: ItemId | null): number {
+  return legs === GADGET_ID.hayateWaraji ? GADGET_TUNING.hayate_waraji.moveMul : 1;
 }
 
 /** 手に 持つと ジャンプが 高く なる 物の 倍率（LEGEND-4。武器を 足す PR は ここに 1 行） */
