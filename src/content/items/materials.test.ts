@@ -50,7 +50,8 @@ const IDS = Object.keys(EXPECT);
 describe('登録表（素材 8 個・小物 6 個）', () => {
   it('15 個すべてに ItemDef が ある（id は ids.ts の 1 回。ITEM-FX-1 で ふえた omamori_torn は gadgetTuning.test.ts が 見る）', () => {
     expect(IDS).toHaveLength(16); // ROPE-1: あさ
-    expect([...ORB_IDS, ...MATERIAL_ITEM_IDS, ...INGOT_IDS, ...GADGET_IDS].filter((i) => i !== 'omamori_torn').sort()).toEqual([...IDS].sort());
+    // NOPPERA-1: はやてわらじ は hayateWaraji.test.ts が 見る
+    expect([...ORB_IDS, ...MATERIAL_ITEM_IDS, ...INGOT_IDS, ...GADGET_IDS].filter((i) => i !== 'omamori_torn' && (i as string) !== 'hayate_waraji').sort()).toEqual([...IDS].sort());
     for (const id of IDS) expect(itemDef(id), id).toBeDefined();
   });
 
@@ -78,7 +79,7 @@ describe('登録表（素材 8 個・小物 6 個）', () => {
     const j = ids.indexOf('iron_ingot');
     expect(ids.slice(j - 1, j + 2)).toEqual(['fude', 'iron_ingot', 'bokuto']); // TAKO-1: ふでは 道具の さいご
     const k = ids.indexOf('geyser_dirt');
-    expect(ids.slice(k, k + 9)).toEqual(['geyser_dirt', 'lantern', 'kite', 'futon', 'omamori', 'omamori_torn', 'waraji', 'haniwa', 'seed_onion']); // ITEM-FX-1: やぶれた おまもり は おまもり の すぐ あと
+    expect(ids.slice(k, k + 10)).toEqual(['geyser_dirt', 'lantern', 'kite', 'futon', 'omamori', 'omamori_torn', 'waraji', 'hayate_waraji', 'haniwa', 'seed_onion']); // ITEM-FX-1: やぶれた おまもり は おまもり の すぐ あと・NOPPERA-1: はやてわらじ は わらじ の すぐ あと
   });
 
   it('色分け: 並びは 古い表と 同じ', () => {
@@ -86,7 +87,7 @@ describe('登録表（素材 8 個・小物 6 個）', () => {
     expect(CATEGORY_ITEMS.material.filter((id) => ['paper', 'string', 'cloth', 'oil', 'clay', 'yokai_orb', 'sumi', 'kin_tamago'].includes(id))).toEqual(['paper', 'string', 'cloth', 'oil', 'clay', 'yokai_orb', 'sumi', 'kin_tamago']);
     expect(CATEGORY_ITEMS.metal.slice(0, 2)).toEqual(['iron_ingot', 'crystal']);
     expect(CATEGORY_ITEMS.light.slice(0, 2)).toEqual(['torch', 'lantern']); // MINE-1F: あやしい たいまつ 2 つが うしろに ふえる
-    expect(CATEGORY_ITEMS.home.slice(0, 7)).toEqual(['furnace', 'tansu', 'futon', 'haniwa', 'kite', 'waraji', 'omamori']);
+    expect(CATEGORY_ITEMS.home.slice(0, 8)).toEqual(['furnace', 'tansu', 'futon', 'haniwa', 'kite', 'waraji', 'hayate_waraji', 'omamori']);
   });
 
   it('作業台のカードの順: たいまつ → ちょうちん・たこ・ふとん・おまもり・わらじ → たんす（ITEM-FX-1: works は ぜんぶ 真。おまもり の 材料は すいしょう 3・きん 1・ぬの 2・いと 2）', () => {

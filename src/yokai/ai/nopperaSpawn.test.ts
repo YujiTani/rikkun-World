@@ -185,12 +185,12 @@ describe('AC23: ようかいダマ 3〜7', () => {
 });
 
 describe('AC24: わらじを 落とす', () => {
-  it('二つ名なしを たおすと わらじ ちょうど 1 足。ほかの 落とし物は なし（100 回）', () => {
+  it('二つ名なしを たおすと わらじ ちょうど 1 足。ほかの 落とし物は はやてわらじ だけ（100 回）', () => {
     const r = rig();
     for (let i = 0; i < 100; i++) {
       r.scattered.length = 0;
       kill(r, KIND);
-      expect(r.scattered, `${i}`).toEqual([{ item: 'waraji', count: 1 }]);
+      expect(r.scattered.filter((s) => (s.item as string) !== 'hayate_waraji'), `${i}`).toEqual([{ item: 'waraji', count: 1 }]);
     }
   });
   it('二つ名は 表を 2・3・4 回 ひく', () => {
