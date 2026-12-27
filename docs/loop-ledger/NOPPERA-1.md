@@ -33,3 +33,5 @@
 | 1 | test | code-reviewer | 【軽微】PR3: AC39 の「よろけの あいだは 1 の まま」を 見て いない | 基準の 抜け | | 対応（models/noppera3.test.ts に 追加） |
 | 1 | test | code-reviewer | 【軽微】PR3: ころがる 長さの 上限が 1.2（基準は 1 ブロック 以内）。`nopperaDash.test.ts` の `expect(hits).toBeGreaterThanOrEqual(0)` は 空振り | 確かめが ゆるい | | 一部対応（AC11 の 空振りの expect を 直した。ころがる 長さの 上限 1.2 は 期待を 変えない ため そのまま） |
 | 1 | test | code-reviewer | 【軽微】PR3: AC32・33 の §3.2「出ている あいだだけ」の 表（ひっかきの光 ＋72・＋3 など）でなく 合計の ＋144・＋9 だけ 見る。`models/noppera3.test.ts` の stats は InstancedMesh の 数を 数えない | 基準の 抜け | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3: `ai/dash.ts` の `dashSpan` が 呼ぶ たびに 新しい 物を 返す（`separate`・`attackTick`・`dashTick` で かぜきりの 攻撃中は 毎ステップ）。種類ごとに 1 回 作って 使い回す | 毎ステップの 生成（CODE-RULES） | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3: `src/content/CLAUDE.md` の 回りこむ 妖怪の 節に `attackRangeMin` と、dash の わざは `ai/dash.ts`・`circle.ts`・`contact.ts`・`mover.ts` が 読むことが ない。`contact.ts` は dash 以外を 無言で ふりおろし扱い（PR4 で kind を 足すと 型で 落ちない） | 手引き・取りこぼし | | 未対応 |
