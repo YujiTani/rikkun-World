@@ -9,7 +9,7 @@ import { BLOCK_IDS_V1 } from './blockIdsV1';
 import { deflateRaw, encodeSections, gzip } from './chunkCodec';
 import { sectionToArray } from '../world/sections';
 import { OLD_WORLD_FILE_MESSAGE, exportSave, importSave } from './portable';
-import { PENDING_KEY, restoreStoredWorld } from './restore';
+import { PENDING_KEY, pendingKey, restoreStoredWorld } from './restore';
 import {
   SaveManager,
   isBodyPlaceable,
@@ -552,8 +552,8 @@ describe('pagehide の保険（AC5）', () => {
     a.inventory.deserialize({ slots: [], selected: 5 });
     db.failWrites = true; // 閉じる途中で 書き終わらなかった
     hide(a.save);
-    expect(store.data.has(PENDING_KEY)).toBe(true);
-    expect(store.data.get(PENDING_KEY)!.length).toBeLessThan(20000);
+    expect(store.data.has(pendingKey(SAVE_ID))).toBe(true);
+    expect(store.data.get(pendingKey(SAVE_ID))!.length).toBeLessThan(20000);
     await a.save.idle();
     db.failWrites = false;
 
@@ -564,7 +564,7 @@ describe('pagehide の保険（AC5）', () => {
     expect(b.world.getBlock(40, 300, 40)).toBe('stone');
     expect(b.inventory.serialize()).toEqual({ slots: [], selected: 5 });
     await b.save.idle();
-    expect(store.data.has(PENDING_KEY)).toBe(false);
+    expect(store.data.has(pendingKey(SAVE_ID))).toBe(false);
     const c = await session(store, db); // IndexedDB にも 入った
     expect(c.world.hash()).toBe(b.world.hash());
   });
@@ -575,7 +575,7 @@ describe('pagehide の保険（AC5）', () => {
     a.world.setBlock(3, 300, 3, 'stone');
     hide(a.save);
     await a.save.idle();
-    expect(store.data.has(PENDING_KEY)).toBe(false);
+    expect(store.data.has(pendingKey(SAVE_ID))).toBe(false);
   });
 
   it('入りきらないほど変えたら 保険ではなく ふつうの保存をする', async () => {
@@ -723,7 +723,7 @@ describe('SAVE-30: id の文字で読む保存', () => {
     a.save.bindPageEvents(win as unknown as Window, doc as unknown as Document);
     handlers[0]();
     await a.save.idle();
-    return JSON.parse(store.data.get(PENDING_KEY)!) as Record<string, unknown>;
+    return JSON.parse(store.data.get(pendingKey(SAVE_ID))!) as Record<string, unknown>;
   }
 
   async function restoreWith(p: Record<string, unknown>) {

@@ -1,4 +1,6 @@
 import type { ChunkColumn, ChunkStore } from '../contracts';
+import { infoKey, thumbKey } from './worldKeys';
+import type { WorldInfo } from './worldTypes';
 import { CHUNK_FORMAT_VERSION, CHUNK_FORMAT_VERSION_WIDE, decodeSections, deflateRaw, encodeSectionsV, inflateRaw, padSections } from './chunkCodec';
 
 /** 1 列の保存（IndexedDB の `chunks` の値）。data = encodeSections を deflate-raw したもの */
@@ -21,10 +23,18 @@ export interface PersistBackend {
   readKeys(saveId: string): Promise<{ meta: StoredMeta | null; keys: { cx: number; cz: number }[] }>;
   readAll(saveId: string): Promise<{ meta: StoredMeta | null; chunks: StoredChunk[] }>;
   readChunk(saveId: string, cx: number, cz: number): Promise<StoredChunk | null>;
-  write(saveId: string, chunks: readonly StoredChunk[], meta: StoredMeta | null): Promise<void>;
-  /** ファイルから読んだとき: そのセーブの中身を ぜんぶ入れかえる */
-  replaceAll(saveId: string, chunks: readonly StoredChunk[], meta: StoredMeta | null): Promise<void>;
+  /** info = 世界の 情報（`world:<saveId>`）。本体と 同じ トランザクションで 書く（WORLD-1 §4.1） */
+  write(saveId: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo): Promise<void>;
+  /** ファイルから読んだとき: そのセーブの 本体を ぜんぶ入れかえる（絵は のこす） */
+  replaceAll(saveId: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo): Promise<void>;
+  /** 本体・情報・絵を 1 つの トランザクションで 消す */
   clear(saveId: string): Promise<void>;
+  /** `meta` ストアの 1 つの 値（なければ undefined） */
+  getMeta(key: string): Promise<unknown>;
+  /** `meta` ストアの キー ぜんぶ */
+  metaKeys(): Promise<string[]>;
+  /** 絵と 情報を 書く。本体が まだ ない 世界には どちらも 書かない（書いたら true） */
+  putThumb(saveId: string, thumb: Blob, info: WorldInfo): Promise<boolean>;
 }
 
 /** 保存した列の形式が 今のゲームより新しい（読めない。上書きもしない） */
@@ -40,6 +50,8 @@ const copyChunk = (c: StoredChunk): StoredChunk => ({ ...c, data: c.data.slice()
 export class MemoryBackend implements PersistBackend {
   readonly chunks = new Map<string, StoredChunk>();
   readonly metas = new Map<string, StoredMeta>();
+  /** `meta` ストアの 情報・絵（`world:`・`thumb:`） */
+  readonly extras = new Map<string, unknown>();
   /** true にすると write が失敗する（テスト用） */
   failWrites = false;
   writes = 0;
@@ -66,19 +78,40 @@ export class MemoryBackend implements PersistBackend {
     const c = this.chunks.get(this.key(id, cx, cz));
     return c ? copyChunk(c) : null;
   }
-  async write(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null) {
+  async write(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
     if (this.failWrites) throw new Error('write failed');
     this.writes++;
     for (const c of chunks) this.chunks.set(this.key(id, c.cx, c.cz), copyChunk(c));
     if (meta) this.metas.set(id, structuredClone(meta) as StoredMeta);
+    if (info) this.extras.set(infoKey(id), structuredClone(info));
   }
-  async replaceAll(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null) {
-    await this.clear(id);
-    await this.write(id, chunks, meta);
+  async replaceAll(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
+    this.clearBody(id);
+    await this.write(id, chunks, meta, info);
   }
   async clear(id: string) {
+    if (this.failWrites) throw new Error('write failed');
+    this.clearBody(id);
+    this.extras.delete(infoKey(id));
+    this.extras.delete(thumbKey(id));
+  }
+  private clearBody(id: string): void {
     for (const k of [...this.chunks.keys()]) if (k.startsWith(`${id}/`)) this.chunks.delete(k);
     this.metas.delete(id);
+  }
+  async getMeta(key: string) {
+    const v = this.metas.get(key) ?? this.extras.get(key);
+    return v instanceof Blob ? v : structuredClone(v);
+  }
+  async metaKeys() {
+    return [...this.metas.keys(), ...this.extras.keys()];
+  }
+  async putThumb(id: string, thumb: Blob, info: WorldInfo) {
+    if (this.failWrites) throw new Error('write failed');
+    if (!this.metas.has(id)) return false;
+    this.extras.set(thumbKey(id), thumb);
+    this.extras.set(infoKey(id), structuredClone(info));
+    return true;
   }
 }
 
@@ -94,6 +127,19 @@ const done = (tx: IDBTransaction): Promise<void> =>
     tx.onerror = () => ng(tx.error ?? new Error('IDB transaction failed'));
     tx.onabort = () => ng(tx.error ?? new Error('IDB transaction aborted'));
   });
+
+/** トランザクションに 積む。途中で 例外が 出たら 中止する（しないと 先に 積んだ 分だけ 書かれる） */
+async function queue(tx: IDBTransaction, put: () => void): Promise<void> {
+  const finished = done(tx);
+  try {
+    put();
+  } catch (e) {
+    finished.catch(() => {});
+    tx.abort();
+    throw e;
+  }
+  await finished;
+}
 
 /** IndexedDB 版。DB `rikkun-world`（版 1）、ストア `chunks`（キー [saveId,cx,cz]）と `meta`（キー saveId） */
 export class IdbBackend implements PersistBackend {
@@ -149,29 +195,55 @@ export class IdbBackend implements PersistBackend {
     return v ? { ...v, cx, cz } : null;
   }
 
-  async write(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null) {
+  async write(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
     const tx = this.db.transaction(['chunks', 'meta'], 'readwrite');
-    const cs = tx.objectStore('chunks');
-    for (const c of chunks) cs.put({ v: c.v, gen: c.gen, h: c.h, data: c.data }, [id, c.cx, c.cz]);
-    if (meta) tx.objectStore('meta').put(meta, id);
-    await done(tx);
+    await queue(tx, () => this.put(tx, id, chunks, meta, info));
   }
 
-  async replaceAll(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null) {
+  async replaceAll(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
     const tx = this.db.transaction(['chunks', 'meta'], 'readwrite');
+    await queue(tx, () => {
+      tx.objectStore('chunks').delete(this.range(id));
+      tx.objectStore('meta').delete(id);
+      this.put(tx, id, chunks, meta, info);
+    });
+  }
+
+  private put(tx: IDBTransaction, id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo): void {
     const cs = tx.objectStore('chunks');
-    cs.delete(this.range(id));
-    tx.objectStore('meta').delete(id);
     for (const c of chunks) cs.put({ v: c.v, gen: c.gen, h: c.h, data: c.data }, [id, c.cx, c.cz]);
     if (meta) tx.objectStore('meta').put(meta, id);
-    await done(tx);
+    if (info) tx.objectStore('meta').put(info, infoKey(id));
   }
 
   async clear(id: string) {
     const tx = this.db.transaction(['chunks', 'meta'], 'readwrite');
     tx.objectStore('chunks').delete(this.range(id));
-    tx.objectStore('meta').delete(id);
+    for (const k of [id, infoKey(id), thumbKey(id)]) tx.objectStore('meta').delete(k);
     await done(tx);
+  }
+
+  async getMeta(key: string) {
+    return req(this.db.transaction('meta', 'readonly').objectStore('meta').get(key) as IDBRequest<unknown>);
+  }
+
+  async metaKeys() {
+    return (await req(this.db.transaction('meta', 'readonly').objectStore('meta').getAllKeys())).map(String);
+  }
+
+  async putThumb(id: string, thumb: Blob, info: WorldInfo) {
+    const tx = this.db.transaction('meta', 'readwrite');
+    const ms = tx.objectStore('meta');
+    let written = false;
+    const has = ms.count(id);
+    has.onsuccess = () => {
+      if (has.result === 0) return;
+      ms.put(thumb, thumbKey(id));
+      ms.put(info, infoKey(id));
+      written = true;
+    };
+    await done(tx);
+    return written;
   }
 }
 

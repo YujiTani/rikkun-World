@@ -5,8 +5,9 @@ import { BLOCK_IDS_V1 } from './blockIdsV1';
 import { SAVE_VERSION, type KeyValueStore, type SaveWorld } from './SaveManager';
 import { NewerFormatError, unpackColumn, type PersistBackend, type StoredMeta } from './backend';
 
-/** pagehide の保険（同期で localStorage に小さく書く）。VOX-plan §7 */
+/** pagehide の保険（同期で localStorage に小さく書く）。VOX-plan §7。WORLD-1 からは 世界ごとの キー（これは 前の 固定の キー） */
 export const PENDING_KEY = 'rikkun-world-pending';
+export const pendingKey = (saveId: string): string => `${PENDING_KEY}:${saveId}`;
 /** 保険に入れるマスの数の上限。これを超えたら ふつうの保存をする */
 export const PENDING_MAX_CELLS = 20000;
 
@@ -60,6 +61,7 @@ export function validMeta(m: unknown, seed: number): m is StoredMeta {
 /** 自分のセーブの保険だけ消す（ほかのセーブのものは さわらない） */
 export function removePendingOf(store: KeyValueStore, saveId: string): void {
   try {
+    store.removeItem(pendingKey(saveId));
     const raw = store.getItem(PENDING_KEY);
     if (raw === null) return;
     const p = JSON.parse(raw) as { saveId?: unknown };
@@ -72,7 +74,7 @@ export function removePendingOf(store: KeyValueStore, saveId: string): void {
 /** pagehide の保険を読む（自分のセーブのものだけ）。使えなければ null */
 export function readPending(store: KeyValueStore, saveId: string, seed: number): { cells: number[]; ids: readonly string[]; meta: StoredMeta } | null {
   try {
-    const raw = store.getItem(PENDING_KEY);
+    const raw = store.getItem(pendingKey(saveId)) ?? store.getItem(PENDING_KEY);
     if (raw === null) return null;
     const p = JSON.parse(raw) as { saveId?: unknown; ids?: unknown; cells?: unknown; meta?: unknown };
     if (!isObj(p) || p.saveId !== saveId || !Array.isArray(p.cells) || p.cells.length % 4 !== 0 || !validMeta(p.meta, seed)) return null;
