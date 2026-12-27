@@ -5,6 +5,7 @@ import type { Rokurokubi } from '../models/rokurokubi';
 import { isCircler, isSoarer } from '../traits';
 import { AI_CONST, KIND_AI, type KindAi } from './config';
 import type { Ent, YokaiField } from './entity';
+import { SOAR_HURT_BOXES } from './soarTuning';
 import { obbBounds, toLocalXZ, type Aabb, type OBox } from './geometry';
 
 /**
@@ -37,7 +38,7 @@ export function syncTransform(e: Ent): void {
   e.model.root.rotation.y = -e.yaw;
 }
 
-/** 当たりの箱（足もとからの位置を妖怪の向きで見たもの）。たおれているあいだは無い */
+/** 体の箱（足もとからの位置を妖怪の向きで見たもの。ぶつかる・置けない・体当たり）。たおれているあいだは無い */
 export function boxesOf(e: Ent, out: OBox[]): OBox[] {
   out.length = 0;
   if (e.state === 'dying' || e.state === 'leaving') return out;
@@ -89,6 +90,29 @@ export function boxesOf(e: Ent, out: OBox[]): OBox[] {
       b.hy *= e.bodyScale;
       b.hz *= e.bodyScale;
     }
+  }
+  return out;
+}
+
+/** 足す 箱の 入れ物（呼ぶ 側が 広げて 書きかえるので、表は 毎回 ここへ 写す） */
+const hurtPool: OBox[] = [];
+
+/** プレイヤーの 攻撃を 受ける 箱 = 体の箱 ＋ 長い 妖怪の 足す 分（SOAR_HURT_BOXES）。次に 呼ぶまで 有効 */
+export function hurtBoxesOf(e: Ent, out: OBox[]): OBox[] {
+  boxesOf(e, out);
+  if (out.length === 0 || !isSoarer(e.kind)) return out;
+  const extra = SOAR_HURT_BOXES[e.kind];
+  const s = e.bodyScale;
+  for (let i = 0; i < extra.length; i++) {
+    const src = extra[i]!;
+    const b = (hurtPool[i] ??= { cx: 0, cy: 0, cz: 0, hx: 0, hy: 0, hz: 0 });
+    b.cx = src.cx * s;
+    b.cy = src.cy * s;
+    b.cz = src.cz * s;
+    b.hx = src.hx * s;
+    b.hy = src.hy * s;
+    b.hz = src.hz * s;
+    out.push(b);
   }
   return out;
 }

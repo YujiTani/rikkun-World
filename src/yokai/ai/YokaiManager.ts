@@ -19,7 +19,7 @@ import type { YokaiBase } from '../common';
 import { createStaggerBook, type StaggerBook, type StaggerBy, type StaggerInfo } from '../stagger';
 import { YOKAI_STATS } from '../stats';
 import { KIND_TRAITS } from '../traits';
-import { boxesOf, syncTransform } from './body';
+import { boxesOf, hurtBoxesOf, syncTransform } from './body';
 import { YokaiChaser } from './chase';
 import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
@@ -183,7 +183,7 @@ export class YokaiManager implements YokaiWorld {
     let n = 0;
     for (const e of this.ents) {
       syncTransform(e);
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
         b.hz += AI_CONST.hitPad;
@@ -205,7 +205,7 @@ export class YokaiManager implements YokaiWorld {
     let best: YokaiRayHit | null = null;
     for (const e of this.ents) {
       syncTransform(e);
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         // 攻撃を受ける判定だけ、左右・上下に広げる（ぶつかり・置けないの箱は広げない）
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
@@ -228,7 +228,7 @@ export class YokaiManager implements YokaiWorld {
     for (const e of this.ents) {
       syncTransform(e);
       let best = -1;
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         b.hx += AI_CONST.hitPad;
         b.hy += AI_CONST.hitPad;
         b.hz += AI_CONST.hitPad;

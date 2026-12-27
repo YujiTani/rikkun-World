@@ -1,3 +1,6 @@
+import type { SOARING_YOKAI_IDS } from '../../content/yokai/ids';
+import type { OBox } from './geometry';
+
 /**
  * 空を 飛ぶ 妖怪（traits.soars。一反木綿）の 動きの 調整表（MOMEN-1 §4.3）。数は ここ 1 か所。
  * 長さは ブロック、時間は ステップ（60 = 1 秒）、速さは ブロック/秒。まわる 速さは 妖怪の motion.speed。
@@ -43,3 +46,16 @@ export const SOAR_DETAIL = {
   /** ステップ: 上がりきれなくても まわり始める */
   riseMaxSteps: 240,
 } as const;
+
+/**
+ * プレイヤーの 刀・すで・矢（はね返した 火の玉）を 受ける 箱の うち、体の 箱（はば・高さは ai の 数）に 足す 分。
+ * 見えて いる 長い 布の 約 7 割を おおう（しっぽの 先は ふくまない）。体の 箱と 合わせて 3 個。
+ * 単位は ブロック。足もとから 妖怪の 向きで 見た 中心（c…、前 = -Z）と 半分の 大きさ（h…）。二つ名の 体の 大きさが かかる。
+ * ぶつかる・置けない 範囲と、妖怪が プレイヤーに 当てる 範囲には 使わない。
+ */
+export const SOAR_HURT_BOXES = {
+  ittan_momen: [
+    { cx: 0, cy: 1.15, cz: -0.2, hx: 0.42, hy: 0.4, hz: 0.2 }, // 頭: 高さ 0.75〜1.55
+    { cx: 0, cy: 0.4, cz: 1.7, hx: 0.48, hy: 0.25, hz: 1.2 }, // 胴: うしろへ 0.5〜2.9
+  ],
+} as const satisfies Record<(typeof SOARING_YOKAI_IDS)[number], readonly Readonly<OBox>[]>;
