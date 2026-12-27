@@ -2,11 +2,11 @@
 
 テストは この名前で 書く。変えたいときは tester に 戻す。仕様は `docs/design/MOMEN-1.md`（§4.1〜§4.3・§4.11）。書き方と 前からある 名前は `NOPPERA-1-contract.md` と 同じ。
 
-PR 1 の 基準: AC1〜AC12・AC14〜AC16・AC46・AC49・AC52・AC53 の うち、PR 1 の 分（夜だけ。ヌシも ふつうの 突進だけ。朝は 今と同じに 帰る）。
+PR 1 の 基準: AC1〜AC12・AC14〜AC16・AC46・AC49・AC52・AC53・AC79〜AC83 の うち、PR 1 の 分（夜だけ。ヌシも ふつうの 突進だけ。朝は 今と同じに 帰る）。
 
 ## 先に いる 物
-- **のっぺら小僧 PR 1 の 実装**（`src/yokai/everywhere.ts`・`dama`・`circles`）。2026-12-27 の `wt-momen` には、テストは あるが 実装は まだ ない（`rikkun-World` の 作業ツリーには ある）。**入ってから テストを 書く**（ないと、赤の 理由が 分からなくなる）。
-- のっぺら小僧 PR 3 の「攻撃力の 上限」「速さの 倍率 1」。下の `attackCap`・`titleSpeedFixed` は こちらの 案。PR 3 が 別の 名前で 先に 入ったら、そちらに 合わせて この表を 直す（2 つ 作らない）。
+- **のっぺら小僧 PR 1 の 実装**（`src/yokai/everywhere.ts`・`dama`・`circles`）は **実装ずみ**（PR #514）。
+- 「攻撃力の 上限」と「速さの 倍率 1」の 名前は、下の `attackCap`・`titleSpeedFixed` で **確定**（PO 2026-12-27）。のっぺら小僧 PR 3 も 同じ 名前を 使う（先に 入った 方が 作り、2 つ 作らない）。
 
 ## id と ファイル
 | 物 | 名前 |
@@ -53,7 +53,8 @@ bands: { ittan_momen: { from: 0.2, to: 0.25 } }
 | `circleHeight` | 12 | プレイヤーの 足からの 高さ（ブロック） |
 | `circleRadius`・`circleSlack` | 8・2 | まわる 輪の 半径と ゆるみ（よこ 6〜10） |
 | `minGroundGap` | 4 | まわる とき、真下の ブロックとの あき |
-| `noticeDy`・`chaseDy` | 16・24 | 気づく・追って いる 間の 高さの 差（まで） |
+| `climbMax` | 4 | 山を よける とき、`circleHeight` より 上がって よい 高さ（足から 16 まで）。たりなければ 反対まわり |
+| `noticeDy`・`chaseDy` | 16・24 | 気づく・追って いる 間の 高さの 差（まで。体の いちばん下 と プレイヤーの 足）。`chaseDy` を こえたら、よこの `giveUp` 32 を こえた 時と 同じ 忘れ方 |
 | `circleMinSteps` | 60 | 気づいた あと・上がった あと、合図まで まわる ステップ（これ以上） |
 | `windupSteps`・`aimLockStep` | 60・30 | 合図の 長さと、向きが 決まって 影が 出る ステップ |
 | `diveSpeed` | 14 | 突進の 速さ（ブロック/秒） |
@@ -63,9 +64,16 @@ bands: { ittan_momen: { from: 0.2, to: 0.25 } }
 | `lowHeight` | 0.5 | 行きすぎ・隙・よろけの 高さ（地面・水面から） |
 | `recoverSteps`・`recoverSway` | 120・0.5 | 隙の 長さと、よこの ゆれ（±） |
 | `riseSpeed` | 6 | 上がる 速さ（ブロック/秒） |
-| `giveUpSteps` | 600 | 攻撃を 始められない まま これだけ たつと 去る（`leave` の `why` は `'forget'`） |
+| `giveUpSteps` | 600 | 攻撃を 始められない まま これだけ たつと 去る（`leave` の `why` は `'forget'`）。数え方は 下 |
 
 体の 大きさ（二つ名）で 変わるのは 体の 半分だけ。`hitMargin`・高さ・時間は 変わらない。
+
+**`giveUpSteps` の 数え方**（仕様 §4.3）
+- 0 から 数え始める 時: 出た・追う人が いなくなった・気づいた・攻撃（または よろけ）が おわった。攻撃と よろけの 間は 数えない。
+- `idle` の 間も、`circle`・`rise` の 間も 数える。手で 出した 子も 同じ。
+- **例外: ヌシ（`title` が `'nushi'`）は `giveUpSteps` では 去らない**（`why` が `'forget'` の `leave` は 出ない）。まわりつづけ、攻撃できる ように なれば 攻撃する。朝は 今の 決まりどおり 去る（`'dawn'`）。
+- 追う人が いなくなる のは、よこ 32・高さの 差 24 を こえた 時と、ねらえなく なった 時だけ。**屋根などで 見えない だけでは いなくならない**（`loseSightSteps` は 使わず、`circle` の まま まわる）。
+- 忘れた あとは 今の 忘れ方（`state` は `'search'` → 休む）。`phase` は `idle`。
 
 ## 窓口
 - `YokaiManager.soarInfo(id): SoarInfo | null`（`soars` で ない 妖怪・いない id は null）
@@ -83,7 +91,7 @@ interface SoarInfo {
   shadow: { x: number; z: number; yawDeg: number; length: number; width: number } | null;
 }
 ```
-  - `idle` = 気づく 前。`fall` = 壁・屋根で 止まった、または パリィされて、真下の 0.5 まで 落ちる 間。壁の あとは `fall` → `recover`、パリィの あとは よろけ（今の `stagger(id)`）→ `rise`。
+  - `idle` = 気づく 前と、忘れた あと。`fall` = 壁・屋根で 止まった、または パリィされて、真下の 0.5 まで 落ちる 間。壁の あとは `fall` → `recover`、パリィの あとは よろけ（今の `stagger(id)`）→ `rise`。
   - 影の はば: ふつう 1.8、ヌシ 2.3。
 - 今ある `state` との 組: `windup`〜`recover` は `'attack'`、`circle`・`rise` は `'chase'`。
 - `window.__rikkun.yokai.soar(id)` = `soarInfo(id)` と 同じ（`src/yokai/hook.ts`）。
@@ -92,7 +100,9 @@ interface SoarInfo {
 
 ## PR 1 の テストで 気をつける 所
 - AC10（20,000 回）は、毎回 `clear()` して「ほかに いない」に する。前と 後の くらべは、`yokaiWeights.ittan_momen` を 0 と 1 に して 同じ シードで 見る。
-- AC46（夜）: ふつう 三角形 252・描画 21 以下、おやぶん 300・25 以下。影・星・ハートは 足して ＋100・＋6 以下。たいしょう・ヌシの 数は 仕様に ない（テストしない）。
+- AC46（夜）: ふつう 三角形 252・描画 21 以下、おやぶん 300・25 以下、たいしょう 356・33 以下、ヌシ 404・37 以下（頭の印・ひとだま 込み。`setNickMarks` の あとで 数える）。影・星・ハートは 足して ＋100・＋6 以下。
+- AC79・AC80・AC83: プレイヤーの 頭の 上に 小さい 屋根（5×5・足から 3 の 高さ。3×3 だと よこ 10 から 線が 通る）を 置くと、攻撃が 始まらず 600 ステップ まわりつづける（輪 1 周は 約 603 ステップ）。まわる 向きは 決まって いない ので、山は 出る 所の **両がわ**に 置く。
+- `SOAR_TUNING` の 表を くらべる 今の テストに `climbMax: 4` を 足す。
 
 ## いっしょに 直す 今の テスト（tester）
 - `content/yokai/registry.test.ts`: 表に 1 種、`traits` の `none` に `soars: false`、並び 2 つ、体力 16・攻撃力 4。「どこかで 出る」は `EVERYWHERE_SPAWN.bands` も 見る。
