@@ -1,13 +1,13 @@
-// START-1: 起動で スタートメニューを 出して、えらんだ 物（StartPlan）を 返す（仕様 §4.1・§4.6・§4.7）。
+// START-1・WORLD-1: 起動で スタートメニューを 出して、えらんだ 物（StartPlan）を 返す（START-1 §4.1・§4.6・§4.7、WORLD-1 §4.9）。
 // メニューを 出さない（URL で 始める）ときも 同じ 形の StartPlan を 返す。窓口 start は どちらでも ある。
 import type { CharMode } from '../char/charPref';
-import type { PersistBackend } from '../save/backend';
+import type { WorldPick, WorldRow, WorldShelf } from '../save/worldTypes';
 import type { StrengthLevel } from '../yokai/stats';
 import { RING_SMALL, type RingSpec } from '../world/stream/ring';
-import { findContinue, findSavedWorld, saveLastSeed, SAVE_BOOT_TIMEOUT_MS, within } from './lastWorld';
+import { saveIdFor, saveLastSeed } from './lastWorld';
 import { mountStartMenu, type StartMenuView } from './startMenu';
 import { shouldShowStartMenu } from './startMenuPolicy';
-import { createStartModel, type StartChoice, type StartModel } from './startModel';
+import { createStartModel, type StartChoice, type StartModel, type StartViewState } from './startModel';
 import { decideWeight, type Weight } from './weightPref';
 import { DEFAULT_WEIGHT } from './gfxPref';
 
@@ -25,17 +25,25 @@ export interface StartPlan {
   /** メニューで えらんだ キャラ（URL で 始めたときは null = CHAR-5 の 決め方） */
   char: CharMode | null;
   weight: Weight;
+  /** メニューで えらんだ 世界（URL で 始めたときは ない） */
+  world?: WorldPick;
   /** メニューの 画面を 消す（世界の 準備が はじまってから 呼ぶ） */
   close(): void;
 }
 
 export interface StartHookState {
   shown: boolean;
-  screen: 'menu' | 'new' | null;
-  continue: { seed: number; strength: StrengthLevel } | null;
+  screen: StartViewState['screen'] | null;
+  continue: { count: number } | null;
   checking: boolean;
   seedText: string;
-  existing: boolean;
+  nameText: string;
+  field: 'name' | 'seed';
+  kana: 'hira' | 'kata';
+  adult: boolean;
+  confirm: 0 | 1 | 2;
+  /** 出ている 順 */
+  worlds: (Omit<WorldRow, 'strength'> & { thumb: boolean })[];
   strength: StrengthLevel;
   char: CharMode;
   weight: Weight;
@@ -43,6 +51,9 @@ export interface StartHookState {
 
 export interface StartInfo {
   from: 'menu' | 'url';
+  saveId: string;
+  /** URL で 始めた ときは 空 */
+  name: string;
   seed: number;
   strength: StrengthLevel;
   weight: Weight;
@@ -59,6 +70,8 @@ export interface StartHook {
 export interface StartBoot {
   hook: StartHook;
   run(o: BootOptions): Promise<StartPlan>;
+  /** えらんだ 世界が 読めなかった（plan.close() の 前に 呼ぶ）: 一覧へ もどして 文を 出し、もう一度 えらばれる のを 待つ */
+  failed(saveId: string): Promise<StartPlan>;
   /** 世界を 作ったあと: 窓口 info に 入れる */
   setInfo(o: { strength: StrengthLevel; microR: number; ring: RingSpec; shadowBuilt: boolean }): void;
 }
@@ -67,34 +80,74 @@ export interface BootOptions {
   search: string;
   /** localStorage（使えない・?nosave=1 のとき null でも よい） */
   store: KeyValueStore | null;
-  /** IndexedDB（開けない・返事なし は null） */
-  db: Promise<PersistBackend | null>;
+  /** 世界の 入れ物（保存場所が 開けない・返事なし は null。メニューを 出さない・?nosave=1 の ときは 呼ばない） */
+  shelf: Promise<WorldShelf | null>;
+  /** 新しい 世界の saveId（`vox-w-<ランダム>`。今ある id と 重ならない） */
+  newSaveId(): Promise<string>;
   envStartMenu: string | undefined;
-  nSections: number;
   sound(name: 'tab' | 'dry' | 'sparkle'): void;
   /** URL で 始めるときの シード（readSeed） */
   readSeed(): number;
   random?: () => number;
 }
 
-export function createStartBoot(): StartBoot {
+type Plan = { from: 'menu' | 'url'; seed: number; weight: Weight; saveId: string; name: string };
+
+export function createStartBoot(mount: (model: () => StartModel) => StartMenuView = mountStartMenu): StartBoot {
   let model: StartModel | null = null;
+  let view: StartMenuView | null = null;
   let last: StartHookState | null = null;
-  let plan: { from: 'menu' | 'url'; seed: number; weight: Weight } | null = null;
+  let plan: Plan | null = null;
   let infoRest: { strength: StrengthLevel; microR: number; ring: RingSpec; shadowBuilt: boolean } | null = null;
+  let choose: ((c: StartChoice) => void) | null = null;
+  const urls: string[] = [];
 
   const snapshot = (m: StartModel): StartHookState => {
     const s = m.state();
-    return { shown: true, screen: s.screen, continue: s.continue, checking: s.checking, seedText: s.seedText, existing: s.existing, strength: s.strength, char: s.char, weight: s.weight };
+    return {
+      shown: true,
+      screen: s.screen,
+      continue: s.continue,
+      checking: s.checking,
+      seedText: s.seedText,
+      nameText: s.nameText,
+      field: s.field,
+      kana: s.kana,
+      adult: s.adult,
+      confirm: s.confirm,
+      worlds: s.worlds.map(({ saveId, seed, name, lastPlayedAt, playSec, dama, thumb }) => ({ saveId, seed, name, lastPlayedAt, playSec, dama, thumb })),
+      strength: s.strength,
+      char: s.char,
+      weight: s.weight,
+    };
   };
 
+  const empty = (): StartHookState => ({ shown: false, screen: null, continue: null, checking: false, seedText: '', nameText: '', field: 'name', kana: 'hira', adult: false, confirm: 0, worlds: [], strength: 'normal', char: 'girl', weight: DEFAULT_WEIGHT });
+
   const hook: StartHook = {
-    state: () => {
-      if (model) return snapshot(model);
-      return last ?? { shown: false, screen: null, continue: null, checking: false, seedText: '', existing: false, strength: 'normal', char: 'girl', weight: DEFAULT_WEIGHT };
-    },
-    info: () => (plan && infoRest ? { from: plan.from, seed: plan.seed, weight: plan.weight, strength: infoRest.strength, microR: infoRest.microR, ring: infoRest.ring === RING_SMALL ? 'small' : 'full', shadowBuilt: infoRest.shadowBuilt } : null),
+    state: () => (model ? snapshot(model) : (last ?? empty())),
+    info: () =>
+      plan && infoRest
+        ? { from: plan.from, saveId: plan.saveId, name: plan.name, seed: plan.seed, weight: plan.weight, strength: infoRest.strength, microR: infoRest.microR, ring: infoRest.ring === RING_SMALL ? 'small' : 'full', shadowBuilt: infoRest.shadowBuilt }
+        : null,
   };
+
+  function close(): void {
+    if (model) {
+      last = { ...snapshot(model), shown: false, screen: null };
+      model = null;
+    }
+    view?.close();
+    view = null;
+    for (const u of urls.splice(0)) URL.revokeObjectURL(u);
+  }
+
+  /** 次に えらばれる まで 待つ */
+  async function next(): Promise<StartPlan> {
+    const c = await new Promise<StartChoice>((resolve) => (choose = resolve));
+    plan = { from: 'menu', seed: c.seed, weight: c.weight, saveId: c.world.saveId, name: c.world.name };
+    return { from: 'menu', seed: c.seed, strength: c.strength, char: c.char, weight: c.weight, world: c.world, close };
+  }
 
   async function run(o: BootOptions): Promise<StartPlan> {
     const nosave = new URLSearchParams(o.search).get('nosave') === '1';
@@ -103,51 +156,40 @@ export function createStartBoot(): StartBoot {
       const seed = o.readSeed();
       const weight = decideWeight(o.search, store);
       saveLastSeed(store, seed);
-      plan = { from: 'url', seed, weight };
+      plan = { from: 'url', seed, weight, saveId: saveIdFor(seed), name: '' };
       return { from: 'url', seed, strength: null, char: null, weight, close() {} };
     }
-    // 保存を 調べる（最長 3 秒。IndexedDB を 開く 時間も ふくむ）
-    const timed = <T>(p: Promise<T>): Promise<T | null> => within(p, SAVE_BOOT_TIMEOUT_MS);
-    let view: StartMenuView | null = null;
-    const chosen = new Promise<StartChoice>((resolve) => {
-      model = createStartModel({
-        search: o.search,
-        store: o.store,
-        findContinue: () => timed(o.db.then((db) => findContinue({ db, store, search: o.search, nSections: o.nSections }))),
-        findSaved: (seed) => (nosave ? Promise.resolve(null) : timed(o.db.then((db) => findSavedWorld({ db, seed, nSections: o.nSections })))),
-        random: o.random ?? Math.random,
-        sound: o.sound,
-        shake: () => view?.shake(),
-        begin: resolve,
-        onChange: () => view?.render(),
-      });
-      view = mountStartMenu(() => model!);
-    });
-    const choice = await chosen;
-    plan = { from: 'menu', seed: choice.seed, weight: choice.weight };
-    return {
-      from: 'menu',
-      seed: choice.seed,
-      strength: choice.strength,
-      char: choice.char,
-      weight: choice.weight,
-      close() {
-        if (model) {
-          last = { ...snapshot(model), shown: false, screen: null };
-          model = null;
-        }
-        view?.close();
-        view = null;
+    const chosen = next();
+    model = createStartModel({
+      search: o.search,
+      store: o.store,
+      shelf: o.shelf,
+      newSaveId: o.newSaveId,
+      random: o.random ?? Math.random,
+      sound: o.sound,
+      shake: (target) => view?.shake(target),
+      begin: (c) => choose?.(c),
+      onChange: () => view?.render(),
+      thumbUrl: (blob) => {
+        const url = URL.createObjectURL(blob);
+        urls.push(url);
+        return url;
       },
-    };
+    });
+    view = mount(() => model!);
+    return chosen;
   }
 
   return {
     hook,
     run,
+    failed(saveId) {
+      const chosen = next();
+      model?.failed(saveId);
+      return chosen;
+    },
     setInfo(i) {
       infoRest = i;
     },
   };
 }
-
