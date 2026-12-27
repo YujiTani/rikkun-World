@@ -17,11 +17,13 @@
 
 ## YokaiDef に 足す 欄
 - `traits.circles: boolean`（書かない = false。`yokaiTraits()` にも 出る）
-- `circle?: { attackRange: number /* 1.8 */; strike: { kind: 'swipe'; forward: number /* 1.8 */; width: number /* 1.6 */ } }`
+- `circle?: { strike: { kind: 'swipe'; width: number /* 1.6 */ } }`
+  - 攻撃を 始める 距離 1.8 と 当たる 前の 長さ 1.8 は **`motion.reach` の 1 か所**。係も 形（当たりの 箱）も そこから 読む（`circle` に `attackRange`・`forward` を 作らない）。
   - PR3: `strike.kind: 'dash'`（`halfWidth`・`halfDepth`・`distance`・`turnLockStep`）、`attackRangeMin`（かぜきり 3）を 足す。
   - PR4: `nushi?: { kind: 'double' | 'dashTwice' | 'throwWaraji'; recoverSeconds; attackSeconds }` を 足す。
 - `dama?: { min: number; max: number }`（3・7。書かない 妖怪は `DAMA.normal`。二つ名は 今の 表）。`DamaService.fromYokai` が `kind` を 見る。
 - `motion`: `hitSeconds 0.6`・`attackSeconds 2.8`（合図 ＋ 動き ＋ 隙。`state` は この間ずっと 'attack'）・`cooldownSeconds 1.5`・`speed 4.4`・`reach 1.8`
+- `ai.height: 1.08`（仕様 1.4 版）
 - `basis`: `{ target: 1, attack: 2, xp: 3 }`。`country.base: 0`（`emphasis()` で 負の 重みに しない）
 - `drops`: `[{ item: 'waraji', chance: 1, max: 1 }]`（PR2 で はやてわらじの 行を 足す）
 
@@ -36,7 +38,7 @@
 
 ## くじの 約束（AC20）
 - くじは 妖怪の 乱数と **べつの 列**。外れた 回は 出る 場所・向き・二つ名・種類が 今と 同じ。
-- 回りこみの 右・左の 乱数も、出現の 乱数の 列を 使わない ほうが よい。
+- 回りこみの 右・左・角度の 乱数は、**出現の 乱数の 列を 使わない（必須）**。
 - `src/yokai/ai/__fixtures__/noppera-before.json` は 実装の 前の コードで とった 出現の 列。**作りなおさない**。
 
 ## 開発で いっしょに 直す（テストが 落ちて 教える）

@@ -107,7 +107,7 @@ const EXPECT: Record<YokaiKind, Expect> = {
     basis: { target: 1, attack: 2, xp: 3, projectile: false, frontOnly: false },
     motion: { hitSeconds: 0.6, attackSeconds: 2.8, reach: 1.8, speed: 4.4, cooldownSeconds: 1.5, avoidsWater: true },
     ai: {
-      stepUp: 1, radius: 0.35, height: 1.1, flies: false,
+      stepUp: 1, radius: 0.35, height: 1.08, flies: false,
       eyeHeight: YOKAI_DEFS.noppera_tsurutsuru?.ai.eyeHeight,
       turnDegPerSec: YOKAI_DEFS.noppera_tsurutsuru?.ai.turnDegPerSec,
       marksHeight: YOKAI_DEFS.noppera_tsurutsuru?.ai.marksHeight,

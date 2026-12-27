@@ -141,16 +141,21 @@ describe('AC21: 同時の 数・入らない 場所', () => {
   it('えらんだ 体が 入らない 場所では もとの 妖怪が 出る', () => {
     forced(() => {
       const height = KIND_AI[KIND].height;
-      KIND_AI[KIND].height = 20; // 天井に つかえる 大きさに して みる
-      try {
+      // 天井の 下（地下・ひる）だけに 出る 条件。天井の 上は 明るいので 出ない
+      const cave = () => {
         const w = flatWorld(128, 64);
         w.fill(0, FEET + 5, 0, 127, FEET + 5, 63, 'stone');
-        const list = collect(auto({ world: w }), 100);
+        return collect(auto({ world: w, phase: 'day', extra: { groundY: () => 100 } }), 100);
+      };
+      KIND_AI[KIND].height = 20; // 天井に つかえる 大きさに して みる
+      try {
+        const list = cave();
         expect(list).toHaveLength(100);
         expect(list.filter((s) => s.kind === KIND)).toHaveLength(0);
       } finally {
         KIND_AI[KIND].height = height;
       }
+      expect(cave().some((s) => s.kind === KIND), '高さを 戻すと 同じ 条件で 出る').toBe(true);
     });
   });
 });

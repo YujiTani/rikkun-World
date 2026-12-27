@@ -19,7 +19,7 @@ describe('妖怪の大きさ（AC2）', () => {
     nurikabe: { w: 3.1, h: 3.05 },
     rokurokubi: { w: 1.1, h: 2.9 },
     tako_hachimaki: { w: 1.06, h: 1.7 }, // TAKO-1: 足を たらした とき（箱 24。足が たれても 足もとの 下に 出ない ように 0.3 持ち上げ）
-    noppera_tsurutsuru: { w: NaN, h: 1.1 }, // NOPPERA-1: 背の高さだけ（はば・爪の 張り出しは 見本 v2 の 形）
+    noppera_tsurutsuru: { w: NaN, h: 1.08 }, // NOPPERA-1: 背の高さだけ（はば・爪の 張り出しは 見本 v2 の 形）
   };
   for (const id of YOKAI_ORDER) {
     it(`${id} は表の大きさ ±0.05`, () => {
@@ -209,7 +209,7 @@ describe('攻撃（AC4〜AC7）', () => {
       nurikabe: [2.6, 1, 3],
       rokurokubi: [0.6, 0.6, 0.6],
       tako_hachimaki: [1, 1, 1],
-      noppera_tsurutsuru: [1.6, NaN, 1.8], // NOPPERA-1: はば 1.6・前 1.8（高さは きめて いない）
+      noppera_tsurutsuru: [1.6, NaN, YOKAI_STATS.noppera_tsurutsuru?.reach], // NOPPERA-1: はば 1.6・前は motion.reach（高さは きめて いない）
     };
     for (const id of YOKAI_ORDER) {
       const y = createYokai(id);

@@ -4,6 +4,7 @@ import { damaForAchievement } from '../../dama/achieveDama';
 import { LEVEL_DEFAULTS } from '../../level/config';
 import { MARK_KINDS } from '../../ui/medalArt';
 import { COUNTRY_TABLE } from '../../world/gen/countryTable';
+import { buildNickMarks } from '../../yokai/nickMarks';
 import { YOKAI_STATS, yokaiStats, yokaiStrength } from '../../yokai/stats';
 import { YOKAI_DEFS } from './registry';
 
@@ -26,13 +27,16 @@ describe('AC1: 強さ', () => {
     expect(s.cooldownSeconds).toBe(1.5);
     expect(s.attackSeconds + s.cooldownSeconds).toBeLessThan(4.8);
   });
-  it('背の高さ 1.1・体の半分のはば 0.35・気づく 18・あきらめる 24・忍び装束で 半分・水は 苦手・のぼる 1 段', () => {
+  it('背の高さ 1.08・体の半分のはば 0.35・気づく 18・あきらめる 24・忍び装束で 半分・水は 苦手・のぼる 1 段', () => {
     const d = YOKAI_DEFS[KIND];
-    expect(d.ai).toMatchObject({ height: 1.1, radius: 0.35, stepUp: 1, flies: false });
+    expect(d.ai).toMatchObject({ height: 1.08, radius: 0.35, stepUp: 1, flies: false });
     expect(d.sense).toEqual({ sight: 18, giveUp: 24, shinobi: true });
     expect(d.motion.avoidsWater).toBe(true);
     expect(d.traits?.circles).toBe(true);
-    expect(d.circle).toMatchObject({ attackRange: 1.8, strike: { kind: 'swipe', forward: 1.8, width: 1.6 } });
+    // 攻撃を 始める 距離・当たる 前の 長さは motion.reach の 1 か所（値は registry.test.ts）。circle には 書かない
+    expect(d.circle).toMatchObject({ strike: { kind: 'swipe', width: 1.6 } });
+    expect(d.circle).not.toHaveProperty('attackRange');
+    expect(d.circle?.strike).not.toHaveProperty('forward');
   });
 });
 
@@ -73,6 +77,17 @@ describe('出方・ごほうび・図鑑まわり（AC24・AC28）', () => {
   it('ドロップは わらじ 100% 1 足だけ（はやてわらじは PR2）。ようかいダマは 3〜7', () => {
     expect(YOKAI_DEFS[KIND].drops).toContainEqual({ item: 'waraji', chance: 1, max: 1 });
     expect(YOKAI_DEFS[KIND].dama).toEqual({ min: 3, max: 7 });
+  });
+  it('色ちがい 段階 2・3 に 色が 1 つ 以上 あり、もとの 色と ちがう', () => {
+    for (const stage of [2, 3] as const) {
+      const map = Object.entries(YOKAI_DEFS[KIND].colors[stage]);
+      expect(map.length, `段階 ${stage}`).toBeGreaterThan(0);
+      for (const [from, to] of map) expect(to, `段階 ${stage}`).not.toBe(Number(from));
+    }
+  });
+  it('たいしょうの はちまき・ヌシの かんむりが ある', () => {
+    expect(buildNickMarks(KIND, 'taisho')?.kind).toBe('hachimaki');
+    expect(buildNickMarks(KIND, 'nushi')?.kind).toBe('crown');
   });
   it('メダルの 絵・「たおした」実績（段と ようかいダマは タコはちまきと 同じ）', () => {
     expect(MARK_KINDS as readonly string[]).toContain(KIND);

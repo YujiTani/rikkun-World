@@ -40,7 +40,7 @@ async function open(page: Page) {
 
 test.describe('NOPPERA-1 つるつるこぞう', () => {
   test.setTimeout(120_000);
-  test('AC29: 通し まわる → 合図 → 攻撃 → 隙。隙の あいだに たたいて たおすと わらじが 出て メダルが ふえる', async ({ page }) => {
+  test('AC29: 通し まわる → 合図 → 攻撃 → 隙。隙の あいだに たたいて たおすと わらじが 出て メダルが 取れる', async ({ page }) => {
     await open(page);
     const r = await page.evaluate((y) => {
       const h = (window as any).__rikkun;
@@ -61,7 +61,7 @@ test.describe('NOPPERA-1 つるつるこぞう', () => {
         phases,
         state: info().state,
         attackHit: events.filter((e: any) => e.type === 'attackHit').length,
-        medals: h.achievements.list().filter((a: any) => a.unlocked).length,
+        unlocked: h.achievements.list().find((a: any) => a.id === 'defeat.noppera_tsurutsuru.1')?.unlocked,
       };
     }, FLOOR);
     expect(r.phases, 'まわる を 通る').toContain('circle');
@@ -83,12 +83,13 @@ test.describe('NOPPERA-1 つるつるこぞう', () => {
         defeats: events.filter((e: any) => e.type === 'defeat').length,
         drop: events.filter((e: any) => e.type === 'drop' && e.item === 'waraji').length,
         onGround,
-        medals: h.achievements.list().filter((a: any) => a.unlocked).length,
+        unlocked: h.achievements.list().find((a: any) => a.id === 'defeat.noppera_tsurutsuru.1')?.unlocked,
       };
     });
     expect(after.defeats).toBe(1);
     expect(after.drop, 'わらじの ドロップ').toBe(1);
     expect(after.onGround, 'わらじが 地面に 出る').toBe(1);
-    expect(after.medals, 'メダルが ふえる').toBeGreaterThan(r.medals);
+    expect(r.unlocked, 'たおす 前は 未解除').toBe(false);
+    expect(after.unlocked, 'たおした 後は メダルが 解除').toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../contracts';
+import { YOKAI_STATS } from '../stats';
 import { CIRCLE_TUNING } from './circleTuning';
 import { KIND_AI } from './config';
 import { CENTER, FEET, KIND, flatWorld, rig, stepUntil, type Rig } from './nopperaTestKit';
@@ -85,7 +86,7 @@ describe('AC4: 回りこみ', () => {
         expect(d, `seed ${seed}: 輪の 距離`).toBeGreaterThanOrEqual(4 - 0.05);
         expect(d, `seed ${seed}: 輪の 距離`).toBeLessThanOrEqual(6 + 0.05);
       }
-      expect(flatDist(r.info(id).position, r.player.position), `seed ${seed}: 攻撃を 始める 距離`).toBeLessThanOrEqual(1.8 + 0.1);
+      expect(flatDist(r.info(id).position, r.player.position), `seed ${seed}: 攻撃を 始める 距離`).toBeLessThanOrEqual(YOKAI_STATS[KIND].reach + 0.1);
       signs.add(Math.sign(o.total));
     }
     expect([...signs].sort()).toEqual([-1, 1]);
@@ -331,7 +332,9 @@ describe('AC14: パリィ', () => {
     const r = rig({ extra: { parry: { hit: () => ({ result: 'success', amount: 0 }) } } });
     const id = r.spawn();
     untilAttack(r, id);
-    expect(stepUntil(r, () => !attacking(r, id), 100)).toBeLessThanOrEqual(36);
+    const cancelled = stepUntil(r, () => !attacking(r, id), 100);
+    expect(cancelled).toBeGreaterThan(0);
+    expect(cancelled).toBeLessThanOrEqual(36);
     expect(r.hits).toEqual([]);
     expect(r.m.stagger(id)).toMatchObject({ double: true });
     expect(r.m.stagger(id)!.ticksLeft).toBeGreaterThanOrEqual(89);
