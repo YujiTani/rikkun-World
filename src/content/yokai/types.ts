@@ -96,6 +96,8 @@ export interface YokaiTraits {
   longNeck?: boolean;
   /** 水の中を およぐ（TAKO-1）: 陸に 上がらない・落ちない・水の 列にだけ わく・体当たりも 自分からの 攻撃も しない。動きの 数は YokaiDef の swim（タコはちまき） */
   swims?: boolean;
+  /** まっすぐ 来ないで まわりを 大きく まわってから とびこむ（NOPPERA-1。ai/circle.ts。数は circleTuning.ts と YokaiDef の circle） */
+  circles?: boolean;
   /** 夜でも 暗くしない「光る」体の色（もとの色。色ちがいの段階の色は 自動でそろう）（ちょうちんの 胴） */
   glowColors?: readonly number[];
 }
@@ -147,6 +149,18 @@ export interface YokaiSwim {
   dryLeaveSeconds: number;
 }
 
+/**
+ * 回りこむ 妖怪（traits.circles）の わざの 数。距離は ブロック。
+ * 攻撃を 始める 距離と 当たる 前の 長さは motion.reach の 1 か所（ここには 書かない）。
+ * かぜきり・大わらじ・ヌシの わざは、strike の しゅるい（kind）を 足して 書く。
+ */
+interface YokaiCircle {
+  /** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
+  strike: { kind: 'swipe'; width: number };
+  /** 体の 当たりの 箱（ブロック）。halfWidth = よこと 前後の 半分・height = 足もとからの 高さ（二つ名の 体の 大きさも かかる） */
+  hitBox: { halfWidth: number; height: number };
+}
+
 /** 色ちがい 3 段階の 色（段階 2・3。{ もとの色: 新しい色 }。段階 1 = 今の色なので 書かない。DESIGN 13.1、BALANCE §2.4） */
 export type VariantColors = Record<2 | 3, Record<number, number>>;
 
@@ -186,4 +200,8 @@ export interface YokaiDef {
   traits?: YokaiTraits;
   /** およぐ 数（traits.swims の 妖怪だけ） */
   swim?: YokaiSwim;
+  /** 回りこみの あとの わざの 数（traits.circles の 妖怪だけ） */
+  circle?: YokaiCircle;
+  /** 二つ名なしの ときに 落とす ようかいダマ（こ。min〜max を 同じ わりあいで）。書かない = dama/damaTuning.ts の DAMA.normal */
+  dama?: { min: number; max: number };
 }

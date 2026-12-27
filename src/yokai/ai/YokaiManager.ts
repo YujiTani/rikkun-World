@@ -25,7 +25,7 @@ import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
 import { YokaiDefeat } from './defeat';
 import { BurstFx } from './effects';
-import { DT, type Ent, type YokaiField } from './entity';
+import { DT, type CirclePhase, type Ent, type YokaiField } from './entity';
 import { YokaiEvents } from './events';
 import { YokaiFall } from './fall';
 import { YokaiFireballs } from './fireballs';
@@ -110,6 +110,9 @@ export class YokaiManager implements YokaiWorld {
     const rng: Rng = createRng((opts.seed ?? 20240612) ^ 0x7a11);
     const titleRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x71713);
     const nushiRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x1e6e17d); // WEAPON-7 §2.3: ヌシの 表は べつの 乱数（ほかの ドロップの 列を ずらさない）
+    // NOPPERA-1: どこの国でも の くじ・回りこみの 右左と 角度は べつの 乱数（出現の 列を ずらさない）
+    const lotRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x40bbe2);
+    const circleRng: Rng = createRng((opts.seed ?? 20240612) ^ 0xc19c1e);
     this.group.add(this.burst.group);
 
     const events = (this.events = new YokaiEvents(f, opts.tick ?? null));
@@ -133,7 +136,7 @@ export class YokaiManager implements YokaiWorld {
     const target = currentTarget(f, opts.combat, () => this.opts.partner?.());
     const fireballs = (this.fireballs = new YokaiFireballs({ world, f, combat: target, events, opts, settings: this.S, hurt: this.hurt, reeler, burst: this.burst }));
     const contact = (this.contact = new YokaiContact({ f, combat: target, config: this.config, events, opts, reeler, stone, fireballs }));
-    this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, mover, fall });
+    this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall });
     this.swimmer = new YokaiSwimmer({ world, f, combat: target, events, group: this.group, rng, hasPartner: () => this.opts.partner?.() != null });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
@@ -145,6 +148,7 @@ export class YokaiManager implements YokaiWorld {
       opts,
       group: this.group,
       rng,
+      lotRng,
       stag: this.stagBook,
       placement,
       onModelHit: (e, box) => contact.onModelHit(e, box),
@@ -491,6 +495,13 @@ export class YokaiManager implements YokaiWorld {
   /** テスト窓口 yokai.marks 用: 頭の印・ヌシの光 */
   marksInfo(id: number): ReturnType<YokaiPresenter['marksInfo']> {
     return this.presenter.marksInfo(id);
+  }
+
+  /** テスト窓口 `yokai.circle(id)`: 回りこみの 段・ねらって いる 人・まわった 角度（度）。回りこまない 妖怪・いない id は null */
+  circleInfo(id: number): { phase: CirclePhase; who: 1 | 2; swept: number } | null {
+    const e = this.ents.find((q) => q.id === id);
+    if (!e || e.remove || !KIND_TRAITS[e.kind].circles) return null;
+    return { phase: e.circle?.phase ?? 'approach', who: e.target, swept: e.circle?.swept ?? 0 };
   }
 
   /** 二つ名を決めなおす（体力・攻撃力・大きさを 計算しなおす。体力は割合をたもつ。§6 のきまりを通る） */

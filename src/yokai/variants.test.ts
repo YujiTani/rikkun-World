@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { applyDollBrightness } from './ai/brightness';
 import { createYokai, type YokaiId } from './index';
 import { YOKAI_VARIANT_COLORS } from './variants';
+import { YOKAI_DEFS } from '../content/yokai/registry';
 
 /**
  * BAL-G 色ちがい 3 段階（DESIGN 13.1、BALANCE §2.4、AC21 の数の所）。
@@ -30,6 +31,8 @@ const T: Record<YokaiId, Record<2 | 3, Record<number, number>>> = {
     2: { 0xcf3b3b: 0x4f7de0, 0xf6b39a: 0xcfe0ff, 0x9e2a33: 0x2c4aa8, 0xf3efe2: 0xe9f1ff },
     3: { 0xcf3b3b: 0xe0a82e, 0xf6b39a: 0xfff0b8, 0x9e2a33: 0xb06a1a, 0xf3efe2: 0xfff4c2 },
   },
+  // NOPPERA-1: 色は アートが 見本 v2 の あとで きめる ので 登録表から 読む（形に ぬられて いるか を 下で 見る）
+  noppera_tsurutsuru: YOKAI_DEFS.noppera_tsurutsuru?.colors ?? { 2: {}, 3: {} },
 };
 const KINDS = Object.keys(T) as YokaiId[];
 

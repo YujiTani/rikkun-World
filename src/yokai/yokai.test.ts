@@ -19,11 +19,12 @@ describe('妖怪の大きさ（AC2）', () => {
     nurikabe: { w: 3.1, h: 3.05 },
     rokurokubi: { w: 1.1, h: 2.9 },
     tako_hachimaki: { w: 1.06, h: 1.7 }, // TAKO-1: 足を たらした とき（箱 24。足が たれても 足もとの 下に 出ない ように 0.3 持ち上げ）
+    noppera_tsurutsuru: { w: NaN, h: 1.08 }, // NOPPERA-1: 背の高さだけ（はば・爪の 張り出しは 見本 v2 の 形）
   };
   for (const id of YOKAI_ORDER) {
     it(`${id} は表の大きさ ±0.05`, () => {
       const y = createYokai(id);
-      expect(Math.abs(y.size.width - expected[id]!.w)).toBeLessThanOrEqual(0.05);
+      if (!Number.isNaN(expected[id]!.w)) expect(Math.abs(y.size.width - expected[id]!.w)).toBeLessThanOrEqual(0.05);
       expect(Math.abs(y.size.height - expected[id]!.h)).toBeLessThanOrEqual(0.05);
     });
   }
@@ -105,8 +106,8 @@ describe('動き（AC4）', () => {
       expect(y.attackPhase()).not.toBeNull();
     }
   });
-  it('こうげきの長さ: 1.2 / 0.8 / 4.0 / 1.6 秒', () => {
-    const lens: Record<string, number> = { karakasa: 1.2, chochin: 0.8, nurikabe: 4.0, rokurokubi: 1.6, tako_hachimaki: 0.8 };
+  it('こうげきの長さ: 1.2 / 0.8 / 4.0 / 1.6 秒（つるつるこぞう 2.8 秒）', () => {
+    const lens: Record<string, number> = { karakasa: 1.2, chochin: 0.8, nurikabe: 4.0, rokurokubi: 1.6, tako_hachimaki: 0.8, noppera_tsurutsuru: 2.8 };
     for (const id of YOKAI_ORDER) {
       const y = createYokai(id);
       y.attack();
@@ -180,10 +181,10 @@ function stepsToHit(y: YokaiBase): number {
 }
 
 describe('攻撃（AC4〜AC7）', () => {
-  it('AC4: 当たりまで からかさ・ちょうちん・ろくろくびは 30、ぬりかべは 90 ステップ', () => {
+  it('AC4: 当たりまで からかさ・ちょうちん・ろくろくびは 30、ぬりかべは 90、つるつるこぞうは 36 ステップ', () => {
     for (const id of YOKAI_ORDER) {
       const steps = stepsToHit(createYokai(id));
-      const want = id === 'nurikabe' ? 90 : id === 'tako_hachimaki' ? 18 : 30; // TAKO-1: ぺちんは 0.3 秒
+      const want = id === 'nurikabe' ? 90 : id === 'tako_hachimaki' ? 18 : id === 'noppera_tsurutsuru' ? 36 : 30; // TAKO-1: ぺちんは 0.3 秒
       expect(Math.abs(steps - want)).toBeLessThanOrEqual(1);
     }
   });
@@ -208,12 +209,14 @@ describe('攻撃（AC4〜AC7）', () => {
       nurikabe: [2.6, 1, 3],
       rokurokubi: [0.6, 0.6, 0.6],
       tako_hachimaki: [1, 1, 1],
+      noppera_tsurutsuru: [1.6, NaN, YOKAI_STATS.noppera_tsurutsuru?.reach], // NOPPERA-1: はば 1.6・前は motion.reach（高さは きめて いない）
     };
     for (const id of YOKAI_ORDER) {
       const y = createYokai(id);
       stepsToHit(y);
       const b = y.lastHitBox!;
-      expect([b.w, b.h, b.d]).toEqual(want[id]);
+      const h = Number.isNaN(want[id]![1]!) ? NaN : b.h;
+      expect([b.w, h, b.d]).toEqual(want[id]);
     }
   });
   it('からかさ: 着地点は 2.5 ブロック先のねらいの所', () => {

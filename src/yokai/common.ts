@@ -674,9 +674,9 @@ export abstract class YokaiBase {
       for (const m of Array.isArray(p.normal) ? p.normal : [p.normal]) seen.add(m);
     }
     for (const m of seen) {
-      (m as THREE.MeshBasicMaterial).map?.dispose();
       const sm = m.userData.stageMaps as Record<number, THREE.Texture> | undefined;
-      if (sm) for (const t of Object.values(sm)) t.dispose();
+      // userData.shared の 絵は ほかの 体も 使うので 消さない（nopperaBase.ts の 使い回し）
+      for (const t of [(m as THREE.MeshBasicMaterial).map, ...(sm ? Object.values(sm) : [])]) if (t && !t.userData.shared) t.dispose();
       m.dispose();
     }
     for (const t of [...this.faceOpen, ...this.faceClosed]) t.dispose();
