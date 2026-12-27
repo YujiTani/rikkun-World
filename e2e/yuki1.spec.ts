@@ -159,7 +159,8 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
       const before = await left();
       await page.evaluate(() => {
         const h = window.__rikkun as any;
-        h.player.set({ position: h.player.get().position, yaw: 90 }); // 壁・妖怪と 反対を 向く
+        const p = h.player.get().position;
+        h.player.set({ position: { x: p.x + 8, y: p.y, z: p.z }, yaw: 90 }); // 妖怪に とどかない 所まで はなれて、反対を 向く
         h.step(11);
       });
       await swing();
@@ -212,6 +213,11 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
 
     // 黒龍の 矢は とどく
     await holdItems(page, [{ item: 'kokuryu' }, { item: 'ya', count: 5 }]);
+    // 黒龍の 矢は まっすぐ 飛ぶので、水平だと 高さ 2 の 壁の 上を こえる。下を 向いて 壁を つらぬかせる
+    await page.evaluate(() => {
+      const h = window.__rikkun as any;
+      h.player.set({ position: h.player.get().position, yaw: 270, pitch: -15 });
+    });
     await shoot(70);
     expect(await hpOf(), '黒龍の 矢は とどく').toBeLessThan(full);
     expect((await walls())[0]?.hitsLeft).toBe(1);
@@ -239,10 +245,12 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
     expect(await hpOf(), '刀は うしろに とどかない').toBe(full);
     expect(katanaBefore - (await left()), '刀: 壁に 1 回').toBe(wear.blade.hit);
 
-    // ためわざ（雷神剣）は 1 回で われる。壁の すぐ 手まえの 床を ねらって ためて はなす
+    // ためわざ（雷神剣）は 1 回で われる。壁の すぐ 手まえの 床を ねらって ためて はなす。
+    // 床に 手が とどく 近さだと 左クリックは「ほる」に なって ためが 始まらないので、とどかない 所から ねらう
     await page.evaluate((id) => (window.__rikkun as any).yokai.setHp(id, 999), id); // ためわざは うしろにも 当たる
     await holdItems(page, [{ item: RAIJIN }]);
-    await face(page, front + 3, y, at.z);
+    await waitReady(page, KATANA_SET); // 絵の 読みこみ前は ためが 始まらない
+    await face(page, front + 7, y, at.z);
     await page.evaluate(
       ({ x, y, z }) => {
         (window as any).__aim.solve(Math.floor(x), y - 1, Math.floor(z), 1);
