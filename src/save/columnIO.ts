@@ -34,7 +34,7 @@ export interface ColumnIODeps {
 
 export class ColumnIO implements StreamIO {
   /** ページの中の入れ物: colKey → 縮めた列（バイト列と 書いた 版） */
-  private readonly kept = new Map<number, { raw: Uint8Array; v: number }>();
+  private readonly kept = new Map<number, { cx: number; cz: number; raw: Uint8Array; v: number }>();
   /** 数える用 */
   readCalls = 0;
 
@@ -102,7 +102,7 @@ export class ColumnIO implements StreamIO {
   }
 
   keep(col: ChunkColumn): void {
-    this.kept.set(colKey(col.cx, col.cz), encodeSectionsV(col.sections));
+    this.kept.set(colKey(col.cx, col.cz), { cx: col.cx, cz: col.cz, ...encodeSectionsV(col.sections) });
   }
 
   canFlush(): boolean {
@@ -121,6 +121,11 @@ export class ColumnIO implements StreamIO {
   /** 書けた列を 一覧に足す */
   noteWritten(cols: readonly { cx: number; cz: number }[]): void {
     for (const c of cols) this.d.keys.add(colKey(c.cx, c.cz));
+  }
+
+  /** 預かっている列（ファイルへの 書き出しに 入れる） */
+  unsaved(): { cx: number; cz: number; raw: Uint8Array; v: number; h: number }[] {
+    return [...this.kept.values()].map((c) => ({ ...c, h: this.d.nSections }));
   }
 
   /** 預かっている列の数（テスト用） */

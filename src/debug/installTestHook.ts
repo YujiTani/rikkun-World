@@ -58,7 +58,7 @@ export function installGameHook(deps: WiredVendors): void {
     currentKitRows, animalFx, animalHint, aimPointInto, combat, lockHook, book, look, wheel, mixer, bgm,
     bgmScene, yakataScene, audioSettings, fxSound, craftConfig, toolConfig, craftUi, craft2Settings, screenSettings, m6,
     m7, hintSettings, aimCfg, live, clockPhases, timeSettings, frameClock, house, gadgets, seat, water,
-    gamepadApi, duo, mine, shafts, screenLock,
+    gamepadApi, duo, mine, shafts, screenLock, worldSaveHook,
   } = deps;
   installTestHook(game, overlay, () => host.everReady, {
     start: startBoot.hook,
@@ -188,7 +188,7 @@ export function installGameHook(deps: WiredVendors): void {
       ...craftUiHook.inventory,
       ...createInventoryM6Extras({ inventory, storage, dropper, screen }),
     }),
-    save: createSaveHook(save, (cx, cz) => restored.keys.has(colKey(cx, cz))),
+    save: createSaveHook(save, (cx, cz) => restored.keys.has(colKey(cx, cz)), worldSaveHook),
     time: createTimeHook(time),
     sleep: gadgets.hook.sleep,
     kite: gadgets.hook.kite as TestHookGroups['kite'],
