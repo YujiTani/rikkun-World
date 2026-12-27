@@ -116,6 +116,8 @@ export interface YokaiWorld {
   iceWallAt?(x: number, y: number, z: number): boolean;
   /** YUKI-1: 氷の 壁を たたく。もう ない 壁は null */
   hitIceWall?(id: number, by: IceWallHitBy): 'crack' | 'broken' | null;
+  /** YUKI-1: 球に ふれる 氷の 壁を 全部 わる（ためわざ） */
+  breakIceWalls?(center: Vec3, radius: number): void;
   /** WEAPON-9: (x, z) の ほうへ 水平に dist だけ すいよせる（ふだんの 当たり判定の 中で。上下は かえない） */
   pull?(id: number, x: number, z: number, dist: number): void;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */

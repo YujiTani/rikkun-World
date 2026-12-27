@@ -9,7 +9,7 @@ import { packTexture } from './yukiSculpt';
 
 /** 面の 順 +x -x +y -y +z -z の かげ（青より） */
 const SHADE: readonly (readonly [number, number, number])[] = [[0.82, 0.9, 0.97], [0.82, 0.9, 0.97], [1, 1, 1], [0.66, 0.76, 0.88], [0.9, 0.95, 0.99], [1, 1, 1]];
-export const SNOW_TONES = [0xffffff, 0xd4f3ff, 0x9fe0fb, 0xffffff, 0x7bcdf0] as const;
+const SNOW_TONES = [0xffffff, 0xd4f3ff, 0x9fe0fb, 0xffffff, 0x7bcdf0] as const;
 
 /** 面ごとの かげを 頂点の 色に 焼いた 箱（絵は 面ごとに 1 枚 まるごと） */
 export function shadedBox(w: number, h: number, d: number): THREE.BoxGeometry {

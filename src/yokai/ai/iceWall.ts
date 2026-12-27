@@ -166,6 +166,18 @@ export class IceWalls {
     return 'crack';
   }
 
+  /** 球（中心 c・半径 r）に ふれる 壁を 全部 わる（ためわざ） */
+  breakAround(c: Vec3, r: number): void {
+    for (let i = this.walls.length - 1; i >= 0; i--) {
+      const w = this.walls[i]!;
+      const near = (b: Wall['boxes'][number]): boolean => {
+        const gap = (k: 'x' | 'y' | 'z'): number => Math.max(b.min[k] - c[k], 0, c[k] - b.max[k]);
+        return Math.hypot(gap('x'), gap('y'), gap('z')) <= r;
+      };
+      if (w.boxes.some(near)) this.hit(w.id, 'legend');
+    }
+  }
+
   /** 線が 当たる いちばん 近い 壁（dir は 長さ 不問） */
   ray(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null {
     if (this.walls.length === 0) return null;

@@ -89,6 +89,8 @@ export interface Shared {
   p2LoadReset: () => void;
   /** COOP-1 3a: 妖怪が ねらう 仲間（参加していなければ null。wireDuo が 差しかえる） */
   duoYokai: () => YokaiPartner | null;
+  /** YUKI-1: 弓を 引いて いる 2P の ねらい（引いて いなければ null。wireDuoPlay が 差しかえる） */
+  duoBowAim: () => { origin: Vec3; dir: Vec3 } | null;
   /** COOP-1 3a: 2P の レベルアップ（ハートを 満タンに。wireDuo が 差しかえる） */
   p2LevelUp: () => void;
   /** COOP-1 3a: 2P の 今の ハート（たおした ときの 実績の hp 用。wireDuo が 差しかえる） */
@@ -266,6 +268,7 @@ export function createShared(): Shared {
     p2Gasha: () => null,
     duoDropMate: () => null,
     duoYokai: () => null,
+    duoBowAim: () => null,
     p2Delivered: () => {},
     p2DropPicked: () => {},
     p2LoadReset: () => {},

@@ -94,7 +94,7 @@ export class YokaiFireballs {
     f.fb.alive = false;
     f.fb.group.visible = false;
     const p = f.fb.position;
-    if (f.shot === 'snow') {
+    if (f.shot !== 'fire') {
       if (withBurst) this.splashes.spawn(p.x, p.y, p.z);
       this.d.group.remove(f.fb.group);
       this.freeSnowballs.push(f.fb as Snowball);
@@ -183,7 +183,7 @@ export class YokaiFireballs {
         }
       }
       if (end) {
-        events.emit({ type: 'fireballEnd', tick: events.tick(), position: { x: p.x, y: p.y, z: p.z }, hitPlayer, ...(f.shot === 'snow' ? { shot: f.shot } : {}) });
+        events.emit({ type: 'fireballEnd', tick: events.tick(), position: { x: p.x, y: p.y, z: p.z }, hitPlayer, ...(f.shot !== 'fire' ? { shot: f.shot } : {}) });
         this.kill(f, true);
       } else {
         keep.push(f);

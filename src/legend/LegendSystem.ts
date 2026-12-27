@@ -39,7 +39,7 @@ export type LegendSoundState = 'off' | 'on' | 'fading';
 
 export interface LegendDeps {
   world: VoxelWorld;
-  yokai: () => Pick<YokaiWorld, 'list' | 'raycast' | 'damage' | 'pull'>;
+  yokai: () => Pick<YokaiWorld, 'list' | 'raycast' | 'damage' | 'pull' | 'breakIceWalls'>;
   settings: Pick<W2Settings, 'legendary' | 'legendaryChargeWalk' | 'shiningCamDistance'>;
   tick: () => number;
   /** 落雷が 1 体 以上に 当たった（1 回の 落雷で 1 回）。つなぎ込みが たいきゅうを 1 へらす */
@@ -306,6 +306,7 @@ export function createLegendSystem(deps: LegendDeps): LegendSystem {
     }
     const S = m.S;
     const yw = deps.yokai();
+    yw.breakIceWalls?.(S, L.radius); // YUKI-1 §4.5: ためわざは 氷の 壁を 1 回で わり、そのまま 続く
     const ids = thunderTargets(deps.world, yw.list(), S, L.radius);
     const P = (legendPowerOf(deps.settings, item) ?? 1) * (deps.powerMul?.(item) ?? 1);
     const dmg = round2(P * L.damageMul);
@@ -368,6 +369,7 @@ export function createLegendSystem(deps: LegendDeps): LegendSystem {
     const ramp = Math.min(1, (F - d.riseSteps) / 10);
     let hitSound = false;
     const yw = deps.yokai();
+    yw.breakIceWalls?.(c, r); // YUKI-1 §4.5
     for (const y of yw.list()) {
       if (y.state === 'dying' || y.state === 'leaving') continue;
       const last = sh.lastHit.get(y.id);

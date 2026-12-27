@@ -27,6 +27,10 @@ export function bindWho(y: YokaiWorld, who: 1 | 2): YokaiWorld {
     raycastAll: y.raycastAll ? (o, d, max) => y.raycastAll!(o, d, max) : undefined,
     damage: (id, amount, from, knock, by) => y.damage(id, amount, from, knock, by, who),
     occupies: (x, yy, z) => y.occupies(x, yy, z),
+    iceWallRay: y.iceWallRay ? (o, d, max) => y.iceWallRay!(o, d, max) : undefined,
+    iceWallAt: y.iceWallAt ? (x, yy, z) => y.iceWallAt!(x, yy, z) : undefined,
+    hitIceWall: y.hitIceWall ? (id, by) => y.hitIceWall!(id, by) : undefined,
+    breakIceWalls: y.breakIceWalls ? (c, r) => y.breakIceWalls!(c, r) : undefined,
     pull: y.pull ? (id, x, z, dist) => y.pull?.(id, x, z, dist) : undefined,
     drainEvents: () => y.drainEvents(),
   };

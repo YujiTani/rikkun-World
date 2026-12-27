@@ -345,6 +345,10 @@ export class YokaiManager implements YokaiWorld {
     return this.walls.hit(id, by);
   }
 
+  breakIceWalls(center: Vec3, radius: number): void {
+    this.walls.breakAround(center, radius);
+  }
+
   drainEvents(): YokaiEvent[] {
     return this.events.drainEvents();
   }

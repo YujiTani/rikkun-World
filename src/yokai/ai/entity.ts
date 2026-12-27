@@ -171,7 +171,7 @@ export interface Ent {
 }
 
 /** 飛んで いる 玉の 形と 動き（火の玉 = models/chochin.ts・雪玉 = models/yukiFx.ts） */
-export interface Projectile {
+interface Projectile {
   readonly group: THREE.Group;
   readonly position: THREE.Vector3;
   readonly dir: THREE.Vector3;

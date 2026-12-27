@@ -31,7 +31,7 @@ export interface YokaiBasis {
 }
 
 /** わざの 3 つの 区間（ステップ。60 = 1 秒）と 当たり・投げる・壁が 出る ステップ */
-export interface YokaiMoveTime {
+interface YokaiMoveTime {
   windup: number;
   active: number;
   recover: number;
@@ -46,7 +46,7 @@ interface YokaiAttackMove extends YokaiMoveTime {
 }
 
 /** わざの 表（YUKI-1）。書かない 妖怪は 今の 1 つの 攻撃の まま */
-export interface YokaiMoves {
+interface YokaiMoves {
   /** 前を なぐる: forward = 前への 長さ・width = はば（ブロック） */
   staff: YokaiAttackMove & { forward: number; width: number };
   /** 雪玉を 水平に 投げる。aimLockStep = 向きが 決まる・speed = ブロック/秒・distance = 飛ぶ きょり・size = 大きさ・release* = 出る 所 */

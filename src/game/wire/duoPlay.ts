@@ -1,3 +1,4 @@
+import { lookDirection } from '../../dig/raycast';
 // main.ts の 流れ 9 の つづき: 2P の あそび（COOP-1 作業 3a。docs/design/COOP-1.md §2.5・§2.6・§9.5）。
 // 2P の ほる・おく・こうげき・ハート・たおれて もどる・けいけんち。歩く・カメラ・えらびは wire/duo.ts。
 // 2P が 参加する たびに 一式を 作り、やめる たびに 片づける（倒れたまま やめても 次は 元気）。
@@ -191,6 +192,14 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   shared.duoMate = () => live?.mate ?? null;
   shared.duoDropMate = () => pickableMate(live?.mate ?? null, live?.life.down ?? false);
   shared.duoYokai = () => live?.yokai ?? null;
+  const bowAim2 = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 } };
+  shared.duoBowAim = () => {
+    if (!live || !live.tools.bow().state().drawing) return null;
+    const st = c.ctl2().state;
+    c.shoulder2(bowAim2.origin);
+    lookDirection(st.yawDeg, st.pitchDeg, bowAim2.dir);
+    return bowAim2;
+  };
   shared.p2LoadReset = () => live?.kodachi.clear(); // セーブを 読んだ とき 前の 世界の 妖怪 id に 追い打ちが 当たらない ように
   shared.p2LevelUp = () => live?.life.fill();
   shared.p2Hp = () => live?.life.hp ?? 0;

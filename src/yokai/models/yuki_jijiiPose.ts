@@ -69,7 +69,7 @@ function track(out: JPose, keys: Keys, t: number): JPose {
 }
 
 /** 歩き: 1 周 0.7 秒・1 歩 0.42 ブロック（= 1 秒に 1.2） */
-export const WALK_CYCLE = 0.7;
+const WALK_CYCLE = 0.7;
 const STEP = 0.21;
 
 /** 立ち・歩き。moveT = 歩き始めてからの 秒。返り値は out */

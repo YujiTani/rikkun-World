@@ -15,7 +15,7 @@ import { ICE_WALL_TUNING as W } from './iceWallTuning';
 import type { YokaiManagerOptions } from './managerTypes';
 
 export type YokaiMoveName = 'staff' | 'snowball' | 'wall';
-export type YokaiMovePhase = 'windup' | 'active' | 'recover';
+type YokaiMovePhase = 'windup' | 'active' | 'recover';
 
 export interface MoveState {
   /** 今の（最後の）わざ。攻撃して いる かは Ent.state で 見る */
