@@ -7,6 +7,7 @@ import { ATTACK_DAMAGE, KIND_AI, YOKAI_DROPS, createYokaiConfig } from '../../yo
 import { SENSE } from '../../yokai/ai/senseTuning';
 import { YOKAI_DRAW_ORDER } from '../../yokai/countryPick';
 import { YOKAI_ORDER } from '../../yokai';
+import { EVERYWHERE_SPAWN } from '../../yokai/everywhere';
 import { YOKAI_NAME, YOKAI_STATS, yokaiStrength } from '../../yokai/stats';
 import { YOKAI_VARIANT_COLORS, baseColorOf, variantColor } from '../../yokai/variants';
 import { MARK_KINDS } from '../../ui/medalArt';
@@ -100,6 +101,23 @@ const EXPECT: Record<YokaiKind, Expect> = {
     head: { bandY: 1.5, bandW: 0.9, bandD: 0.84, crownY: 1.45, crownW: 0.5, crownD: 0.5 },
     base: 20,
   },
+  // NOPPERA-1（docs/design/NOPPERA-1.md §4.1・§4.7）。色・頭の印・目の高さ・向きの速さ・まるの高さは アートと 開発が きめる ので 登録表から 読む
+  noppera_tsurutsuru: {
+    name: 'つるつるこぞう',
+    basis: { target: 1, attack: 2, xp: 3, projectile: false, frontOnly: false },
+    motion: { hitSeconds: 0.6, attackSeconds: 2.8, reach: 1.8, speed: 4.4, cooldownSeconds: 1.5, avoidsWater: true },
+    ai: {
+      stepUp: 1, radius: 0.35, height: 1.1, flies: false,
+      eyeHeight: YOKAI_DEFS.noppera_tsurutsuru?.ai.eyeHeight,
+      turnDegPerSec: YOKAI_DEFS.noppera_tsurutsuru?.ai.turnDegPerSec,
+      marksHeight: YOKAI_DEFS.noppera_tsurutsuru?.ai.marksHeight,
+    },
+    sense: { sight: 18, giveUp: 24, shinobi: true },
+    drops: [['waraji', 1, 1]],
+    colors: YOKAI_DEFS.noppera_tsurutsuru?.colors,
+    head: YOKAI_DEFS.noppera_tsurutsuru?.head,
+    base: 0, // 国の表には 足さない（どこの国でも の 表 = yokai/everywhere.ts）
+  },
 };
 
 const dropsOf = (e: Expect) => e.drops.map(([item, chance, max]) => ({ item, chance, max }));
@@ -107,7 +125,7 @@ const pickOf = <T>(f: (e: Expect) => T): Record<YokaiKind, T> => mapKinds((k) =>
 
 describe('登録表（妖怪）', () => {
   it('全種類に YokaiDef がある（id は ids.ts の 1 回だけ。登録表のキー = ids.ts）', () => {
-    expect(YOKAI_IDS).toHaveLength(5);
+    expect(new Set(YOKAI_IDS).size).toBe(YOKAI_IDS.length);
     expect(Object.keys(YOKAI_DEFS).sort()).toEqual([...YOKAI_IDS].sort());
     for (const k of YOKAI_IDS) expect(YOKAI_DEFS[k], k).toBeDefined();
   });
@@ -139,8 +157,8 @@ describe('登録表（妖怪）', () => {
       expect(ATTACK_DAMAGE[k], k).toBe(yokaiStrength(k).attack);
     }
     // 強さ（体力の 式の 結果。からかさ = 8 が 物さし。値は これまでの ゲームの もの）
-    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8 });
-    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2 });
+    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8, noppera_tsurutsuru: 8 });
+    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2, noppera_tsurutsuru: 2 });
   });
 
   it('SENSE.kinds は 登録表の 複製（main.ts が その場で 書きかえても 登録表は かわらない）', () => {
@@ -167,13 +185,14 @@ describe('登録表（妖怪）', () => {
   it('抽選の順 YOKAI_DRAW_ORDER・見本の並び YOKAI_ORDER に 全種類が 1 回ずつ（抽選の順は 乱数の 結果を きめるので 今のまま）', () => {
     expect([...YOKAI_DRAW_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
     expect([...YOKAI_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
-    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki']); // TAKO-1: うしろに 足す
-    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki']);
+    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki', 'noppera_tsurutsuru']); // TAKO-1・NOPPERA-1: うしろに 足す
+    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru']);
   });
 
-  it('どの妖怪も どこかの国で 重み > 0（足し忘れて 一度も 出ない 妖怪を 作らない）', () => {
+  it('どの妖怪も どこかの国で 重み > 0 か、どこの国でも の 表に ある（足し忘れて 一度も 出ない 妖怪を 作らない）', () => {
     for (const k of YOKAI_IDS) {
-      expect(COUNTRY_TABLE.some((r) => (r.yokai[k] ?? 0) > 0), `${k} が どの国にも 出ない`).toBe(true);
+      const everywhere = (EVERYWHERE_SPAWN.weights[k] ?? 0) > 0;
+      expect(everywhere || COUNTRY_TABLE.some((r) => (r.yokai[k] ?? 0) > 0), `${k} が どの国にも 出ない`).toBe(true);
     }
   });
 
@@ -201,13 +220,14 @@ describe('登録表（妖怪）', () => {
     }
   });
   it('動きの分かれ道の印（traits）は これまでコードに 直書きして いた 動きと 同じ（#308 4-4）', () => {
-    const none = { floatsDown: false, knockOnlyHeavy: false, walksFacing: false, turnsToStone: false, contactMul: 1, crushesBlocks: false, limitedCount: false, longNeck: false, swims: false, glowColors: [] as number[] };
+    const none = { floatsDown: false, knockOnlyHeavy: false, walksFacing: false, turnsToStone: false, contactMul: 1, crushesBlocks: false, limitedCount: false, longNeck: false, swims: false, circles: false, glowColors: [] as number[] };
     expect(yokaiTraits()).toEqual({
       karakasa: { ...none, floatsDown: true },
       chochin: { ...none, glowColors: [0xffb347, 0xfff2a0] },
       nurikabe: { ...none, knockOnlyHeavy: true, walksFacing: true, turnsToStone: true, contactMul: 4, crushesBlocks: true, limitedCount: true },
       rokurokubi: { ...none, longNeck: true },
       tako_hachimaki: { ...none, swims: true },
+      noppera_tsurutsuru: { ...none, circles: true },
     });
   });
 });
