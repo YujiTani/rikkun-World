@@ -8,12 +8,12 @@ import type { Yakata } from '../../world/gen/mineYakataTypes';
 import { EVERYWHERE_SPAWN } from '../everywhere';
 import { KIND_AI } from './config';
 import { FEET, KIND, flatWorld, rig } from './momenTestKit';
+import { isNoppera } from './nopperaTestKit';
 import type { YokaiManagerOptions } from './managerTypes';
 import { SOAR_TUNING } from './soarTuning';
 
 /** MOMEN-1 §4.2（PR1）: AC10・11・14（落とし物）・81 */
 
-const NOPPERA: YokaiKind = 'noppera_tsurutsuru';
 const UP = SOAR_TUNING.circleHeight;
 /** 出る 高さの「床 ＋ 4」（仕様 §4.2） */
 const FLOOR_GAP = SOAR_TUNING.minGroundGap;
@@ -98,15 +98,15 @@ describe('AC10: 夜の 出方', () => {
     expect(all).toHaveLength(20_000);
     expect(rate(all, KIND)).toBeGreaterThanOrEqual(0.044);
     expect(rate(all, KIND)).toBeLessThanOrEqual(0.056);
-    expect(rate(all, NOPPERA)).toBeGreaterThanOrEqual(0.094);
-    expect(rate(all, NOPPERA)).toBeLessThanOrEqual(0.106);
+    expect((all.filter((s) => isNoppera(s.kind)).length / all.length)).toBeGreaterThanOrEqual(0.094);
+    expect((all.filter((s) => isNoppera(s.kind)).length / all.length)).toBeLessThanOrEqual(0.106);
   });
 
   it('くじは 1 回の 場面に 1 回だけ: のっぺら小僧の 当たる 回が、一反木綿を 足す 前に とった 列と 同じ', async () => {
     const before = (await import('./__fixtures__/momen-noppera-hits.json')).default as { count: number; hits: number[] };
     const list = collect(auto(), before.count);
     expect(count(list), 'この 列で 一反木綿も 出る').toBeGreaterThan(0);
-    expect(list.flatMap((s, i) => (s.kind === NOPPERA ? [i] : []))).toEqual(before.hits);
+    expect(list.flatMap((s, i) => (isNoppera(s.kind) ? [i] : []))).toEqual(before.hits);
   });
 
   it('重み 0 と 1 で くらべる: ちがうのは 一反木綿の 回だけ。その 回も 場所・向き・二つ名は 同じ', () => {
@@ -121,7 +121,7 @@ describe('AC10: 夜の 出方', () => {
       if (s.kind !== KIND) expect(s, `${i}`).toEqual(t);
       else {
         expect([s.title, s.x, s.z, s.yaw], `${i}`).toEqual([t.title, t.x, t.z, t.yaw]);
-        expect(t.kind, `${i}: のっぺら小僧の 回は とらない`).not.toBe(NOPPERA);
+        expect(isNoppera(t.kind), `${i}: のっぺら小僧の 回は とらない`).toBe(false);
       }
     });
   });

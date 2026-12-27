@@ -30,7 +30,7 @@ describe('妖怪の えらび方（場所 → 国 → 種類）', () => {
     ];
     const { m } = make({ countryOf: (x: number) => (x < 64 ? 'harappa' : 'mori'), countryTable: table });
     m.config.yokaiMax = 100000;
-    m.config.yokaiWeights.noppera_tsurutsuru = 0; // NOPPERA-1: どこの国でも の くじ（10%）は この 確かめでは 外す
+    for (const k of ['noppera_tsurutsuru', 'noppera_kazekiri', 'noppera_oowaraji'] as const) m.config.yokaiWeights[k] = 0; // NOPPERA-1: どこの国でも の くじ（10%）は この 確かめでは 外す
     m.config.yokaiWeights.ittan_momen = 0; // MOMEN-1: どこの国でも の くじ（5%）も 外す
     m.config.yokaiSpawnInterval = 1;
     m.config.yokaiAutoSpawn = true;

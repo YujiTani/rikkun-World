@@ -79,3 +79,39 @@
 `content/items/hayateWaraji.test.ts`（登録・絵・宝箱）・`player/hayateWaraji.test.ts`（速さ・2P）・`ui/hayateBuffs.test.ts`（アイコン）・`yokai/ai/nopperaHayate.test.ts`（落とし方）・`duo/p2BowMotion.test.ts`（2P の 弓・つなぎ込み）・`e2e/noppera1.spec.ts` の AC30。
 開発で いっしょに 直す（更新する 写し。`npx vitest run -u src/content` で 更新して 差分を 読む。テストが 落ちて 教える）: `content/__snapshots__/content.json` と、`snapshotExtra` 側の `drops.json`・`order.json`・`settings.json`・`ids.json`。
 
+---
+
+# PR3: かぜきり小僧・大わらじ小僧（tester 2026-12-27。AC1〜3・7・10〜14・19・23〜25・28・32・33・37・39）
+
+## id と ファイル
+- `noppera_kazekiri`・`noppera_oowaraji` を `CIRCLING_YOKAI_IDS` の つるつるの あとに。値 `content/yokai/<id>.ts`、形 `yokai/models/<id>.ts`。
+- `YOKAI_DRAW_ORDER` は いちばん うしろ（`ittan_momen` の あと）に かぜきり → 大わらじ。
+- `YOKAI_ORDER` は **`ids.ts` と 同じ 順**（つるつる → かぜきり → 大わらじ → 一反木綿。`e2e/preview.spec.ts` が くらべる）。
+- **ダッシュと ころがる あいだは、妖怪を プレイヤーから 押し出さない**（`ai/mover.ts` の `pushFromPlayer`。そのままだと すりぬけず、6.5 ブロックに とどかない）。
+- `EVERYWHERE_SPAWN.weights` に かぜきり 2・大わらじ 2（`chance` 0.1 は かえない。`bands` も かえない）。
+
+## 値
+| | かぜきり | 大わらじ |
+|---|---|---|
+| basis（target・attack・xp） | 2.5・4・8 | 2・2・6 |
+| motion（hit・attack・reach・speed・cooldown） | 0.8・3.9・**6**・5.2・0.5 | 0.8・3.5・2.2・4.0・1.0 |
+| ai（radius・height） | 0.4・1.8 | 0.55・1.6 |
+| drops の はやてわらじ（nushiSure） | 0.10 | 0.15 |
+| ほか | `titleSpeedFixed: true`・`attackCap: { normal: 6, nushi: 8 }` | |
+
+- `circle.strike`（かぜきり）: `{ kind: 'dash', halfWidth: 0.8, halfDepth: 0.5, distance: 6.5, dashSteps: 39, rollDistance: 1, rollSteps: 27, turnLockStep: 24, nushiTurnLockStep: 18 }`。`circle.attackRangeMin: 3`。攻撃を 始める 距離の 上限は `motion.reach`（6）。
+- `titleSpeedFixed`・`attackCap` の 欄と `stats.ts` の 扱いは もう ある（一反木綿）。
+
+## コマ（attackTick）
+- かぜきり: 1〜47 合図（動かない。24 コマ目まで〔ヌシ 18〕プレイヤーの ほうを 向く）→ 48〜86 ダッシュ → 87〜113 ころがる → 114〜234 隙。
+- 大わらじ: 48 コマ目に 当たる → 61〜210 隙。
+- ダッシュは プレイヤーを すりぬけ、当たりは 1 回の ダッシュで 1 回。壁・2 段・水・4 段の 落差の 手前で 止まる（わざの 長さは 同じ）。
+
+## 形（model）の 窓口
+- 3 種とも 今の 形の きまり: `hitCount` が `hitSeconds` で 1 ふえ、`lastHitBox` は かぜきり = はば 1.6・前後 1.0（ダッシュの 体の 当たり）、大わらじ = はば 1.6・前 2.2。ダッシュで 進むのは 係（ai）。
+- **AC39**: たいしょう・ヌシの ひとだま（`nickInfo().glow` の 子の `userData.mat`）は、隙に 入って 12 コマで `opacity` 0.35、攻撃が おわって 12 コマで 1。`alphaTest` は `opacity` より 小さく（今の 0.5 のままだと 消える）。のっぺら小僧 3 種だけ。
+
+## テスト
+`content/yokai/noppera3.test.ts`・`yokai/ai/nopperaDash.test.ts`・`yokai/models/noppera3.test.ts`、`ai/nopperaSpawn.test.ts`・`ai/nopperaHayate.test.ts` の 足し。E2E は なし（仕様の E2E は AC29・AC30 だけ）。
+開発で いっしょに 直す（テストが 落ちて 教える）: 実績の ようかいダマの 表・メダルの 絵・`content/__snapshots__/` の 写し（`npx vitest run -u src/content`）。
+

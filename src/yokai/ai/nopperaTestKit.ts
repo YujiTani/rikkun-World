@@ -73,3 +73,9 @@ export function stepUntil(r: Rig, cond: () => boolean, max: number, each?: () =>
   }
   return -1;
 }
+
+/** NOPPERA-1 PR3: のっぺら小僧 3 種 */
+export const KAZEKIRI = 'noppera_kazekiri' as YokaiKind;
+export const OOWARAJI = 'noppera_oowaraji' as YokaiKind;
+export const NOPPERA_KINDS: readonly YokaiKind[] = [KIND, KAZEKIRI, OOWARAJI];
+export const isNoppera = (k: YokaiKind): boolean => NOPPERA_KINDS.includes(k);
