@@ -79,7 +79,7 @@ describe('AC2: わざの 表', () => {
   it('合図・攻撃・隙・当たる ステップ・届く 所（§3.2・§4.4）', () => {
     expect(YOKAI_DEFS[KIND].moves).toEqual({
       staff: { windup: 60, active: 12, recover: 120, attack: 4, range: { min: 0, max: 2.2 }, hitStep: 60, forward: 2.4, width: 1.2 },
-      snowball: { windup: 63, active: 9, recover: 120, attack: 3, range: { min: 3, max: 10 }, hitStep: 63, aimLockStep: 42, speed: 7, distance: 10, size: 1.0 },
+      snowball: { windup: 63, active: 9, recover: 120, attack: 3, range: { min: 3, max: 10 }, hitStep: 63, aimLockStep: 42, speed: 7, distance: 10, size: 1.0, releaseHeight: 1.2, releaseForward: 0.6 },
       wall: { windup: 30, active: 12, recover: 60, hitStep: 30 },
     });
     const m = YOKAI_DEFS[KIND].moves!;

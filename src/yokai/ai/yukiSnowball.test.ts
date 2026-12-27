@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Vec3 } from '../../contracts';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { CENTER, FEET, KIND, OX, flatWorld, yukiRig, type YukiRig } from './yukiTestKit';
 
 /** YUKI-1 PR1（§4.4）の 大きな 雪玉: AC5・AC6 */
@@ -39,7 +40,7 @@ describe('AC5: 雪玉', () => {
 
   it('63 ステップ目に 出る。1 秒に 7 ブロック。10 ブロックで 消える', () => {
     const t = throwAt(6);
-    t.r.player.position.y = FEET + 3; // 下へ ねらって 床で 消えないように
+    t.r.player.position.y = FEET + 3; // 玉は 水平に 飛ぶので 下を 通りぬける（当たらない）
     t.step(THROW - 1);
     expect(balls(t.r)).toHaveLength(0);
     t.step(1);
@@ -98,6 +99,75 @@ describe('AC5: 雪玉', () => {
     expect(t.r.hits).toEqual([]);
     expect(writes).toBe(0);
   });
+});
+
+describe('AC5: 雪玉の 高さ（§4.4）', () => {
+  const table = () => YOKAI_DEFS[KIND].moves!.snowball;
+  /** x = OX + 2.75（あいだ）に、床から 高さ `high` の 石の 列を 置いた 世界 */
+  function barrier(high: number) {
+    const w = flatWorld();
+    const x = Math.floor(OX) + 3;
+    w.fill(x, FEET, Math.floor(CENTER) - 3, x, FEET + high - 1, Math.floor(CENTER) + 3, 'stone');
+    return { w, x };
+  }
+
+  for (const title of ['none', 'oyabun', 'taisho', 'nushi'] as const) {
+    it(`${title}: 足もと ＋1.2（±0.05）・体の 中心から 0.6 前で 出て、水平の まま`, () => {
+      const t = table();
+      const r = yukiRig({ player: { x: OX + 9, y: FEET + 3, z: CENTER } });
+      const id = r.spawn({ title });
+      r.m.attackNow(id, 'snowball');
+      r.step(t.hitStep);
+      const at = r.info(id).position;
+      const first = balls(r)[0]!;
+      const ahead = Math.hypot(first.position.x - at.x, first.position.z - at.z);
+      expect(ahead).toBeGreaterThanOrEqual(t.releaseForward - 0.05);
+      expect(ahead).toBeLessThanOrEqual(t.releaseForward + t.speed / 60 + 0.05);
+      let n = 0;
+      while (balls(r).length && n++ < 200) {
+        const b = balls(r)[0]!;
+        expect(Math.abs(b.position.y - (FEET + t.releaseHeight))).toBeLessThanOrEqual(0.05);
+        expect(b.dir.y).toBeCloseTo(0, 6);
+        r.step(1);
+      }
+      expect(n).toBeGreaterThan(60);
+    });
+  }
+
+  for (const up of [0, 3]) {
+    it(`あいだに 高さ 2 の ブロック: プレイヤーが ${up} 段 高くても、そこで 消えて 体力が へらない`, () => {
+      const { w, x } = barrier(2);
+      const t = throwAt(6, { world: w });
+      t.r.player.position.y = FEET + up;
+      t.r.m.takeHookEvents();
+      t.step(200);
+      const end = t.r.m.takeHookEvents().filter((e) => e.type === 'fireballEnd');
+      expect(end).toHaveLength(1);
+      expect((end[0] as { position: Vec3 }).position.x).toBeLessThan(x + 1);
+      expect(balls(t.r)).toHaveLength(0);
+      expect(t.r.hits).toEqual([]);
+    });
+  }
+
+  it('高さ 1 の ブロックは 越えて 当たる', () => {
+    const t = throwAt(6, { world: barrier(1).w });
+    t.step(200);
+    expect(t.r.hits).toHaveLength(1);
+  });
+
+  for (const [up, count] of [
+    [1, 1],
+    [2, 0],
+  ] as const) {
+    it(`${up} 段 高い 所の プレイヤーに 当たる 回数は ${count}`, () => {
+      const t = throwAt(6);
+      t.r.player.position.y = FEET + up;
+      t.step(THROW);
+      expect(balls(t.r)).toHaveLength(1);
+      t.step(140);
+      expect(t.r.hits).toHaveLength(count);
+    });
+  }
 });
 
 describe('AC6: 雪玉を パリィで はね返す', () => {

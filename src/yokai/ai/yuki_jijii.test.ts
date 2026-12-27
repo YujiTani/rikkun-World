@@ -82,6 +82,38 @@ describe('乱数の 列は 1 体ずつ べつ（§4.3）', () => {
   });
 });
 
+describe('attackNow で わざを 書かない（約束の 文書）', () => {
+  for (const [dist, want] of [
+    [2, 'staff'],
+    [2.6, 'staff'],
+    [2.9, 'staff'],
+    [3, 'snowball'],
+    [6, 'snowball'],
+    [12, 'snowball'],
+  ] as const) {
+    it(`距離 ${dist} は ${want}（歩かずに すぐ 始める）`, () => {
+      const r = yukiRig({ player: { x: OX + dist, y: FEET, z: CENTER } });
+      const id = r.spawn({ ai: true });
+      expect(r.m.attackNow(id)).toEqual({ hitInSteps: YOKAI_DEFS[KIND].moves![want].hitStep });
+      expect(r.m.moveInfo(id)).toMatchObject({ move: want });
+    });
+  }
+
+  it('壁を えらばず 乱数も 使わない: わざを 書いた ときと「次の 攻撃まで」の ならびが 同じ', () => {
+    const cools = (explicit: boolean) => {
+      const r = yukiRig({ seed: 11 });
+      const id = r.spawn();
+      return Array.from({ length: 6 }, () => {
+        r.m.attackNow(id, explicit ? 'staff' : undefined);
+        expect(r.m.moveInfo(id)?.move).toBe('staff');
+        expect(stepUntil(r, () => !attacking(r, id), 600)).toBeGreaterThan(0);
+        return r.m.moveInfo(id)!.cool;
+      });
+    };
+    expect(cools(false)).toEqual(cools(true));
+  });
+});
+
 describe('moveInfo の 窓口', () => {
   it('わざの 表が ない 妖怪・いない id は null', () => {
     const r = yukiRig();

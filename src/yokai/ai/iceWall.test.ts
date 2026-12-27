@@ -38,6 +38,8 @@ describe('AC7: 壁が 出て とける', () => {
     let writes = 0;
     const set = world.setBlock.bind(world);
     world.setBlock = (...a: Parameters<typeof set>) => (writes++, set(...a));
+    const fill = world.fill.bind(world);
+    world.fill = (...a: Parameters<typeof fill>) => (writes++, fill(...a));
     const r = yukiRig({ world, player: { x: OX + 6, y: FEET, z: CENTER } });
     const id = r.spawn();
     r.m.attackNow(id, 'wall');
@@ -110,15 +112,23 @@ describe('AC8: こわし方', () => {
     expect(r.m.iceWallRay(from, { x: -1, y: 0, z: 0 }, 1)).toBeNull();
     expect(r.m.iceWallRay({ ...from, y: FEET + 2.5 }, { x: -1, y: 0, z: 0 }, 20)).toBeNull();
   });
-  it('妖怪の 雪玉は 壁で 止まり、壁は へらない', () => {
-    const { r, id } = walled();
-    expect(stepUntil(r, () => r.info(id).state !== 'attack', 200)).toBeGreaterThan(0);
-    r.m.attackNow(id, 'snowball');
-    r.step(150);
-    expect(r.hits).toEqual([]);
-    expect(r.m.fireballList()).toHaveLength(0);
-    expect(only(r).hitsLeft).toBe(3);
-  });
+  for (const up of [0, 3]) {
+    it(`妖怪の 雪玉は、プレイヤーが ${up} 段 高くても 壁で 止まり、壁は へらない`, () => {
+      const { r, id } = walled();
+      expect(stepUntil(r, () => r.info(id).state !== 'attack', 200)).toBeGreaterThan(0);
+      const w = only(r);
+      r.player.position.y = FEET + up;
+      r.m.takeHookEvents();
+      r.m.attackNow(id, 'snowball');
+      r.step(150);
+      const end = r.m.takeHookEvents().filter((e) => e.type === 'fireballEnd');
+      expect(end).toHaveLength(1);
+      expect((end[0] as { position: Vec3 }).position.x, '壁の 所で 消える').toBeLessThanOrEqual(w.box.max.x + 0.1);
+      expect(r.hits).toEqual([]);
+      expect(r.m.fireballList()).toHaveLength(0);
+      expect(only(r).hitsLeft).toBe(3);
+    });
+  }
   it('ほかの 妖怪の 火の玉も 壁で 止まり、壁は へらない（§4.5）', () => {
     /** ちょうちんを 壁の うしろに 置いて、火の玉を 1 こ うたせる */
     const shoot = (r: YukiRig) => {
