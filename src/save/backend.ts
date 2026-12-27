@@ -128,6 +128,19 @@ const done = (tx: IDBTransaction): Promise<void> =>
     tx.onabort = () => ng(tx.error ?? new Error('IDB transaction aborted'));
   });
 
+/** トランザクションに 積む。途中で 例外が 出たら 中止する（しないと 先に 積んだ 分だけ 書かれる） */
+async function queue(tx: IDBTransaction, put: () => void): Promise<void> {
+  const finished = done(tx);
+  try {
+    put();
+  } catch (e) {
+    finished.catch(() => {});
+    tx.abort();
+    throw e;
+  }
+  await finished;
+}
+
 /** IndexedDB 版。DB `rikkun-world`（版 1）、ストア `chunks`（キー [saveId,cx,cz]）と `meta`（キー saveId） */
 export class IdbBackend implements PersistBackend {
   private constructor(private readonly db: IDBDatabase) {}
@@ -184,22 +197,23 @@ export class IdbBackend implements PersistBackend {
 
   async write(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
     const tx = this.db.transaction(['chunks', 'meta'], 'readwrite');
-    const cs = tx.objectStore('chunks');
-    for (const c of chunks) cs.put({ v: c.v, gen: c.gen, h: c.h, data: c.data }, [id, c.cx, c.cz]);
-    if (meta) tx.objectStore('meta').put(meta, id);
-    if (info) tx.objectStore('meta').put(info, infoKey(id));
-    await done(tx);
+    await queue(tx, () => this.put(tx, id, chunks, meta, info));
   }
 
   async replaceAll(id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo) {
     const tx = this.db.transaction(['chunks', 'meta'], 'readwrite');
+    await queue(tx, () => {
+      tx.objectStore('chunks').delete(this.range(id));
+      tx.objectStore('meta').delete(id);
+      this.put(tx, id, chunks, meta, info);
+    });
+  }
+
+  private put(tx: IDBTransaction, id: string, chunks: readonly StoredChunk[], meta: StoredMeta | null, info?: WorldInfo): void {
     const cs = tx.objectStore('chunks');
-    cs.delete(this.range(id));
-    tx.objectStore('meta').delete(id);
     for (const c of chunks) cs.put({ v: c.v, gen: c.gen, h: c.h, data: c.data }, [id, c.cx, c.cz]);
     if (meta) tx.objectStore('meta').put(meta, id);
     if (info) tx.objectStore('meta').put(info, infoKey(id));
-    await done(tx);
   }
 
   async clear(id: string) {
