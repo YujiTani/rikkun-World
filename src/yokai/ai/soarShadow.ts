@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Ent } from './entity';
+import { SOAR_DETAIL } from './soarTuning';
 
 /**
  * 空を 飛ぶ 妖怪の 地面の 影（= 突進が 当たる 所）。描くのは 合図の 30 ステップ目から 行きすぎの おわりまで。
@@ -28,7 +29,7 @@ export class SoarShadows {
       this.group.add(m);
     }
     m.visible = true;
-    m.position.set(s.shadowX, s.shadowY + 0.03, s.shadowZ);
+    m.position.set(s.shadowX, s.shadowY + SOAR_DETAIL.shadowLift, s.shadowZ);
     m.rotation.y = -s.shadowYaw;
     m.scale.set(s.shadowWidth, 1, s.shadowLength);
   }

@@ -38,6 +38,8 @@ export const SOAR_DETAIL = {
   /** ブロック/秒・ブロック/秒²: 落ちる 速さの 上限と 重力 */
   fallSpeed: 14,
   gravity: 25,
+  /** ブロック: 地面の 影を 浮かせる 高さ（地面の 小ブロックの でこぼこに うもれない） */
+  shadowLift: 0.15,
   /** ステップ: 上がりきれなくても まわり始める */
   riseMaxSteps: 240,
 } as const;
