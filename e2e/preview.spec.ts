@@ -13,7 +13,7 @@ test('AC1/AC2: 4 体と人形が出て、大きさが合う', async ({ page }) =
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await expect(page.locator('#game canvas')).toBeVisible();
-  // TAKO-1: タコはちまき は 5 体目（水の 妖怪で 動きが ちがう ので、大きさ・動きの 数は はじめの 4 体で 見る）
+  // 5 体目 から（水の 妖怪・回りこむ 妖怪）は 動きが ちがう ので、大きさ・動きの 数は はじめの 4 体で 見る
   const all = await page.evaluate(() => window.__preview!.yokai());
   expect(all.map((y) => y.id)).toEqual([...YOKAI_IDS]); // 見本の 並びは ids.ts の 順（YOKAI_ORDER）
   const ys = all.slice(0, 4);
@@ -39,12 +39,12 @@ test('AC3: かげ・いろ', async ({ page }) => {
   let ys = await page.evaluate(() => window.__preview!.yokai());
   for (const y of ys) expect(y.colors).toEqual(['#000000']);
   expect(await page.evaluate(() => window.__preview!.labels())).toEqual({ names: false, numbers: true });
-  await expect(page.locator('.label.num:visible')).toHaveText(['1', '2', '3', '4', '5']);
+  await expect(page.locator('.label.num:visible')).toHaveText(['1', '2', '3', '4', '5', '6', '7']);
   await expect(page.locator('.label:not(.num):visible')).toHaveCount(0);
   await page.getByRole('button', { name: 'いろ' }).click();
   ys = await page.evaluate(() => window.__preview!.yokai());
   for (const y of ys) expect(y.colors.length).toBeGreaterThan(1);
-  await expect(page.locator('.label:not(.num):visible')).toHaveText(['プレイヤー', 'からかさおばけ', 'ちょうちんおばけ', 'ぬりかべ', 'ろくろくび', 'タコはちまき']);
+  await expect(page.locator('.label:not(.num):visible')).toHaveText(['プレイヤー', 'からかさおばけ', 'ちょうちんおばけ', 'ぬりかべ', 'ろくろくび', 'タコはちまき', 'つるつるこぞう', 'いったんもめん']);
 });
 
 test('AC4: 動きのボタン', async ({ page }) => {
