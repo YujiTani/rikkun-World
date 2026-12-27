@@ -16,3 +16,6 @@
 | 1 | dev | code-reviewer | 【重大】`ai/momen.test.ts` AC6 は毎ステップ体を重ねるので、今の押しあいで隙の子が約 9.6 流され、±0.5 の確かめで落ちる | 今のしくみとの突き合わせ | | 直した |
 | 1 | dev | code-reviewer | 【軽微】当たる半分のはば（影と同じ）の内外、影が画面に描かれること、色ちがいの色が空でないことを確かめていない | 窓口の値だけを見た | | 直した |
 | 1 | dev | code-reviewer | 【軽微】約束に、spawn の出来事の y は空の高さ、と書いていない（`momenSpawn.test.ts` はそこを読む） | 書き足し忘れ | | 直した |
+| 1 | dev | code-reviewer | 【軽微】`ai/mover.ts` place の flies の 分岐は 体の 下 0.47 を 見ない。半端な 高さの 一反木綿を 矢や 刀で 押すと ブロックに うまり、動けなく なる（600 で 去る。ヌシは 去らない） | ちょうちん用の 当たりの 流用 | | 直した |
+| 1 | dev | code-reviewer | 【軽微】`src/content/CLAUDE.md` に 空を 飛ぶ 妖怪の 足し方（SOARING_YOKAI_IDS・soars・SOAR_HURT_BOXES・bands・attackCap・titleSpeedFixed・fromFar/outOfReach）が ない | 手引きの 書き足し忘れ | | 直した |
+| 1 | dev | code-reviewer | 【軽微】`ai/spawner.ts` skyAt の「世界に 1 体」は soars の 全部を 数える。PR2 で 友だちの 子を 除く | 後の PR との つなぎ目 | | PR2 で |

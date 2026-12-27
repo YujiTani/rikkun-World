@@ -2,8 +2,9 @@ import type { VoxelWorld } from '../../contracts';
 import { fallDamage } from '../../combat/config';
 import { bodyInWall } from '../../world/wall';
 import { YOKAI_STATS } from '../stats';
-import { KIND_TRAITS } from '../traits';
+import { isSoarer, KIND_TRAITS } from '../traits';
 import { boxFreeAt } from './body';
+import { canBe } from './soarFlight';
 import { swimOf, swimTarget } from './swimTerrain';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DT, soarPinned, type Ent, type YokaiField } from './entity';
@@ -44,6 +45,13 @@ export class YokaiMover {
       e.x = x;
       e.z = z;
       e.y = ny;
+      return true;
+    }
+    // 空を 飛ぶ 妖怪（MOMEN-1）は 足もと から 体の 高さ ぜんぶを 見る（低い 所で 押しても ブロックに うまらない）
+    if (isSoarer(e.kind)) {
+      if (!canBe(world, e, x, e.y, z)) return false;
+      e.x = x;
+      e.z = z;
       return true;
     }
     if (ai.flies) {
