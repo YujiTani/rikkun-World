@@ -69,7 +69,7 @@ describe('K11 2P の 黒龍', () => {
   });
   it('2P の 歩く 速さ 1.2 倍・ジャンプの 高さ 2.5（1P の K7 と 同じ 口）', () => {
     const S = createW2Settings();
-    expect(p2SpeedMul(1, 1, S, 'kokuryu', null)).toBeCloseTo(1.2, 9);
+    expect(p2SpeedMul(1, 1, S, 'kokuryu', null, 1)).toBeCloseTo(1.2, 9);
     const base = createPlayerSettings().jumpHeight;
     let jump: number | null = null;
     const g = createP2Gadgets({

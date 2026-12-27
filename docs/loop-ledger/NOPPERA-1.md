@@ -24,3 +24,6 @@
 | 1 | dev | code-reviewer | 【軽微】`yokai/ai/body.ts` の回りこむ妖怪の当たり箱が種類によらない決め打ち。PR3 の大わらじに型エラーなしで小さい箱がつく（#304） | まとめて早く返した | | 対応（circle.hitBox と CIRCLING_YOKAI_IDS。traits.test.ts を追加。二つ名の体の大きさもかかるようになった） |
 | 1 | dev | code-reviewer | 【軽微】`circleTuning.ts` の `leaveMaxSteps` が仕様書 §4.3 にない。約束の文書のキー一覧に足した 4 つがない | 書き足し忘れ | | 一部対応（約束の文書は対応。仕様書 §4.3 は designer の担当で未対応） |
 | 1 | dev | code-reviewer | 【軽微】`models/noppera_tsurutsuru.ts` の `swipe` と `nopperaBase.ts` の `sit` が毎フレーム `kf` の配列を作る。`HEIGHT` 1.08 が登録表と 2 か所 | 見本の写し | | 対応（kf の表を定数に。HEIGHT は ai.height を読む。テクスチャは使い回し） |
+| 1 | test | code-reviewer | 【重大】PR2: AC26「弓を引くあいだは 0.575・1P・2P で同じ」が 2P で 確かめられて いない。`game/wire/duoPlay.ts` の 2P の 歩く倍率に 弓の 倍率が なく、テストは 数の かけ算だけで 緑に なる | 今の コードとの 突き合わせ | | 対応（約束 PR2 に 2P の弓の speedMul・jumpLocked を追加。duo/p2BowMotion.test.ts。実装は開発で） |
+| 1 | test | code-reviewer | 【軽微】PR2: 2P の 足の 装備の 渡し（duoPlay が null を 渡しても 緑）と、1P の step.ts が 「大きい ほう」を 使うかは ユニットで 落ちない | つなぎ込みの テストが ない | | 対応（p2BowMotion.test.ts が duoPlay の足の装備の渡しと step.ts の moveMulOf をソースで確認） |
+| 1 | test | code-reviewer | 【軽微】PR2: 約束は 更新する 写しを content.json だけと 書くが、snapshotExtra（ドロップ・並び順・初期値・id の 一覧）も かわる | 書き足し | | 対応（約束に drops・order・settings・ids を追加） |

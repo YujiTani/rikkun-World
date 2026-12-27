@@ -85,15 +85,16 @@ describe('AC26: 足の 速さ', () => {
       const own = legendDefs.legendMoveMulOf(S, held);
       expect(own, held).toBeGreaterThan(hayate());
       expect(mulOf(held, ID), held).toBeCloseTo(own, 9);
-      expect(p2SpeedMul(1, 1, S, held, ID), `2P ${held}`).toBeCloseTo(own, 9);
+      expect(p2SpeedMul(1, 1, S, held, ID, 1), `2P ${held}`).toBeCloseTo(own, 9);
     }
     expect(mulOf('katana', ID)).toBeCloseTo(hayate(), 9);
   });
 
   it('おそくなる 物とは かけ算: 弓を 引く 0.5 × 1.15 = 0.575。止まる ものは 止まる', () => {
     expect(S.bowMoveMul * mulOf('yumi', ID)).toBeCloseTo(0.575, 9);
-    expect(p2SpeedMul(1, 0.5, S, null, ID)).toBeCloseTo(0.5 * hayate(), 9);
-    expect(p2SpeedMul(0, 1, S, null, ID)).toBe(0);
+    expect(p2SpeedMul(1, 1, S, 'yumi', ID, S.bowMoveMul), '2P').toBeCloseTo(0.575, 9);
+    expect(p2SpeedMul(1, 0.5, S, null, ID, 1)).toBeCloseTo(0.5 * hayate(), 9);
+    expect(p2SpeedMul(0, 1, S, null, ID, 1)).toBe(0);
   });
 
   it('忍者の 頭・体・手を いっしょに 着ても 1.15 倍の まま', () => {
@@ -119,7 +120,7 @@ describe('AC26: 2P も 同じ', () => {
     back.deserialize(JSON.parse(JSON.stringify(p2.serialize())));
     const legs = back.armor.equipped('legs');
     expect(legs).toBe(ID);
-    expect(p2SpeedMul(1, 1, S, null, legs)).toBeCloseTo(hayate(), 9);
+    expect(p2SpeedMul(1, 1, S, null, legs, 1)).toBeCloseTo(hayate(), 9);
     let jump: number | null = null;
     createP2Gadgets({
       body: { state: { position: { x: 0, y: 0, z: 0 }, yawDeg: 0 }, settings: { jumpHeight: base.jumpHeight }, setJumpHeight: (h) => (jump = h) },
