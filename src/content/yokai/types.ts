@@ -157,6 +157,8 @@ export interface YokaiSwim {
 interface YokaiCircle {
   /** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
   strike: { kind: 'swipe'; width: number };
+  /** 体の 当たりの 箱（ブロック）。halfWidth = よこと 前後の 半分・height = 足もとからの 高さ（二つ名の 体の 大きさも かかる） */
+  hitBox: { halfWidth: number; height: number };
 }
 
 /** 色ちがい 3 段階の 色（段階 2・3。{ もとの色: 新しい色 }。段階 1 = 今の色なので 書かない。DESIGN 13.1、BALANCE §2.4） */

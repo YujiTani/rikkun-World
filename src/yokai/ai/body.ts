@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { VoxelWorld, YokaiKind } from '../../contracts';
 import type { Rokurokubi } from '../models/rokurokubi';
 import { isCircler } from '../traits';
@@ -41,36 +42,38 @@ export function boxesOf(e: Ent, out: OBox[]): OBox[] {
   out.length = 0;
   if (e.state === 'dying' || e.state === 'leaving') return out;
   if (isCircler(e.kind)) {
-    out.push({ cx: 0, cy: 0.55, cz: 0, hx: 0.4, hy: 0.55, hz: 0.4 }); // のっぺら小僧（回りこむ なかま）
-    return out;
-  }
-  switch (e.kind) {
-    case 'karakasa':
-      out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.75, hy: 0.9, hz: 0.75 });
-      break;
-    case 'chochin':
-      out.push({ cx: 0, cy: 1.1, cz: 0, hx: 0.4, hy: 0.6, hz: 0.4 });
-      break;
-    case 'nurikabe':
-      // ねている（攻撃の 90〜195 ステップ目）あいだは、ねた形
-      if (e.state === 'attack' && e.attackSteps >= 90 && e.attackSteps < 195) {
-        out.push({ cx: 0, cy: 0.4, cz: -1.9, hx: 1.3, hy: 0.4, hz: 1.5 });
-      } else {
-        out.push({ cx: 0, cy: 1.5, cz: 0, hx: 1.3, hy: 1.5, hz: 0.4 });
+    // 回りこむ 妖怪は 大きさが 種類ごとに ちがうので 登録表の circle.hitBox から（書き忘れは traits.test.ts が 落とす）
+    const { halfWidth, height } = YOKAI_DEFS[e.kind].circle!.hitBox;
+    out.push({ cx: 0, cy: height / 2, cz: 0, hx: halfWidth, hy: height / 2, hz: halfWidth });
+  } else {
+    switch (e.kind) {
+      case 'karakasa':
+        out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.75, hy: 0.9, hz: 0.75 });
+        break;
+      case 'chochin':
+        out.push({ cx: 0, cy: 1.1, cz: 0, hx: 0.4, hy: 0.6, hz: 0.4 });
+        break;
+      case 'nurikabe':
+        // ねている（攻撃の 90〜195 ステップ目）あいだは、ねた形
+        if (e.state === 'attack' && e.attackSteps >= 90 && e.attackSteps < 195) {
+          out.push({ cx: 0, cy: 0.4, cz: -1.9, hx: 1.3, hy: 0.4, hz: 1.5 });
+        } else {
+          out.push({ cx: 0, cy: 1.5, cz: 0, hx: 1.3, hy: 1.5, hz: 0.4 });
+        }
+        break;
+      case 'rokurokubi': {
+        out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.35, hy: 0.9, hz: 0.225 });
+        const h = (e.model as Rokurokubi).headCenter(tmpVec);
+        out.push({ cx: h.x, cy: h.y, cz: h.z, hx: 0.3, hy: 0.3, hz: 0.3 });
+        break;
       }
-      break;
-    case 'rokurokubi': {
-      out.push({ cx: 0, cy: 0.9, cz: 0, hx: 0.35, hy: 0.9, hz: 0.225 });
-      const h = (e.model as Rokurokubi).headCenter(tmpVec);
-      out.push({ cx: h.x, cy: h.y, cz: h.z, hx: 0.3, hy: 0.3, hz: 0.3 });
-      break;
-    }
-    case 'tako_hachimaki':
-      out.push({ cx: 0, cy: 0.95, cz: 0, hx: 0.6, hy: 0.9, hz: 0.55 });
-      break;
-    default: {
-      const unreachable: never = e.kind;
-      throw new Error(`boxesOf: 知らない妖怪 ${String(unreachable)}`);
+      case 'tako_hachimaki':
+        out.push({ cx: 0, cy: 0.95, cz: 0, hx: 0.6, hy: 0.9, hz: 0.55 });
+        break;
+      default: {
+        const unreachable: never = e.kind;
+        throw new Error(`boxesOf: 知らない妖怪 ${String(unreachable)}`);
+      }
     }
   }
   if (e.bodyScale !== 1) {
