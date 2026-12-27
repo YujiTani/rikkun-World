@@ -73,6 +73,6 @@
 ## たしかめ
 
 - `npm run check:fast`（型＋ユニット）。`content/completeness.test.ts` が説明の書き忘れ・妖怪の型ずれを落とす（説明を持たなくてよい 9 個の許可リストは `content/items/noInfoOk.ts` の 1 か所）。
-- 値の写し `content/__snapshots__/content.json` が変わる。わざと変えたときだけ `npx vitest run -u src/content` で更新し、差分を読んでからコミット（意図しない差分が出たら書きまちがい）。
+- 値の写し `content/__snapshots__/content.json` が変わる。わざと変えたときだけ `npx vitest run src/content -u` で更新し、差分を読んでからコミット（意図しない差分が出たら書きまちがい）。
 - `npm run check:ratchet`: `item === 'new_id'`・`case 'kind':` のような id の直書きを足すと数が増えて落ちる。部品（`blade` など）や表で分ける。
 - 件数を数えるテスト（例 `drops/rarity7.test.ts`・`ui/itemCategory.test.ts` の全アイテム数）は 1 ふやす。
