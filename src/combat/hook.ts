@@ -5,6 +5,8 @@ import type { PlayerCombatImpl } from './PlayerCombat';
 export function createCombatHook(combat: PlayerCombatImpl) {
   return {
     get: () => combat.hookState(),
+    /** NOPPERA-1: ふっとばしの 区間（none・fly・fall・down・getup）と のこり ステップ */
+    knock: () => combat.knockState(),
     setHp: (n: number) => combat.setHp(n),
     /** 妖怪の攻撃として受ける（防具を通る。M4 §6.1）。by を省くと からかさ */
     damage: (n: number, by: YokaiKind = 'karakasa') => {

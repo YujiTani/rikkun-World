@@ -129,6 +129,11 @@ export class DuoBody {
     this.sprite?.setParry(cell);
   }
 
+  /** NOPPERA-1: ふっとばし中の 形（1P の CharSprite と 同じ 口。箱の 体は 何も しない） */
+  setKnock(pose: Parameters<CharSprite['setKnock']>[0]): void {
+    this.sprite?.setKnock(pose);
+  }
+
   /** COOP-1 4d-1: 青白い 光（0〜1。1P の CharSprite と 同じ 口） */
   setGlow(level: number): void {
     this.sprite?.setGlow(level);

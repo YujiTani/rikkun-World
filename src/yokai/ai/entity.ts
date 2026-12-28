@@ -1,3 +1,4 @@
+import type { DashState } from './dash';
 import type { YokaiKind, YokaiState, YokaiTitle } from '../../contracts';
 import type { YokaiBase } from '../common';
 import type { Fireball } from '../models/chochin';
@@ -70,6 +71,8 @@ interface CircleState {
   /** あきらめる 数え始めと、最後に 動いた ステップ（YokaiField.steps） */
   giveFrom: number;
   lastStep: number;
+  /** 近すぎて はなれようと して、はなれられなかった 長さ（ステップ） */
+  backStuck: number;
   /** この ステップまで プレイヤーに 気づかない */
   ignoreUntil: number;
 }
@@ -137,6 +140,8 @@ export interface Ent {
   /** 次の攻撃までのこり */
   cool: number;
   attackSteps: number;
+  /** ダッシュの わざ（ai/dash.ts）の 今の 区間。攻撃の はじめに 入る。ほかの 妖怪は null */
+  dash: DashState | null;
   vy: number;
   /** AI を 止めた ちょうちんが 置かれた 高さ（これより 下へは おりない。WEAPON-5 のテスト用） */
   homeY: number;

@@ -312,7 +312,7 @@ export abstract class YokaiBase {
     return null;
   }
   private nickMarks: NickMarks | null = null;
-  private nickGlow: THREE.Group | null = null;
+  protected nickGlow: THREE.Group | null = null;
   nickTitle: YokaiTitle = 'none';
 
   /** 二つ名に合わせて 印（たいしょう = はちまき、ヌシ = かんむり）と 光（ヌシ）を つけかえる */

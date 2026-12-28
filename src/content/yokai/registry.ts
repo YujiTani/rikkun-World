@@ -2,6 +2,8 @@ import { CHOCHIN } from './chochin';
 import { ITTAN_MOMEN } from './ittan_momen';
 import { YOKAI_IDS, type YokaiKind } from './ids';
 import { KARAKASA } from './karakasa';
+import { NOPPERA_KAZEKIRI } from './noppera_kazekiri';
+import { NOPPERA_OOWARAJI } from './noppera_oowaraji';
 import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
 import { NURIKABE } from './nurikabe';
 import { ROKUROKUBI } from './rokurokubi';
@@ -26,6 +28,8 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   rokurokubi: ROKUROKUBI,
   tako_hachimaki: TAKO_HACHIMAKI,
   noppera_tsurutsuru: NOPPERA_TSURUTSURU,
+  noppera_kazekiri: NOPPERA_KAZEKIRI,
+  noppera_oowaraji: NOPPERA_OOWARAJI,
   ittan_momen: ITTAN_MOMEN,
 };
 

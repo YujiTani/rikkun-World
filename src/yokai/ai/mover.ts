@@ -5,6 +5,7 @@ import { YOKAI_STATS } from '../stats';
 import { isSoarer, KIND_TRAITS } from '../traits';
 import { boxFreeAt } from './body';
 import { canBe } from './soarFlight';
+import { isSliding } from './dash';
 import { swimOf, swimTarget } from './swimTerrain';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DT, soarPinned, type Ent, type YokaiField } from './entity';
@@ -31,6 +32,11 @@ export class YokaiMover {
     if (Math.abs(dirx) > 1e-6 && this.place(e, nx, e.z)) return Math.abs(dirx * distance);
     if (Math.abs(dirz) > 1e-6 && this.place(e, e.x, nz)) return Math.abs(dirz * distance);
     return 0;
+  }
+
+  /** (dirx, dirz) へ まっすぐ distance だけ。ぶつかる ときは ずらさず 動かない（ダッシュ） */
+  straight(e: Ent, dirx: number, dirz: number, distance: number): boolean {
+    return this.place(e, e.x + dirx * distance, e.z + dirz * distance);
   }
 
   /** (x, z) に動けるなら動く */
@@ -143,7 +149,7 @@ export class YokaiMover {
     const dz = a.z - p.z;
     const d = Math.hypot(dx, dz);
     const min = ra + AI_CONST.playerWidth / 2;
-    if (!a.stag && !soarPinned(a) && d < min && p.y < a.y + a.dims.height && p.y + AI_CONST.playerHeight > a.y + (KIND_AI[a.kind].flies ? 0.5 : 0)) {
+    if (!a.stag && !soarPinned(a) && !isSliding(a) && d < min && p.y < a.y + a.dims.height && p.y + AI_CONST.playerHeight > a.y + (KIND_AI[a.kind].flies ? 0.5 : 0)) {
       const ux = d < 1e-6 ? 1 : dx / d;
       const uz = d < 1e-6 ? 0 : dz / d;
       this.walk(a, ux, uz, Math.min(0.08, min - d));

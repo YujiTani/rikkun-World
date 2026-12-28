@@ -52,7 +52,7 @@ export function wireGasha(deps: WiredLoop) {
       const p1 = extendPerson(targetsOf(base)[0]!, { down: () => shared.duoJoined() && combat.dead(), hearts: () => ({ hp: combat.hp(), maxHp: combat.maxHp() }) });
       const hit2 = (p: NonNullable<ReturnType<typeof shared.p2Gasha>>) => hw.makeHitSources({ blade: p.blade, waves: () => p.waves?.() ?? [], legend: p.legend ?? { peekEvents: () => [], dome: () => null }, held: p.held, settings: w2, weaponDamage: p.weaponDamage, powerMul: (item) => tekkoBladeMulOf(p.armor, item), hammer: () => p.hammer?.() ?? [], bow: p.bow, yokai: () => null });
       return m.startGashaBig(wrap({ ...base, targets: peopleList(p1, () => shared.p2Gasha(), hit2) }), at);
-    }).then((h) => { shared.bigBossHandle = h as unknown as BossHandle; return h; });
+    }).then((h) => { shared.bigBossHandle = h as unknown as BossHandle; shared.gashaCarried = (who) => h.isRiding(who); return h; });
   if (import.meta.env.DEV && new URLSearchParams(location.search).get('proto') === 'gashaBig') void startBigBoss();
   // #293 リリース: がしゃどくろを ふだんの ゲームに 出す（ゲームの 1 日の あさごとに 約 3 割で、プレイヤーから 150〜250 ブロック先に 1 体。たおすか 遠くへ はなれると 消える。たおすと 赤い コアが 出て、たたく たびに アイテムが ばらまかれる）。数は src/gasha/releaseTuning.ts
   // 開発用に すぐ 出すには コンソールで `__rikkun.gasha.spawn()`（距離・向きは `{ distance: 40, angleDeg: 0 }`）。たおした ことに するのは `__rikkun.gasha.defeat()`

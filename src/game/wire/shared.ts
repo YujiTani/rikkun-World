@@ -221,6 +221,8 @@ export interface Shared {
   domeEraseThisStep: boolean;
   // #293 試作: 間欠泉の 中・あと は 落下ダメージなし（?proto=gashaBig）
   protoNoFall: boolean;
+  /** NOPPERA-1: ガシャドクロの 体に 乗って 運ばれて いる 人は ふっとばない（大きな 姿が わくまで false） */
+  gashaCarried: (who: 1 | 2) => boolean;
   dragOut: DragOut | null;
   oldTansu: { x: number; y: number; z: number } | null;
   gashaBodyBlocks: import('../../dig/bodyBlocks').BodyBlocksPort | null;
@@ -334,6 +336,7 @@ export function createShared(): Shared {
     onDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,
+    gashaCarried: () => false,
     dragOut: null,
     oldTansu: null,
     gashaBodyBlocks: null,

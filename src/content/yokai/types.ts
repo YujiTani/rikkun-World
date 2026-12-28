@@ -157,14 +157,50 @@ export interface YokaiSwim {
   dryLeaveSeconds: number;
 }
 
+/** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
+interface SwipeStrike {
+  kind: 'swipe';
+  width: number;
+}
+/**
+ * dash = 走りながら 合図 → 曲がって 追う ダッシュを 1〜countMax 回（かぜきり。NOPPERA-1 §4.4）。距離は ブロック・長さは ステップ（1/60 秒）。
+ * 合図の 長さは motion.hitSeconds。速さ・距離は 二つ名で かわらない。
+ */
+interface DashStrike {
+  kind: 'dash';
+  /** 当たる 所: 妖怪の 向きで 見た プレイヤーの 中心まで（左右・前後） */
+  halfWidth: number;
+  halfDepth: number;
+  /** 1 回の ダッシュで 進む 距離と 長さ */
+  distance: number;
+  dashSteps: number;
+  /** ダッシュの 回数の 上限（1〜これ の くじ） */
+  countMax: number;
+  /** ダッシュと ダッシュの 間（はじめの hopSteps で ふりむき・hopDistance まで とびのく。のこりは 止まって ねらう） */
+  gapSteps: number;
+  hopSteps: number;
+  hopDistance: number;
+  /** ダッシュ中に プレイヤーへ 曲がる 速さ（度/秒） */
+  curveDegPerSec: number;
+  /** ぜんぶ よけられた あと: ころがる 距離と 長さ → 隙 */
+  rollDistance: number;
+  rollSteps: number;
+  recoverSteps: number;
+  /** 当てた あと 止まる 長さ */
+  hitStopSteps: number;
+  /** 当てた 人を ふっとばす 距離 */
+  knockbackDistance: number;
+}
+
 /**
  * 回りこむ 妖怪（traits.circles）の わざの 数。距離は ブロック。
  * 攻撃を 始める 距離と 当たる 前の 長さは motion.reach の 1 か所（ここには 書かない）。
  * かぜきり・大わらじ・ヌシの わざは、strike の しゅるい（kind）を 足して 書く。
  */
 interface YokaiCircle {
-  /** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
-  strike: { kind: 'swipe'; width: number };
+  strike: SwipeStrike | DashStrike;
+  /** 攻撃を 始める 距離の 下限（ブロック。上限は motion.reach）。近すぎる ときは はなれて から 始める（かぜきり） */
+  attackRangeMin?: number;
   /** 体の 当たりの 箱（ブロック）。halfWidth = よこと 前後の 半分・height = 足もとからの 高さ（二つ名の 体の 大きさも かかる） */
   hitBox: { halfWidth: number; height: number };
 }

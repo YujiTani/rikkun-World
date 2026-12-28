@@ -1,13 +1,19 @@
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { Rng } from '../../world/gen/random';
 import { YOKAI_STATS } from '../stats';
 import { CIRCLE_TUNING as T } from './circleTuning';
+import { advanceDash, dashOf, type DashState } from './dash';
 import { DEG, type Ent, type YokaiField } from './entity';
 import { angleDiff, yawToward } from './geometry';
+import { SENSE } from './senseTuning';
 import type { YokaiMover } from './mover';
+
+/** 合図・間の ふりむきは ふつうの 向きかえの この 倍の 速さ */
+const AIM_TURN_MUL = 2;
 
 interface CirclerDeps {
   f: YokaiField;
-  mover: Pick<YokaiMover, 'walk'>;
+  mover: Pick<YokaiMover, 'walk' | 'straight'>;
   rng: Rng;
   turn: (e: Ent, want: number, dt: number) => void;
   startAttack: (e: Ent) => void;
@@ -38,6 +44,7 @@ export class YokaiCircler {
       attacked: false,
       giveFrom: 0,
       lastStep: -1,
+      backStuck: 0,
       ignoreUntil: e.circle?.ignoreUntil ?? 0,
     };
   }
@@ -66,6 +73,58 @@ export class YokaiCircler {
     const ready = canAttack && reachable;
     this.next(e, dist, ready, reachable);
     return this.move(e, dt, dist, speed, ready);
+  }
+
+  /**
+   * 攻撃中の 1 ステップ（ダッシュの わざだけ 動く）: 走りながら 合図 → 曲がる ダッシュ → 間（ふりむき・とびのき・ねらう）→ … → ころがる。
+   * down = ねらって いる 人が たおれて いる
+   */
+  attackTick(e: Ent, dt: number, down: boolean): void {
+    const s = dashOf(e.kind);
+    const d = e.dash;
+    if (!s || !d) return;
+    const { f, mover } = this.d;
+    const dx = f.px - e.x;
+    const dz = f.pz - e.z;
+    const dist = Math.hypot(dx, dz);
+    advanceDash(e.kind, s, d, !down && dist <= SENSE.kinds[e.kind].giveUp);
+    const toward = yawToward(dx, dz);
+    switch (d.part) {
+      case 'cue':
+        this.d.turn(e, toward, dt * AIM_TURN_MUL);
+        mover.walk(e, Math.sin(e.yaw), -Math.cos(e.yaw), YOKAI_STATS[e.kind].speed * dt);
+        break;
+      case 'dash':
+        this.curve(e, d, toward, s.curveDegPerSec * DEG * dt);
+        mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), s.distance / s.dashSteps); // 壁・段差・水・深い 落差の 手前は 進まない
+        break;
+      case 'gap':
+        this.d.turn(e, toward, dt * AIM_TURN_MUL);
+        if (d.step <= s.hopSteps && dist < s.hopDistance && dist > 1e-6) mover.walk(e, -dx / dist, -dz / dist, Math.min(YOKAI_STATS[e.kind].speed * dt, s.hopDistance - dist));
+        break;
+      case 'roll':
+        mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), s.rollDistance / s.rollSteps);
+        break;
+      case 'recover':
+      case 'stop':
+        break;
+      default: {
+        const unreachable: never = d.part;
+        throw new Error(`circle: 知らない 区間 ${String(unreachable)}`);
+      }
+    }
+  }
+
+  /** ダッシュ中の 曲がり: プレイヤーが 真横より 後ろに なったら もう 曲がらない */
+  private curve(e: Ent, d: DashState, toward: number, max: number): void {
+    const { f } = this.d;
+    if (d.passed) return;
+    if (Math.sin(e.yaw) * (f.px - e.x) - Math.cos(e.yaw) * (f.pz - e.z) < 0) {
+      d.passed = true;
+      return;
+    }
+    const diff = angleDiff(e.yaw, toward);
+    e.yaw += Math.max(-max, Math.min(max, diff));
   }
 
   /** 段を うつす */
@@ -121,6 +180,13 @@ export class YokaiCircler {
       case 'straight': {
         const reach = YOKAI_STATS[e.kind].reach;
         if (dist > reach) return this.go(e, ux, uz, speed, dt);
+        // 近すぎる（かぜきり）: 回りこみながら はなれる。backStuckSteps の 間 はなれられなければ その場で 始める
+        if (dist < (YOKAI_DEFS[e.kind].circle?.attackRangeMin ?? 0) && c.backStuck < T.backStuckSteps) {
+          const moved = this.go(e, (uz * c.side - ux) * Math.SQRT1_2, (-ux * c.side - uz) * Math.SQRT1_2, speed, dt);
+          const away = Math.hypot(f.px - e.x, f.pz - e.z) - dist;
+          c.backStuck = away < speed * dt * T.backStuckRate ? c.backStuck + 1 : 0;
+          return moved;
+        }
         if (ready) {
           this.d.turn(e, yawToward(ux, uz), 1);
           this.d.startAttack(e);
@@ -138,6 +204,7 @@ export class YokaiCircler {
     const c = e.circle!;
     c.phase = phase;
     c.steps = 0;
+    c.backStuck = 0;
   }
 
   private enterCircle(e: Ent): void {

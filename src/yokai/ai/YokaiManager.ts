@@ -25,6 +25,7 @@ import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
 import { YokaiDefeat } from './defeat';
 import { BurstFx } from './effects';
+import { dashInfoOf, isShine, type DashInfo, type DashPosed } from './dash';
 import { DT, type CirclePhase, type Ent, type YokaiField } from './entity';
 import { YokaiEvents } from './events';
 import { YokaiFall } from './fall';
@@ -59,6 +60,7 @@ const tmpBox: Aabb = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
  *   たおす defeat.ts ／ よろけ reeler.ts ／ 見た目 presenter.ts ／ 出来事 events.ts
  */
 export class YokaiManager implements YokaiWorld {
+  private shines = 0;
   readonly config: YokaiConfig;
   /** シーンに入れる */
   readonly group = new THREE.Group();
@@ -485,6 +487,8 @@ export class YokaiManager implements YokaiWorld {
     }
     if (e.state === 'attack') e.attackSteps++;
     syncTransform(e);
+    if (isShine(e)) this.shines++;
+    (e.model as Partial<DashPosed>).setDash?.(dashInfoOf(e));
     e.model.update(dt);
     if (e.state === 'attack' && !soars && e.model.attackPhase() === null) {
       e.state = 'chase';
@@ -510,6 +514,19 @@ export class YokaiManager implements YokaiWorld {
   /** テスト窓口 yokai.marks 用: 頭の印・ヌシの光 */
   marksInfo(id: number): ReturnType<YokaiPresenter['marksInfo']> {
     return this.presenter.marksInfo(id);
+  }
+
+  /** NOPPERA-1: 前に 呼んでから「しゃきん」（ダッシュの かまえ）が 出た 回数 */
+  takeShines(): number {
+    const n = this.shines;
+    this.shines = 0;
+    return n;
+  }
+
+  /** テスト窓口: ダッシュの わざ（かぜきり）の 今の 区間。攻撃中で ない・いない id は null */
+  dashInfo(id: number): DashInfo | null {
+    const e = this.f.ents.find((q) => q.id === id);
+    return e ? dashInfoOf(e) : null;
   }
 
   /** テスト窓口 `yokai.circle(id)`: 回りこみの 段・ねらって いる 人・まわった 角度（度）。回りこまない 妖怪・いない id は null */

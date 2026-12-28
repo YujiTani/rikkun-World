@@ -79,3 +79,91 @@
 `content/items/hayateWaraji.test.ts`（登録・絵・宝箱）・`player/hayateWaraji.test.ts`（速さ・2P）・`ui/hayateBuffs.test.ts`（アイコン）・`yokai/ai/nopperaHayate.test.ts`（落とし方）・`duo/p2BowMotion.test.ts`（2P の 弓・つなぎ込み）・`e2e/noppera1.spec.ts` の AC30。
 開発で いっしょに 直す（更新する 写し。`npx vitest run -u src/content` で 更新して 差分を 読む。テストが 落ちて 教える）: `content/__snapshots__/content.json` と、`snapshotExtra` 側の `drops.json`・`order.json`・`settings.json`・`ids.json`。
 
+---
+
+# PR3: かぜきり小僧・大わらじ小僧（tester 2026-12-27。AC1〜3・7・10〜14・19・23〜25・28・32・33・37・39）
+
+## id と ファイル
+- `noppera_kazekiri`・`noppera_oowaraji` を `CIRCLING_YOKAI_IDS` の つるつるの あとに。値 `content/yokai/<id>.ts`、形 `yokai/models/<id>.ts`。
+- `YOKAI_DRAW_ORDER` は いちばん うしろ（`ittan_momen` の あと）に かぜきり → 大わらじ。
+- `YOKAI_ORDER` は **`ids.ts` と 同じ 順**（つるつる → かぜきり → 大わらじ → 一反木綿。`e2e/preview.spec.ts` が くらべる）。
+- **ダッシュと ころがる あいだは、妖怪を プレイヤーから 押し出さない**（`ai/mover.ts` の `pushFromPlayer`。そのままだと すりぬけず、6.5 ブロックに とどかない）。
+- `EVERYWHERE_SPAWN.weights` に かぜきり 2・大わらじ 2（`chance` 0.1 は かえない。`bands` も かえない）。
+
+## 値
+| | かぜきり | 大わらじ |
+|---|---|---|
+| basis（target・attack・xp） | 2.5・4・8 | 2・2・6 |
+| motion（hit・attack・reach・speed・cooldown） | 0.8・3.9・**6**・5.2・0.5 | 0.8・3.5・2.2・4.0・1.0 |
+| ai（radius・height） | 0.4・1.8 | 0.55・1.6 |
+| drops の はやてわらじ（nushiSure） | 0.10 | 0.15 |
+| ほか | `titleSpeedFixed: true`・`attackCap: { normal: 6, nushi: 8 }` | |
+
+- `circle.strike`（かぜきり）: `{ kind: 'dash', halfWidth: 0.8, halfDepth: 0.5, distance: 6.5, dashSteps: 39, rollDistance: 1, rollSteps: 27, turnLockStep: 24, nushiTurnLockStep: 18 }`。`circle.attackRangeMin: 3`。攻撃を 始める 距離の 上限は `motion.reach`（6）。
+- `titleSpeedFixed`・`attackCap` の 欄と `stats.ts` の 扱いは もう ある（一反木綿）。
+
+## コマ（attackTick）
+- かぜきり: 1〜47 合図（動かない。24 コマ目まで〔ヌシ 18〕プレイヤーの ほうを 向く）→ 48〜86 ダッシュ → 87〜113 ころがる → 114〜234 隙。
+- 大わらじ: 48 コマ目に 当たる → 61〜210 隙。
+- ダッシュは プレイヤーを すりぬけ、当たりは 1 回の ダッシュで 1 回。壁・2 段・水・4 段の 落差の 手前で 止まる（わざの 長さは 同じ）。
+
+## 形（model）の 窓口
+- 3 種とも 今の 形の きまり: `hitCount` が `hitSeconds` で 1 ふえ、`lastHitBox` は かぜきり = はば 1.6・前後 1.0（ダッシュの 体の 当たり）、大わらじ = はば 1.6・前 2.2。ダッシュで 進むのは 係（ai）。
+- **AC39**: たいしょう・ヌシの ひとだま（`nickInfo().glow` の 子の `userData.mat`）は、隙に 入って 12 コマで `opacity` 0.35、攻撃が おわって 12 コマで 1。`alphaTest` は `opacity` より 小さく（今の 0.5 のままだと 消える）。のっぺら小僧 3 種だけ。
+
+## テスト
+`content/yokai/noppera3.test.ts`・`yokai/ai/nopperaDash.test.ts`・`yokai/models/noppera3.test.ts`、`ai/nopperaSpawn.test.ts`・`ai/nopperaHayate.test.ts` の 足し。E2E は なし（仕様の E2E は AC29・AC30 だけ）。
+開発で いっしょに 直す（テストが 落ちて 教える）: 実績の ようかいダマの 表・メダルの 絵・`content/__snapshots__/` の 写し（`npx vitest run -u src/content`）。
+
+---
+
+# PR3b: かぜきりの ダッシュ作り直し ＋ プレイヤー共通の ふっとばし（designer 2026-12-28。仕様 1.6 版 §4.4・§4.10、AC10〜12・14・40〜50）
+
+**上の PR3 の かぜきりの 値（motion・`circle.strike`・`attackRangeMin`・コマ・`lastHitBox`）は、この節で 置きかえる。** 名前は 案。tester が テストを 書く ときに 決めて、ここを 直す。
+
+## 数の 置き場（1 か所ずつ。ほかに 書かない）
+| 数 | 置き場 |
+|---|---|
+| ダッシュ | `content/yokai/noppera_kazekiri.ts` の `motion`・`circle` |
+| ふっとばし | `src/combat/config.ts`（怯み・むてきと 同じ 表） |
+
+- `motion`: `hitSeconds 0.35`・`attackSeconds 2.1`（1 回目で 当てた とき。**強さの 式に 使う 長さ**）・`cooldownSeconds 0.5`・`reach 8`・`speed 5.2`。`circle.attackRangeMin 7`。
+- `attackSeconds` を「攻撃の おわり」として 読む 所（形の `common.ts`、朝に 帰る 計算の `spawner.ts`）は、その 攻撃の **じっさいの 長さ**（126〜423 ステップ）を 読むように する。朝の 計算は いちばん 長い 423。
+- `circle.strike`（kind `'dash'`）: ダッシュ 45 ステップ・9 ブロック、回数 1〜3、間 30（うち とびのき 18・5 ブロックまで）、曲がり 30 度/秒、当たり 左右 1.2・前後 1.0（プレイヤーの 中心まで。体の 大きさ・ゆとりを 足さない）、ころがる 27・1 ブロック、隙 180、当てた あと 60、ふっとばす 距離 6。`turnLockStep`・`nushiTurnLockStep` は なくす。
+- ふっとばし: ふっとび 30 ステップ・距離 6 ブロック・上への 初速 7.0・ダウン 48・起き上がり 24・起きた あとの むてき 60・着地できない ときの 上限 180・がけと みなす 深さ 3 段・ダウンしない「とばされにくさ」0.5 以下。
+
+## つなぎ目
+- ダメージを わたす 口に「ふっとばし（向き・距離は 省ける）」を 足す。**1P と 2P が 同じ 部品**（`PlayerCombatImpl`）を 通り、2P の 道（`duo/p2Life.ts`）でも 落とさない。妖怪の id は 見ない。
+- 今の「怯み中」を 見ている 所（ほる・ハンマー・下駄・足音・いす・ふとん・たこ・2P）は、ふっとび〜起き上がりも 同じく 止まる。レジェンダリーの ためだけは、怯みでは 消えず ふっとばしでは 消える。
+- テスト用の 窓口に、今の 区間（なし・ふっとび・落ちる・ダウン・起き上がり）と のこりステップを 出す。妖怪側は、今 何回目の ダッシュか・全部で 何回かを 出す。
+- **形（model）へ 渡す 窓口**: 係（ai）が 毎ステップ、今の 区間（合図・ダッシュ・間・ころがる・隙・当てた あと）、その 区間の 何ステップ目か、何回目の ダッシュか、この 攻撃の おわりの ステップを 渡す。形は `attackSeconds` や 決まった `restAt` から 計算しない（回数と 当たりで 126〜423 に 変わる ため）。`nopperaBase.ts` の 立ち上がり（`riseT`）・`restAt`（ひとだまを うすくする・星）は これを 読む。ひとだまを うすくし 星を 出すのは 隙 180 だけで、当てた あとの 60 では しない。つるつる・大わらじは 今の まま。
+- 羽織（0.5 倍 以下）は ふっとばしの 区間に 入らず、今の 押し（`KNOCKBACK_TICKS` 10）と 怯み・むてきを 使う。距離だけ 6 × 0.3 = 1.8。
+- 回数の 乱数は、出現の 乱数の 列を 使わない。
+
+## 直す テスト
+`yokai/ai/nopperaDash.test.ts` の かぜきりの AC10・11・12・14（大わらじは そのまま）、`content/yokai/noppera3.test.ts`・`yokai/models/noppera3.test.ts`・`yokai/yokai.test.ts` の かぜきりの 行、`content/__snapshots__/`。「歩けば よけられる」の 期待は「歩くと 当たる」に 変わる（オーナーの 指示）。E2E は AC47 の 1 本。
+
+## PR3b の 窓口の 名前（tester 確定。テストは これを 読む）
+
+**ふっとばし（`PlayerCombatImpl`）**
+- `damage(amount, by, from, kind, knock?)`。`knock = { dir?: {x, z}; distance?: number }`。渡さなければ 今の 怯み（24・1.8・むてき 90）。`{}` は 相手から 遠い方へ 6。
+- `knockState(): { phase: 'none'|'fly'|'fall'|'down'|'getup'; left: number }`、`knockedDown(): boolean`。
+- ふっとび〜起き上がりの あいだは `flinching()`・`blocksInput()`・`knockedDown()` が true、`flinchTicks() > 0`。テストは `controller.update → combat.update` の 順で 回す。
+- **共通の 純関数は `src/combat/knockStop.ts`**（1P・2P の つなぎで 同じ 物を 使う）:
+  - `noMoveInputFor(who: 1|2, combat: { flinchTicks(); knockedDown() }): boolean` = 1P は `flinchTicks() > 0`（今の まま）、2P は `knockedDown()` だけ（今の 怯みで 2P が 歩ける のは 変えない）。`game/step.ts` は `noMoveInput = noMoveInputFor(1, combat)`、`game/wire/duoPlay.ts` は `m.noMoveInput = noMoveInputFor(2, l.combat)`。
+  - `noKnockdownOf({ riding, onRope, hoverY, carried }): boolean`（`hoverY !== null` = ういて いる）。`wire/combat.ts`・`duoPlay.ts` が `CombatDeps.noKnockdown` に 渡す。`onRope` は `controller.onRope()`、`hoverY` は `motion.hoverY`、`carried` は ガシャドクロの 体に 乗って いる（`gashaBig.ts` の isRider）。`riding` は 一反木綿に 乗る 機能が 入るまで `false`。
+  - `createKnockdownWatch({ knocked(), dropCarried(), lowerKite() }): { step() }` = ふっとんだ ステップに 1 回、だっこを そっと おろし、たこを おろす。`game/step.ts`・`duoPlay.ts` が 毎ステップ 呼ぶ。
+- `CombatDeps.noKnockdown?: () => boolean`（中身は 上の `noKnockdownOf`）。true なら ダメージと 怯み・むてき 90 だけで、位置は 変えない（`holdStill` と 同じ）。
+- `PunchGate.knockedDown?()`。`dig/digInput.ts` の レジェンダリーの ためは、怯みでは 続き、`knockedDown()` なら `active=false`。
+- 2P: `YokaiPartner.hurt(amount, kind, from, damageKind?, knock?)`、`currentTarget` も `knock` を そのまま 渡す。`P2Life.damage` の yokai の `HitSource` に `knock?`。
+- テスト窓口 `__rikkun.combat.knock()` = `knockState()`（`combat/hook.ts`）。
+
+**かぜきり（妖怪の 側）**
+- `YokaiManager.dashInfo(id): { part: 'cue'|'dash'|'gap'|'roll'|'recover'|'stop'; step; dash; total; end } | null`。`step` は 区間の 中で 1 から、`dash` は 何回目（合図は 1）、`end` は 攻撃の おわりの `attackTick`。攻撃を 始めた つぎの ステップまでに null で なくなる。攻撃中で ないと null。
+- 形: `NopperaKazekiri.setDash(info | null)`（上と 同じ 形）を 毎ステップ `update` の 前に 呼ぶ。呼ばない 単体の model は `attackSeconds`（2.1 秒）・当たり 0.35 秒。
+- 回数: `yokai/ai/dash.ts` の `dashCount(rng, strike): 1|2|3`（rng は `createRng` の 関数。出現の 乱数と 別）。
+- `circle.strike` の 項目名: `halfWidth`・`halfDepth`（プレイヤーの 中心まで）・`distance`・`dashSteps`・`countMax`・`gapSteps`・`hopSteps`・`hopDistance`・`curveDegPerSec`・`rollDistance`・`rollSteps`・`recoverSteps`・`hitStopSteps`・`knockbackDistance`。
+- 当てた ときの `damage` は `knock = { dir: ダッシュの 向き, distance: 6 }`。おしい パリィは `knock` を 渡さない。
+
+**デザインへの 確認（軽微）**: AC40 の「妖怪から 見て 真横」は、**妖怪の 向きに 直角**（§4.4 の 計算の u）と して テストした。「目と 目を むすぶ 線に 直角（円を えがいて 走る）」と 読むと、D = 5 前後の 2 回目で 横の ずれが 約 1.16 に なり 当たる（試しの 実装で 確認）。
+

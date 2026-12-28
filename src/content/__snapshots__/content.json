@@ -11036,6 +11036,276 @@
         }
       }
     },
+    "noppera_kazekiri": {
+      "ATTACK_DAMAGE.noppera_kazekiri": 4,
+      "KIND_AI.noppera_kazekiri": {
+        "eyeHeight": 1.4,
+        "flies": false,
+        "height": 1.8,
+        "marksHeight": 2.3,
+        "radius": 0.4,
+        "stepUp": 1,
+        "turnDegPerSec": 360
+      },
+      "SENSE.kinds.noppera_kazekiri": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
+      "VARIANT.noppera_kazekiri": {
+        "2": {
+          "2304858": 2051166,
+          "3424382": 3108742,
+          "15313183": 7322692,
+          "16765503": 10477674
+        },
+        "3": {
+          "2304858": 4007768,
+          "3424382": 5913214,
+          "15313183": 12831720,
+          "16765503": 15922431
+        }
+      },
+      "WEIGHTS.noppera_kazekiri": 1,
+      "XP.noppera_kazekiri": 8,
+      "YOKAI_DROPS.noppera_kazekiri": [
+        {
+          "chance": 1,
+          "item": "waraji",
+          "max": 1
+        },
+        {
+          "chance": 0.1,
+          "item": "hayate_waraji",
+          "max": 1,
+          "nushiSure": true
+        }
+      ],
+      "YOKAI_NAME.noppera_kazekiri": "かぜきりこぞう",
+      "YOKAI_STATS.noppera_kazekiri": {
+        "attackSeconds": 2.1,
+        "avoidsWater": true,
+        "cooldownSeconds": 0.5,
+        "hitSeconds": 0.35,
+        "hp": 10,
+        "reach": 8,
+        "speed": 5.2
+      },
+      "countryWeights": {
+        "hana": 0,
+        "harappa": 0,
+        "iwayama": 0,
+        "kappa": 0,
+        "momiji": 0,
+        "mori": 0,
+        "ookina": 0,
+        "sunahama": 0,
+        "susuki": 0,
+        "take": 0,
+        "tengu": 0,
+        "yuki": 0
+      },
+      "strength": {
+        "easy": {
+          "attack": 2,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 5,
+          "speedMul": 1,
+          "strength": 2.5,
+          "xp": 8
+        },
+        "hard": {
+          "attack": 5,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 15,
+          "speedMul": 1,
+          "strength": 2.5,
+          "xp": 8
+        },
+        "normal": {
+          "attack": 4,
+          "dropRolls": 1,
+          "fear": 2,
+          "hp": 10,
+          "speedMul": 1,
+          "strength": 2.5,
+          "xp": 8
+        }
+      },
+      "titles": {
+        "none": {
+          "attackSeconds": 2.1,
+          "avoidsWater": true,
+          "cooldownSeconds": 0.5,
+          "hitSeconds": 0.35,
+          "hp": 10,
+          "reach": 8,
+          "speed": 5.2
+        },
+        "nushi": {
+          "attackSeconds": 2.1,
+          "avoidsWater": true,
+          "cooldownSeconds": 0.5,
+          "hitSeconds": 0.35,
+          "hp": 10,
+          "reach": 8,
+          "speed": 5.2
+        },
+        "oyabun": {
+          "attackSeconds": 2.1,
+          "avoidsWater": true,
+          "cooldownSeconds": 0.5,
+          "hitSeconds": 0.35,
+          "hp": 10,
+          "reach": 8,
+          "speed": 5.2
+        },
+        "taisho": {
+          "attackSeconds": 2.1,
+          "avoidsWater": true,
+          "cooldownSeconds": 0.5,
+          "hitSeconds": 0.35,
+          "hp": 10,
+          "reach": 8,
+          "speed": 5.2
+        }
+      }
+    },
+    "noppera_oowaraji": {
+      "ATTACK_DAMAGE.noppera_oowaraji": 2,
+      "KIND_AI.noppera_oowaraji": {
+        "eyeHeight": 1.2,
+        "flies": false,
+        "height": 1.6,
+        "marksHeight": 2.1,
+        "radius": 0.55,
+        "stepUp": 1,
+        "turnDegPerSec": 360
+      },
+      "SENSE.kinds.noppera_oowaraji": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
+      "VARIANT.noppera_oowaraji": {
+        "2": {
+          "2054720": 2050680,
+          "3112279": 3108264
+        },
+        "3": {
+          "2054720": 5520418,
+          "3112279": 8018486
+        }
+      },
+      "WEIGHTS.noppera_oowaraji": 1,
+      "XP.noppera_oowaraji": 6,
+      "YOKAI_DROPS.noppera_oowaraji": [
+        {
+          "chance": 1,
+          "item": "waraji",
+          "max": 1
+        },
+        {
+          "chance": 0.15,
+          "item": "hayate_waraji",
+          "max": 1,
+          "nushiSure": true
+        }
+      ],
+      "YOKAI_NAME.noppera_oowaraji": "おおわらじこぞう",
+      "YOKAI_STATS.noppera_oowaraji": {
+        "attackSeconds": 3.5,
+        "avoidsWater": true,
+        "cooldownSeconds": 1,
+        "hitSeconds": 0.8,
+        "hp": 16,
+        "reach": 2.2,
+        "speed": 4
+      },
+      "countryWeights": {
+        "hana": 0,
+        "harappa": 0,
+        "iwayama": 0,
+        "kappa": 0,
+        "momiji": 0,
+        "mori": 0,
+        "ookina": 0,
+        "sunahama": 0,
+        "susuki": 0,
+        "take": 0,
+        "tengu": 0,
+        "yuki": 0
+      },
+      "strength": {
+        "easy": {
+          "attack": 1,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 8,
+          "speedMul": 1,
+          "strength": 2,
+          "xp": 6
+        },
+        "hard": {
+          "attack": 3,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 24,
+          "speedMul": 1,
+          "strength": 2,
+          "xp": 6
+        },
+        "normal": {
+          "attack": 2,
+          "dropRolls": 1,
+          "fear": 1,
+          "hp": 16,
+          "speedMul": 1,
+          "strength": 2,
+          "xp": 6
+        }
+      },
+      "titles": {
+        "none": {
+          "attackSeconds": 3.5,
+          "avoidsWater": true,
+          "cooldownSeconds": 1,
+          "hitSeconds": 0.8,
+          "hp": 16,
+          "reach": 2.2,
+          "speed": 4
+        },
+        "nushi": {
+          "attackSeconds": 3.5,
+          "avoidsWater": true,
+          "cooldownSeconds": 1,
+          "hitSeconds": 0.8,
+          "hp": 16,
+          "reach": 2.2,
+          "speed": 4.8
+        },
+        "oyabun": {
+          "attackSeconds": 3.5,
+          "avoidsWater": true,
+          "cooldownSeconds": 1,
+          "hitSeconds": 0.8,
+          "hp": 16,
+          "reach": 2.2,
+          "speed": 4
+        },
+        "taisho": {
+          "attackSeconds": 3.5,
+          "avoidsWater": true,
+          "cooldownSeconds": 1,
+          "hitSeconds": 0.8,
+          "hp": 16,
+          "reach": 2.2,
+          "speed": 4.4
+        }
+      }
+    },
     "ittan_momen": {
       "ATTACK_DAMAGE.ittan_momen": 4,
       "KIND_AI.ittan_momen": {

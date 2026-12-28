@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { YokaiKind } from '../../contracts';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { DEG, YokaiBase, type YokaiPoseInput } from '../common';
 import { variantColor, type VariantStage } from '../variants';
 
@@ -144,6 +145,11 @@ const tmpQ = new THREE.Quaternion();
 /** しりもちの きょろきょろ（[1 まわりの 中の 位置 0〜1, 向き -1〜1]） */
 const LOOK_KEYS = [[0, 0], [0.12, 1], [0.42, 1], [0.6, -1], [0.88, -1], [1, 0]] as const;
 
+/** 見本の ひっかきの 絵の 中の 時刻（秒）。合図・当たり・ふりぬきの 区切り（3 種 共通） */
+export const E = { brake: 0.1, cueEnd: 0.42, hit: 0.46, swingEnd: 0.5, followEnd: 0.78, total: 1.05 } as const;
+/** 隙の あいだ たいしょう・ヌシの ひとだまを うすくする（NOPPERA-1 §3）。不透明度と、うすく・もどすのに かける 秒 */
+const FLAME_FADE = { opacity: 0.35, seconds: 0.2 } as const;
+
 export abstract class Noppera extends YokaiBase {
   abstract override readonly id: YokaiKind;
   /** 種類ごとの 大きさ（背の 高さを 合わせる） */
@@ -156,6 +162,21 @@ export abstract class Noppera extends YokaiBase {
   /** 腰の 高さ（絵の 大きさ） */
   protected abstract readonly hipY: number;
   private readonly snaps: Snap[] = [];
+  /** 1 歩ぶん（右足＋左足）の 秒・隙の あと 歩き出しに まぜる 秒・攻撃の 中で 隙が 始まる 秒 */
+  protected abstract readonly stride: number;
+  protected abstract readonly riseSeconds: number;
+  protected abstract readonly restAt: number;
+  /** 走りの 強さ（0〜1。急に 変えない）と 足の 位相 */
+  protected runW = 0;
+  protected phase = 0;
+  private lastTime = 0;
+  /** 直前の 攻撃の 秒（攻撃中で なければ -1）と、立ち上がりの すすみ（-1 = なし） */
+  private lastAttack = -1;
+  private riseT = -1;
+  /** ひとだまを うすく する すすみ（0 = ふつう〜1 = うすい） */
+  private fade = 0;
+  /** この コマに 出す 演出。pose の はじめに ぜんぶ 消して、ポーズが 書く（数の 意味は nopperaFx.ts） */
+  protected readonly fx = { slash: -1, sparkle: 0, sweat: false, stars: 0, dirt: -1 };
 
   protected override headGroup(): THREE.Object3D {
     return this.head;
@@ -222,6 +243,7 @@ export abstract class Noppera extends YokaiBase {
     }
     for (const a of this.arms) {
       a.arm.rotation.set(0, 0, 0);
+      a.arm.scale.set(1, 1, 1);
       a.wrist.rotation.set(0, 0, 0);
       a.claws.scale.setScalar(1);
     }
@@ -296,7 +318,81 @@ export abstract class Noppera extends YokaiBase {
     }
   }
 
-  protected abstract override pose(p: YokaiPoseInput): void;
+  /** 当たる はば（circle.strike が swipe の 種類だけ 呼ぶ） */
+  protected swipeWidth(): number {
+    const s = YOKAI_DEFS[this.id as YokaiKind].circle!.strike;
+    if (s.kind !== 'swipe') throw new Error(`swipeWidth: ${this.id} は ふりおろす わざでは ない`);
+    return s.width;
+  }
+
+  /** 立つ・走る（w = 走りの 強さ 0〜1） */
+  protected abstract locomotion(time: number, w: number, phase: number): void;
+  /** 攻撃の t 秒目の 形（合図 → わざ → 隙）。演出は fx に 書く */
+  protected abstract attackPose(time: number, t: number): void;
+  /** 攻撃の t 秒目が 隙か（ひとだまを うすく する） */
+  protected resting(t: number): boolean {
+    return t >= this.restAt;
+  }
+  /** 隙の おわりの 形（歩き出しに まぜる もと） */
+  protected abstract restEndPose(time: number): void;
+  /** fx を 見て 演出を 出す・消す */
+  protected abstract effects(time: number): void;
+
+  /** 合図: 走りの 形から かまえへ。slow = 0.25 秒より あとの 絵の すすみ方 */
+  protected cue(time: number, t: number, slow: number, draw: (animT: number) => void): void {
+    this.locomotion(time, this.runW, this.phase);
+    this.snapshot();
+    draw(Math.min(E.cueEnd - 0.01, t < 0.25 ? t : 0.25 + (t - 0.25) * slow));
+    this.blendFromSnapshot(t / 0.12);
+    this.fx.sparkle = (t / this.hitAt - 0.3) / 0.6;
+  }
+
+  protected pose(p: YokaiPoseInput): void {
+    const dt = Math.max(0, p.time - this.lastTime);
+    this.lastTime = p.time;
+    const fx = this.fx;
+    fx.slash = -1;
+    fx.sparkle = 0;
+    fx.sweat = false;
+    fx.stars = 0;
+    fx.dirt = -1;
+    const t = p.attackT;
+    if (t >= 0) {
+      this.riseT = -1;
+      this.lastAttack = t;
+      this.attackPose(p.time, t);
+    } else {
+      // 隙が おわって 攻撃が 終わった ときだけ 立ち上がりを まぜる（パリィの 取り消しは まぜない）
+      if (this.lastAttack >= this.attackSeconds - 0.05 && p.dieP < 0) this.riseT = 0;
+      this.lastAttack = -1;
+      this.runW += ((p.moving ? 1 : 0) - this.runW) * Math.min(1, dt * 12);
+      this.phase = p.moveT / this.stride;
+      if (this.riseT >= 0) {
+        this.restEndPose(p.time);
+        this.snapshot();
+        this.locomotion(p.time, this.runW, this.phase);
+        this.blendFromSnapshot(smooth(this.riseT / this.riseSeconds));
+        this.riseT += dt;
+        if (this.riseT >= this.riseSeconds) this.riseT = -1;
+      } else this.locomotion(p.time, this.runW, this.phase);
+    }
+    this.effects(p.time);
+    this.fadeFlames(dt, t >= 0 && this.resting(t));
+  }
+
+  /** ひとだま（たいしょう・ヌシ）を 隙の あいだ うすく。消えないように alphaTest も いっしょに さげる */
+  private fadeFlames(dt: number, resting: boolean): void {
+    this.fade = clamp01(this.fade + (resting ? dt : -dt) / FLAME_FADE.seconds);
+    const glow = this.nickGlow;
+    if (!glow) return;
+    const opacity = lerp(1, FLAME_FADE.opacity, this.fade);
+    for (let i = 0; i < glow.children.length; i++) {
+      const mat = glow.children[i]!.userData.mat as THREE.MeshBasicMaterial;
+      mat.opacity = opacity;
+      mat.alphaTest = opacity / 2;
+    }
+  }
+
   protected poseDie(k: number): void {
     this.body.rotation.y = 720 * DEG * k;
   }

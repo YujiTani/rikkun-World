@@ -15,7 +15,7 @@ export const EVERYWHERE_SPAWN: {
   /** 陸の 妖怪が 1 回 出る ごとに 入れかえる 確率（0〜1） */
   chance: 0.1,
   /** 当たった ときの 種類の 重み（出やすさの 倍率 yokaiWeights も かかる） */
-  weights: { noppera_tsurutsuru: 6 },
+  weights: { noppera_tsurutsuru: 6, noppera_kazekiri: 2, noppera_oowaraji: 2 },
   /** くじの 数 r（0 以上 1 未満）が from 以上 to 未満 なら その 種類（0.10 以上 0.20 未満は 雪の 2 人の 分） */
   bands: { ittan_momen: { from: 0.2, to: 0.25 } },
 };

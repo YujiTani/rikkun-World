@@ -152,6 +152,32 @@
         "max": 1
       }
     ],
+    "noppera_kazekiri": [
+      {
+        "chance": 1,
+        "item": "waraji",
+        "max": 1
+      },
+      {
+        "chance": 0.1,
+        "item": "hayate_waraji",
+        "max": 1,
+        "nushiSure": true
+      }
+    ],
+    "noppera_oowaraji": [
+      {
+        "chance": 1,
+        "item": "waraji",
+        "max": 1
+      },
+      {
+        "chance": 0.15,
+        "item": "hayate_waraji",
+        "max": 1,
+        "nushiSure": true
+      }
+    ],
     "noppera_tsurutsuru": [
       {
         "chance": 1,

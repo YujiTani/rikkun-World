@@ -6,6 +6,7 @@ import { YOKAI_STATS } from '../stats';
 import { KIND_TRAITS, isCircler, isSoarer } from '../traits';
 import { syncTransform } from './body';
 import { YokaiCircler } from './circle';
+import { dashCount, dashInfoOf, dashOf, newDash, type DashPosed } from './dash';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DEG, type Ent, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
@@ -31,7 +32,7 @@ interface ChaseDeps {
   rng: Rng;
   /** 回りこみの 右左・角度の 乱数（うろうろの 列を ずらさない） */
   circleRng: Rng;
-  mover: Pick<YokaiMover, 'walk'>;
+  mover: Pick<YokaiMover, 'walk' | 'straight'>;
   fall: Pick<YokaiFall, 'speedOf'>;
 }
 
@@ -82,6 +83,7 @@ export class YokaiChaser {
 
     switch (e.state) {
       case 'attack':
+        if (isCircler(e.kind)) this.circler.attackTick(e, dt, combat.dead());
         return;
       case 'idle':
       case 'wander': {
@@ -335,6 +337,9 @@ export class YokaiChaser {
     e.state = 'attack';
     e.attackSteps = 0;
     if (e.circle) e.circle.attacked = true;
+    const s = dashOf(e.kind);
+    e.dash = s ? newDash(e.kind, s, dashCount(this.d.circleRng, s)) : null;
+    (e.model as Partial<DashPosed>).setDash?.(dashInfoOf(e));
     syncTransform(e);
     e.model.attack();
     this.d.events.emit({ type: 'attackStart', tick: this.d.events.tick(), id: e.id, kind: e.kind });

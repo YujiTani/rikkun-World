@@ -9,7 +9,7 @@
  * 回りこむ 妖怪（traits.circles）。ここに 書くと 型が せばまり、ai/ の switch に case を 書かなくて よく なる。
  * 印（traits.circles）・わざ（circle）との そろいは yokai/traits.test.ts が 確かめる。
  */
-export const CIRCLING_YOKAI_IDS = ['noppera_tsurutsuru'] as const;
+export const CIRCLING_YOKAI_IDS = ['noppera_tsurutsuru', 'noppera_kazekiri', 'noppera_oowaraji'] as const;
 /**
  * 空の 高い 所を 飛ぶ 妖怪（traits.soars。動かすのは ai/soar.ts）。ここに 書くと 型が せばまる（CIRCLING_YOKAI_IDS と 同じ 使い方）。
  */
