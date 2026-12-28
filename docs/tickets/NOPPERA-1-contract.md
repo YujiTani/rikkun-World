@@ -115,3 +115,31 @@
 `content/yokai/noppera3.test.ts`・`yokai/ai/nopperaDash.test.ts`・`yokai/models/noppera3.test.ts`、`ai/nopperaSpawn.test.ts`・`ai/nopperaHayate.test.ts` の 足し。E2E は なし（仕様の E2E は AC29・AC30 だけ）。
 開発で いっしょに 直す（テストが 落ちて 教える）: 実績の ようかいダマの 表・メダルの 絵・`content/__snapshots__/` の 写し（`npx vitest run -u src/content`）。
 
+---
+
+# PR3b: かぜきりの ダッシュ作り直し ＋ プレイヤー共通の ふっとばし（designer 2026-12-28。仕様 1.6 版 §4.4・§4.10、AC10〜12・14・40〜50）
+
+**上の PR3 の かぜきりの 値（motion・`circle.strike`・`attackRangeMin`・コマ・`lastHitBox`）は、この節で 置きかえる。** 名前は 案。tester が テストを 書く ときに 決めて、ここを 直す。
+
+## 数の 置き場（1 か所ずつ。ほかに 書かない）
+| 数 | 置き場 |
+|---|---|
+| ダッシュ | `content/yokai/noppera_kazekiri.ts` の `motion`・`circle` |
+| ふっとばし | `src/combat/config.ts`（怯み・むてきと 同じ 表） |
+
+- `motion`: `hitSeconds 0.35`・`attackSeconds 2.1`（1 回目で 当てた とき。**強さの 式に 使う 長さ**）・`cooldownSeconds 0.5`・`reach 8`・`speed 5.2`。`circle.attackRangeMin 7`。
+- `attackSeconds` を「攻撃の おわり」として 読む 所（形の `common.ts`、朝に 帰る 計算の `spawner.ts`）は、その 攻撃の **じっさいの 長さ**（126〜423 ステップ）を 読むように する。朝の 計算は いちばん 長い 423。
+- `circle.strike`（kind `'dash'`）: ダッシュ 45 ステップ・9 ブロック、回数 1〜3、間 30（うち とびのき 18・5 ブロックまで）、曲がり 30 度/秒、当たり 左右 1.2・前後 1.0（プレイヤーの 中心まで。体の 大きさ・ゆとりを 足さない）、ころがる 27・1 ブロック、隙 180、当てた あと 60、ふっとばす 距離 6。`turnLockStep`・`nushiTurnLockStep` は なくす。
+- ふっとばし: ふっとび 30 ステップ・距離 6 ブロック・上への 初速 7.0・ダウン 48・起き上がり 24・起きた あとの むてき 60・着地できない ときの 上限 180・がけと みなす 深さ 3 段・ダウンしない「とばされにくさ」0.5 以下。
+
+## つなぎ目
+- ダメージを わたす 口に「ふっとばし（向き・距離は 省ける）」を 足す。**1P と 2P が 同じ 部品**（`PlayerCombatImpl`）を 通り、2P の 道（`duo/p2Life.ts`）でも 落とさない。妖怪の id は 見ない。
+- 今の「怯み中」を 見ている 所（ほる・ハンマー・下駄・足音・いす・ふとん・たこ・2P）は、ふっとび〜起き上がりも 同じく 止まる。レジェンダリーの ためだけは、怯みでは 消えず ふっとばしでは 消える。
+- テスト用の 窓口に、今の 区間（なし・ふっとび・落ちる・ダウン・起き上がり）と のこりステップを 出す。妖怪側は、今 何回目の ダッシュか・全部で 何回かを 出す。
+- **形（model）へ 渡す 窓口**: 係（ai）が 毎ステップ、今の 区間（合図・ダッシュ・間・ころがる・隙・当てた あと）、その 区間の 何ステップ目か、何回目の ダッシュか、この 攻撃の おわりの ステップを 渡す。形は `attackSeconds` や 決まった `restAt` から 計算しない（回数と 当たりで 126〜423 に 変わる ため）。`nopperaBase.ts` の 立ち上がり（`riseT`）・`restAt`（ひとだまを うすくする・星）は これを 読む。ひとだまを うすくし 星を 出すのは 隙 180 だけで、当てた あとの 60 では しない。つるつる・大わらじは 今の まま。
+- 羽織（0.5 倍 以下）は ふっとばしの 区間に 入らず、今の 押し（`KNOCKBACK_TICKS` 10）と 怯み・むてきを 使う。距離だけ 6 × 0.3 = 1.8。
+- 回数の 乱数は、出現の 乱数の 列を 使わない。
+
+## 直す テスト
+`yokai/ai/nopperaDash.test.ts` の かぜきりの AC10・11・12・14（大わらじは そのまま）、`content/yokai/noppera3.test.ts`・`yokai/models/noppera3.test.ts`・`yokai/yokai.test.ts` の かぜきりの 行、`content/__snapshots__/`。「歩けば よけられる」の 期待は「歩くと 当たる」に 変わる（オーナーの 指示）。E2E は AC47 の 1 本。
+
