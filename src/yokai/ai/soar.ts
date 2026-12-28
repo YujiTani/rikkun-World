@@ -98,7 +98,7 @@ export class YokaiSoarer {
       e.knockLeft = 0;
       e.knockUpV = 0;
     }
-    (e.model as IttanMomen).setSoar(s.phase, s.step, s.pitch);
+    (e.model as IttanMomen).setSoar(s.phase, s.step, s.pitch, s.side);
   }
 
   private run(e: Ent, s: SoarState): void {
