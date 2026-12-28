@@ -5,6 +5,7 @@ import type {
   Inventory,
   ItemId,
   ItemStack,
+  KnockSpec,
   PlayerCombat,
   PlayerState,
   SpawnPoint,
@@ -23,6 +24,7 @@ import { createRng, type Rng } from '../world/gen/random';
 import { knockbackMulOf } from '../craft/samuraiPower';
 import { centerOfYokai, inPunchFan, wallBetween, type AttackDecision } from './attackFacing';
 import { GHOST_ID_MIN } from './ghostIds';
+import { Knockdown, type KnockPhase } from './knockdown';
 import {
   BODY_HALF,
   BODY_HEIGHT,
@@ -58,6 +60,8 @@ export interface PunchGate {
   blocksInput(): boolean;
   /** HURT-1: 怯み中（やられたのではなく）。ためわざを消さないために DigSystem が見る */
   flinching?(): boolean;
+  /** ふっとび〜起き上がりの あいだ true（レジェンダリーの ためも 消す） */
+  knockedDown?(): boolean;
   /**
    * 毎ステップ呼ぶ。パンチを進める。このステップが「パンチ」なら true（ほらない）。
    * blockDistance: 線がブロックにふれる距離（なければ null）
@@ -122,6 +126,8 @@ export interface CombatDeps {
   takenMul?: () => number;
   /** TOWN-1 1C（1.3）: true の あいだ こうげきで 押されない・はねない（よろずやの 画面を 開いて いる 人は その場に 止まる。ダメージは 外と 同じ） */
   holdStill?: () => boolean;
+  /** NOPPERA-1: true の あいだ ふっとばない（ダメージと 今の 怯みだけ。位置も 変えない。中身は knockStop.noKnockdownOf） */
+  noKnockdown?: () => boolean;
   /** WEAPON-9: true の あいだ 落下ダメージを 出さない（シャイニング中・おわって 着地するまで） */
   noFall?: () => boolean;
   /** WATERFALL-1 版 2: こげた ブロックに ふれて いるか（足もと・体の となり。なければ ふれない） */
@@ -172,6 +178,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   private kbTicks = 0;
   private kbX = 0;
   private kbZ = 0;
+  private readonly knockdown: Knockdown;
   /** 落ちているあいだの いちばん高かった y（地面・水にいるあいだは今の y） */
   private fallPeak = 0;
   private fallPrevY = 0;
@@ -204,6 +211,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.rng = d.rng ?? createRng(31337);
     this.w2 = d.settings ?? createW2Settings();
     this.hpNow = this.config.playerMaxHp;
+    this.knockdown = new Knockdown({ world: d.world, player: d.player, config: this.config });
     this.drops =
       d.drops ??
       new DropField({
@@ -233,18 +241,28 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     return this.invincible;
   }
 
-  /** HURT-1: 怯みののこりステップ（0 なら怯んでいない） */
+  /** HURT-1: 怯みののこりステップ（0 なら怯んでいない）。ふっとび〜起き上がりも 怯みに 数える */
   flinchTicks(): number {
-    return this.flinch;
+    return this.knockdown.active() ? Math.max(1, this.knockdown.left()) : this.flinch;
   }
 
   /** HURT-1: 怯み中か（やられたのとはちがう。ためわざは怯みで消さない） */
   flinching(): boolean {
-    return this.flinch > 0 && !this.isDead;
+    return (this.flinch > 0 || this.knockdown.active()) && !this.isDead;
   }
 
-  damage(amount: number, by: YokaiKind, from: Vec3, kind: DamageKind = 'normal'): boolean {
-    return this.hurt(amount, by, from, false, kind);
+  /** NOPPERA-1: ふっとび〜起き上がりの あいだ */
+  knockedDown(): boolean {
+    return this.knockdown.active() && !this.isDead;
+  }
+
+  /** 今の 区間と のこり ステップ（テストと 形の 窓口） */
+  knockState(): { phase: KnockPhase; left: number } {
+    return { phase: this.knockdown.phase(), left: this.knockdown.left() };
+  }
+
+  damage(amount: number, by: YokaiKind, from: Vec3, kind: DamageKind = 'normal', knock?: KnockSpec): boolean {
+    return this.hurt(amount, by, from, false, kind, knock);
   }
 
   /** M7: 体力を もどす（食べもの）。最大をこえない。やられている間は 0。実際に もどった量を返す */
@@ -275,7 +293,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
       maxHp: this.config.playerMaxHp,
       dead: this.isDead,
       invincibleTicks: this.invincible,
-      flinchTicks: this.flinch,
+      flinchTicks: this.flinchTicks(),
       punching: this.punchTickNow > 0,
       punchTick: this.punchTickNow,
       lastDamageTick: this.lastDamageTick,
@@ -311,7 +329,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   // ---------------------------------------------------------- パンチ（DigSystem から）
 
   blocksInput(): boolean {
-    return this.isDead || this.flinch > 0;
+    return this.isDead || this.flinch > 0 || this.knockdown.active();
   }
 
   placeBlocked(x: number, y: number, z: number): boolean {
@@ -481,6 +499,8 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
         this.kbTicks--;
         this.shove(this.kbX, this.kbZ);
       }
+      if (this.knockdown.update()) this.invincible = cfg.knockInvincibleTicks; // 起きた（おわった）あとの むてき
+      else if (this.knockdown.active()) this.invincible = Math.max(this.invincible, cfg.knockInvincibleTicks);
       this.fallTick();
       this.magmaTick();
       this.scorchTick();
@@ -556,7 +576,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     // 1 ステップで大きく動いたら置き直し（復活・テレポート）。落ちる速さは 1 ステップ 0.5 まで
     if (Math.abs(y - this.fallPrevY) > 1.5) this.fallPeak = y;
     this.fallPrevY = y;
-    if (st.inWater || this.d.noFall?.()) {
+    if (this.knockdown.fallFree(st) || st.inWater || this.d.noFall?.()) {
       this.fallPeak = y;
       return;
     }
@@ -578,7 +598,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
 
   // ---------------------------------------------------------- ダメージ・やられる・復活
 
-  private hurt(amount: number, by: YokaiKind | null, from: Vec3 | null, ignoreInvincible = false, kind: DamageKind = 'normal'): boolean {
+  private hurt(amount: number, by: YokaiKind | null, from: Vec3 | null, ignoreInvincible = false, kind: DamageKind = 'normal', knock?: KnockSpec): boolean {
     if (this.isDead || (this.invincible > 0 && !ignoreInvincible) || !(amount > 0)) return false;
     const cfg = this.config;
     // 防具でふせぐ（M4 §2.7）: 妖怪の攻撃だけ。ふせいだ回も むてき・押されるは ふつうどおり
@@ -602,29 +622,42 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
       if (blocked) ev.blocked = true;
       this.emit(ev);
     }
-    if (from && !(this.d.holdStill?.() ?? false)) {
-      const st = this.d.player.get();
-      let dx = st.position.x - from.x;
-      let dz = st.position.z - from.z;
-      const len = Math.hypot(dx, dz);
-      if (len < 1e-6) {
-        // 真上・真下: プレイヤーの向きと反対へ
-        const yaw = (st.yawDeg * Math.PI) / 180;
-        dx = -Math.sin(yaw);
-        dz = Math.cos(yaw);
-      } else {
-        dx /= len;
-        dz /= len;
-      }
-      this.kbTicks = KNOCKBACK_TICKS;
-      if (cfg.knockbackUp > 0 && st.velocity.y < cfg.knockbackUp) this.d.player.set({ velocity: { x: st.velocity.x, y: cfg.knockbackUp, z: st.velocity.z } });
-      // SAMURAI-1 §4.4: 羽織など 「とばされにくさ」の 防具（横の 距離だけ。上への はねは そのまま）
-      const kb = cfg.knockback * (this.d.armor ? knockbackMulOf(this.d.armor) : 1);
-      this.kbX = (dx * kb) / KNOCKBACK_TICKS;
-      this.kbZ = (dz * kb) / KNOCKBACK_TICKS;
-    }
+    const still = (this.d.holdStill?.() ?? false) || (knock !== undefined && (this.d.noKnockdown?.() ?? false));
+    if (from && !still && this.hpNow > 0) this.push(from, knock);
     if (this.hpNow <= 0) this.die();
     return true;
+  }
+
+  /** こうげきで 押す。knock が あれば ふっとばし（「とばされにくさ」が 大きければ 今の 押し方で みじかく） */
+  private push(from: Vec3, knock?: KnockSpec): void {
+    const cfg = this.config;
+    const st = this.d.player.get();
+    let dx = knock?.dir ? knock.dir.x : st.position.x - from.x;
+    let dz = knock?.dir ? knock.dir.z : st.position.z - from.z;
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) {
+      // 真上・真下: プレイヤーの向きと反対へ
+      const yaw = (st.yawDeg * Math.PI) / 180;
+      dx = -Math.sin(yaw);
+      dz = Math.cos(yaw);
+    } else {
+      dx /= len;
+      dz /= len;
+    }
+    // SAMURAI-1 §4.4: 羽織など 「とばされにくさ」の 防具（横の 距離だけ。上への はねは そのまま）
+    const mul = this.d.armor ? knockbackMulOf(this.d.armor) : 1;
+    if (knock && mul > cfg.knockResistMul) {
+      this.kbTicks = 0;
+      this.flinch = 0;
+      this.invincible = cfg.knockFlyTicks + cfg.knockDownTicks + cfg.knockGetupTicks + cfg.knockInvincibleTicks;
+      this.knockdown.start(dx, dz, (knock.distance ?? cfg.knockDistance) * mul);
+      return;
+    }
+    this.kbTicks = KNOCKBACK_TICKS;
+    if (cfg.knockbackUp > 0 && st.velocity.y < cfg.knockbackUp) this.d.player.set({ velocity: { x: st.velocity.x, y: cfg.knockbackUp, z: st.velocity.z } });
+    const kb = (knock ? (knock.distance ?? cfg.knockDistance) : cfg.knockback) * mul;
+    this.kbX = (dx * kb) / KNOCKBACK_TICKS;
+    this.kbZ = (dz * kb) / KNOCKBACK_TICKS;
   }
 
   private shove(dx: number, dz: number): void {
@@ -642,6 +675,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.hpNow = 0;
     this.punchTickNow = 0;
     this.kbTicks = 0;
+    this.knockdown.clear();
     this.d.closeInventory?.();
     this.d.inventory.returnCursor();
     const pos = this.d.player.get().position;
@@ -675,6 +709,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.hpNow = this.config.playerMaxHp;
     this.invincible = this.config.respawnInvincibleTicks;
     this.flinch = 0;
+    this.knockdown.clear();
     this.sinceDamage = 0;
     this.emit({ type: 'respawn', tick: this.tickCount });
   }

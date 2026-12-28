@@ -2,10 +2,14 @@ import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { Rng } from '../../world/gen/random';
 import { YOKAI_STATS } from '../stats';
 import { CIRCLE_TUNING as T } from './circleTuning';
-import { dashOf, dashSpan } from './dash';
+import { advanceDash, dashOf, type DashState } from './dash';
 import { DEG, type Ent, type YokaiField } from './entity';
 import { angleDiff, yawToward } from './geometry';
+import { SENSE } from './senseTuning';
 import type { YokaiMover } from './mover';
+
+/** 合図・間の ふりむきは ふつうの 向きかえの この 倍の 速さ */
+const AIM_TURN_MUL = 2;
 
 interface CirclerDeps {
   f: YokaiField;
@@ -71,17 +75,56 @@ export class YokaiCircler {
     return this.move(e, dt, dist, speed, ready);
   }
 
-  /** 攻撃中の 1 ステップ（ダッシュの わざだけ 動く）: 向きが 決まるまで プレイヤーを 向く → まっすぐ ダッシュ → ころがる */
-  attackTick(e: Ent, dt: number): void {
+  /**
+   * 攻撃中の 1 ステップ（ダッシュの わざだけ 動く）: 走りながら 合図 → 曲がる ダッシュ → 間（ふりむき・とびのき・ねらう）→ … → ころがる。
+   * down = ねらって いる 人が たおれて いる
+   */
+  attackTick(e: Ent, dt: number, down: boolean): void {
     const s = dashOf(e.kind);
-    if (!s) return;
+    const d = e.dash;
+    if (!s || !d) return;
     const { f, mover } = this.d;
-    const step = e.attackSteps + 1; // この ステップの 番号（attackSteps は このあと ふえる）
-    const { from, dashEnd, rollEnd } = dashSpan(e.kind, s);
-    if (step <= (e.title === 'nushi' ? s.nushiTurnLockStep : s.turnLockStep)) this.d.turn(e, yawToward(f.px - e.x, f.pz - e.z), dt);
-    if (step < from || step > rollEnd) return;
-    const len = step <= dashEnd ? s.distance / s.dashSteps : s.rollDistance / s.rollSteps;
-    mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), len); // 壁・段差・水・深い 落差の 手前は 進まない
+    const dx = f.px - e.x;
+    const dz = f.pz - e.z;
+    const dist = Math.hypot(dx, dz);
+    advanceDash(e.kind, s, d, !down && dist <= SENSE.kinds[e.kind].giveUp);
+    const toward = yawToward(dx, dz);
+    switch (d.part) {
+      case 'cue':
+        this.d.turn(e, toward, dt * AIM_TURN_MUL);
+        mover.walk(e, Math.sin(e.yaw), -Math.cos(e.yaw), YOKAI_STATS[e.kind].speed * dt);
+        break;
+      case 'dash':
+        this.curve(e, d, toward, s.curveDegPerSec * DEG * dt);
+        mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), s.distance / s.dashSteps); // 壁・段差・水・深い 落差の 手前は 進まない
+        break;
+      case 'gap':
+        this.d.turn(e, toward, dt * AIM_TURN_MUL);
+        if (d.step <= s.hopSteps && dist < s.hopDistance && dist > 1e-6) mover.walk(e, -dx / dist, -dz / dist, Math.min(YOKAI_STATS[e.kind].speed * dt, s.hopDistance - dist));
+        break;
+      case 'roll':
+        mover.straight(e, Math.sin(e.yaw), -Math.cos(e.yaw), s.rollDistance / s.rollSteps);
+        break;
+      case 'recover':
+      case 'stop':
+        break;
+      default: {
+        const unreachable: never = d.part;
+        throw new Error(`circle: 知らない 区間 ${String(unreachable)}`);
+      }
+    }
+  }
+
+  /** ダッシュ中の 曲がり: プレイヤーが 真横より 後ろに なったら もう 曲がらない */
+  private curve(e: Ent, d: DashState, toward: number, max: number): void {
+    const { f } = this.d;
+    if (d.passed) return;
+    if (Math.sin(e.yaw) * (f.px - e.x) - Math.cos(e.yaw) * (f.pz - e.z) < 0) {
+      d.passed = true;
+      return;
+    }
+    const diff = angleDiff(e.yaw, toward);
+    e.yaw += Math.max(-max, Math.min(max, diff));
   }
 
   /** 段を うつす */

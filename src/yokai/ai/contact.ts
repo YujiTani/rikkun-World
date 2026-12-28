@@ -1,9 +1,9 @@
-import type { PlayerCombat } from '../../contracts';
+import type { KnockSpec, PlayerCombat } from '../../contracts';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { KIND_TRAITS } from '../traits';
 import { boxesOf, localOverlap, playerBox } from './body';
 import { AI_CONST, type YokaiConfig } from './config';
-import { dashOf, dashSpan } from './dash';
+import { dashOf, markDashHit } from './dash';
 import type { Ent, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { aabbOverlap, obbBounds, toWorldXZ, type Aabb, type OBox } from './geometry';
@@ -88,22 +88,27 @@ export class YokaiContact {
     this.strike(e, wpos, this.overlaps(e, ob));
   }
 
-  /** ダッシュ中（NOPPERA-1 かぜきり）: 体の まわりの 箱に 1 回だけ 当たる。当たらず おわれば はずれの 出来事を 1 回 */
+  /**
+   * ダッシュ中（NOPPERA-1 かぜきり）: 妖怪の 向きで 見た プレイヤーの 中心が 左右・前後の 内なら 当たり。体の 半分や ゆとりは 足さない。
+   * 1 回の ダッシュで 当たりを 見るのは 1 回。当てたら のこりの 連続は 出ない（むてきで 受けなければ よけたのと 同じ）
+   */
   private dashTick(e: Ent): void {
     const s = dashOf(e.kind);
-    if (!s) return;
-    const { from, dashEnd } = dashSpan(e.kind, s);
-    if (e.attackSteps < from || e.attackSteps > dashEnd) return;
-    if (e.attackSteps === from) e.struck = false;
-    if (e.struck) return;
-    aimAt(this.d.f, e);
+    const d = e.dash;
+    if (!s || !d || d.part !== 'dash' || d.struck) return;
+    const { f } = this.d;
+    aimAt(f, e);
     const bs = e.bodyScale;
-    const hy = (YOKAI_DEFS[e.kind].circle!.hitBox.height / 2) * bs;
-    const ob: OBox = { cx: 0, cy: hy, cz: 0, hx: s.halfWidth * bs, hy, hz: s.halfDepth * bs };
-    const hit = this.overlaps(e, ob);
-    if (!hit && e.attackSteps < dashEnd) return;
-    e.struck = hit;
-    this.strike(e, { x: e.x, y: e.y + hy, z: e.z }, hit);
+    const h = YOKAI_DEFS[e.kind].circle!.hitBox.height * bs;
+    const fx = Math.sin(e.yaw);
+    const fz = -Math.cos(e.yaw);
+    const dx = f.px - e.x;
+    const dz = f.pz - e.z;
+    const hit =
+      Math.abs(dx * fx + dz * fz) < s.halfDepth && Math.abs(dz * fx - dx * fz) < s.halfWidth && f.py < e.y + h && f.py + AI_CONST.playerHeight > e.y;
+    if (!hit && d.step < s.dashSteps) return;
+    d.struck = hit;
+    this.strike(e, { x: e.x, y: e.y + h / 2, z: e.z }, hit, { dir: { x: fx, z: fz }, distance: s.knockbackDistance });
   }
 
   /** 箱を ワールドでの 外わくに して、ねらって いる プレイヤーの 体の 箱と 重なるか（当たりの ゆとり つき） */
@@ -115,7 +120,7 @@ export class YokaiContact {
   }
 
   /** 当たりを 見た あと: パリィ・つぶす・出来事・ダメージ */
-  private strike(e: Ent, wpos: { x: number; y: number; z: number }, hit: boolean): void {
+  private strike(e: Ent, wpos: { x: number; y: number; z: number }, hit: boolean, knock?: KnockSpec): void {
     const { f, combat, events } = this.d;
     // WEAPON-5: パリィに 聞く（ろくろくびは 首の頭への 向き、ほかは 妖怪の足もとへの 向き）
     let dmg = e.attack;
@@ -126,10 +131,16 @@ export class YokaiContact {
         this.d.reeler.applyStagger(e.id, 'parry', f.who);
         return;
       }
-      if (v?.result === 'early') dmg = v.amount;
+      if (v?.result === 'early') {
+        dmg = v.amount;
+        knock = undefined; // おしい パリィは ふっとばない
+      }
     }
     if (KIND_TRAITS[e.kind].crushesBlocks) this.d.stone.crush(e);
     events.emit({ type: 'attackHit', tick: events.tick(), id: e.id, kind: e.kind, hitPlayer: hit, position: wpos });
-    if (hit && combat.damage(dmg, e.kind, { x: e.x, y: e.y, z: e.z })) events.cues.hurt.push(e.id);
+    if (hit && combat.damage(dmg, e.kind, { x: e.x, y: e.y, z: e.z }, 'normal', knock)) {
+      events.cues.hurt.push(e.id);
+      markDashHit(e.kind, e.dash);
+    }
   }
 }

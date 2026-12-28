@@ -1,24 +1,19 @@
 import * as THREE from 'three';
 import { DEG, type HitBox } from '../common';
-import { dashOf, dashSpan } from '../ai/dash';
+import { dashOf, type DashInfo, type DashPart } from '../ai/dash';
 import { YOKAI_STATS } from '../stats';
 import { E, Noppera, SKIN, SKIN_SHADE, TAU, fill, kf, lerp, rows, smooth, type Arm, type Limb, type SkinDef } from './nopperaBase';
 import { SlashFx, SparkleFx, StarFx } from './nopperaFx';
 
 /**
  * かぜきりこぞう（長い 足と マフラー・黒い かみ・刀の ような 長い 爪）。見本 v2 の B（オーナー OK）の 形と ポーズの 写し。
- * 攻撃（3.9 秒）: 右手を 引く（合図 0.8）→ ダッシュで ひっかく（0.65）→ とまれずに ころがる（0.45）→ しりもちで 目が まわる（隙 2.0）。
- * 進むのは 係（ai/circle.ts）。ここは その場の 絵だけ。
+ * 攻撃（NOPPERA-1 §4.4）: 走りながら 爪を ふり上げる（合図）→ ダッシュで ひっかく →（間: ふりむき・とびのき → かまえ → ダッシュ）…
+ * → ぜんぶ よけられたら ころがって しりもちで 目が まわる（隙）／当てたら 立ち止まる。
+ * 今の 区間と 進むのは 係（ai/dash.ts・circle.ts）。ここは その場の 絵だけ。区間を 渡されない とき（図鑑など）は 当てた ときの 流れ。
  */
 const ST = YOKAI_STATS.noppera_kazekiri;
 const STRIKE = dashOf('noppera_kazekiri')!;
-const SPAN = dashSpan('noppera_kazekiri', STRIKE);
-/** 区切り（秒）: ダッシュの 始まり・おわり・ころがりの おわり */
-const DASH_AT = (SPAN.from - 1) / 60;
-const ROLL_AT = SPAN.dashEnd / 60;
-const REST_AT = SPAN.rollEnd / 60;
-/** ダッシュの 速さ（ブロック/秒）。爪の 光を すれちがう 時に 出す */
-const DASH_SPEED = (STRIKE.distance * 60) / STRIKE.dashSteps;
+const DASH_SECONDS = STRIKE.dashSteps / 60;
 
 /** 服の 色（色ちがいの 表は content/yokai/noppera_kazekiri.ts） */
 const AI = 0x34407e;
@@ -33,6 +28,9 @@ const MOTION = {
   stride: 0.48, // 走りの 1 まわり
   dashStride: 0.26, // ダッシュ中の 足の 1 まわり
   riseSeconds: 0.3, // 隙の あと 立ち上がる 絵を 歩き出しに まぜる
+  slashAfter: 0.35, // ダッシュが 始まって 爪の 光を 出すまで（すれちがう ころ）
+  hopSeconds: STRIKE.hopSteps / 60, // 間の とびのき
+  stopBlend: 0.2, // 当てた あと 立ち姿に まぜる
 } as const;
 const HEIGHT = 1.8;
 
@@ -65,13 +63,16 @@ const headAt = new THREE.Vector3();
 export class NopperaKazekiri extends Noppera {
   readonly id = 'noppera_kazekiri';
   readonly displayName = 'かぜきりこぞう';
-  readonly attackSeconds = ST.attackSeconds;
+  /** 係が 毎ステップ 渡す 今の 区間（回数と 当たりで 長さが かわる） */
+  private section: DashInfo | null = null;
+  /** さいごに 見た 区間（歩き出しに まぜる 形を えらぶ） */
+  private lastPart: DashPart = 'stop';
   readonly hitAt = ST.hitSeconds;
   readonly moveSpeed = ST.speed;
   protected readonly hipY = 0.62;
   protected readonly stride = MOTION.stride;
   protected readonly riseSeconds = MOTION.riseSeconds;
-  protected readonly restAt = REST_AT;
+  protected readonly restAt = 0; // 使わない（resting で 区間を 見る）
   protected readonly legs: readonly [Limb, Limb];
   protected readonly arms: readonly [Arm, Arm];
   private readonly tails: THREE.Group[] = [];
@@ -143,6 +144,19 @@ export class NopperaKazekiri extends Noppera {
     this.finish();
   }
 
+  get attackSeconds(): number {
+    return this.section ? this.section.end / 60 : ST.attackSeconds;
+  }
+
+  setDash(info: DashInfo | null): void {
+    this.section = info;
+  }
+
+  /** ひとだまを うすくして 星を 出すのは 隙だけ（当てた あとの 1 秒は しない） */
+  protected override resting(): boolean {
+    return this.section?.part === 'recover';
+  }
+
   /** ダッシュ中の 体の 当たり（動くのは 係。当たりは contact.ts が 毎ステップ 見る） */
   protected attackHitBox(): HitBox {
     // ブロック: cy = 当たる 箱の 中心の 高さ（足もとから）・h = 上下の 長さ
@@ -150,34 +164,100 @@ export class NopperaKazekiri extends Noppera {
   }
 
   protected attackPose(time: number, t: number): void {
-    if (t < DASH_AT) {
-      this.cue(time, t, 0.27, (a) => this.swipe(time, a));
-    } else if (t < ROLL_AT) {
-      const u = t - DASH_AT;
-      this.swipe(time, 0.4);
-      this.snapshot();
-      this.dash(time, u / MOTION.dashStride);
-      this.blendFromSnapshot(u / 0.06);
-      // ねらった 人の 横を とおる ころに 光る
-      this.fx.slash = u - Math.hypot(this.aim.x, this.aim.z) / DASH_SPEED + 0.13;
-    } else if (t < REST_AT) {
-      const r = (t - ROLL_AT) / (REST_AT - ROLL_AT);
-      this.dash(time, 0);
-      this.snapshot();
-      this.roll(time, smooth(r));
-      this.blendFromSnapshot(r / 0.15);
+    const d = this.section;
+    // 区間と その 区間の 秒
+    let part: DashPart;
+    let u: number;
+    if (d) {
+      part = d.part;
+      u = d.step / 60;
+    } else if (t < this.hitAt) {
+      part = 'cue';
+      u = t;
+    } else if (t < this.hitAt + DASH_SECONDS) {
+      part = 'dash';
+      u = t - this.hitAt;
     } else {
-      const u = t - REST_AT;
-      this.roll(time, 1);
-      this.snapshot();
-      this.dizzy(time, u);
-      this.blendFromSnapshot(u / 0.12);
-      this.fx.stars = Math.min(1, u / 0.2);
+      part = 'stop';
+      u = t - this.hitAt - DASH_SECONDS;
+    }
+    this.lastPart = part;
+    switch (part) {
+      case 'cue':
+        this.raise(time, u);
+        break;
+      case 'dash':
+        this.swipe(time, 0.4);
+        this.snapshot();
+        this.dash(time, u / MOTION.dashStride);
+        this.blendFromSnapshot(u / 0.06);
+        this.fx.slash = u - MOTION.slashAfter + 0.13;
+        break;
+      case 'gap':
+        this.ready(time, u);
+        break;
+      case 'roll': {
+        const r = u / (STRIKE.rollSteps / 60);
+        this.dash(time, 0);
+        this.snapshot();
+        this.roll(time, smooth(r));
+        this.blendFromSnapshot(r / 0.15);
+        break;
+      }
+      case 'recover':
+        this.roll(time, 1);
+        this.snapshot();
+        this.dizzy(time, u);
+        this.blendFromSnapshot(u / 0.12);
+        this.fx.stars = Math.min(1, u / 0.2);
+        break;
+      case 'stop':
+        this.dash(time, 0);
+        this.snapshot();
+        this.locomotion(time, 0, 0);
+        this.blendFromSnapshot(u / MOTION.stopBlend);
+        break;
+      default: {
+        const unreachable: never = part;
+        throw new Error(`noppera_kazekiri: 知らない 区間 ${String(unreachable)}`);
+      }
     }
   }
 
+  /** 合図: 走りながら 右の 爪を まっすぐ 上へ ふり上げる（影だけで「くるぞ」と 分かる） */
+  private raise(time: number, u: number): void {
+    this.locomotion(time, 1, time / this.stride);
+    this.snapshot();
+    const [left, right] = this.arms;
+    right.arm.rotation.set(172 * DEG, 0, 24 * DEG);
+    right.claws.scale.setScalar(1.7);
+    left.arm.rotation.set(-40 * DEG, 0, -44 * DEG);
+    this.body.rotation.x = -18 * DEG;
+    this.head.rotation.x = 14 * DEG;
+    this.blendFromSnapshot(u / 0.1);
+    this.fx.sparkle = u / this.hitAt;
+  }
+
+  /** 間: ぴょんと 下がりながら ふりむき → ひくく かまえて 爪が「しゃきん」 */
+  private ready(time: number, u: number): void {
+    if (u <= MOTION.hopSeconds) {
+      const k = u / MOTION.hopSeconds;
+      this.locomotion(time, 0, 0);
+      this.body.position.y = 0.22 * Math.sin(Math.PI * k);
+      for (let i = 0; i < this.arms.length; i++) this.arms[i]!.arm.rotation.set(20 * DEG, 0, (i ? 1 : -1) * 70 * DEG);
+      return;
+    }
+    const v = u - MOTION.hopSeconds;
+    this.dash(time, 0);
+    this.snapshot();
+    this.swipe(time, 0.3);
+    this.blendFromSnapshot(v / 0.08);
+    this.fx.sparkle = v / ((STRIKE.gapSteps - STRIKE.hopSteps) / 60);
+  }
+
   protected restEndPose(time: number): void {
-    this.dizzy(time, this.attackSeconds - this.restAt);
+    if (this.lastPart === 'recover') this.dizzy(time, STRIKE.recoverSteps / 60);
+    else this.locomotion(time, 0, 0);
   }
 
   protected effects(time: number): void {

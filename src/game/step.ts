@@ -1,4 +1,6 @@
 // 毎ステップの 本体（main.ts から 移した）。順番は そのまま。まとまりは 最初に 1 回だけ 作る。
+import { KnockFx } from '../fx/knockFx';
+import { createKnockdownWatch, noMoveInputFor } from '../combat/knockStop';
 import { applyTenshiMotion } from '../player/tenshiMove';
 import { isBladeItem } from '../tools/blade/BladeSystem';
 import { isGnomeAxe } from '../dig/gnomeChop';
@@ -61,6 +63,14 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   const buffSrc1 = createBuffSources(w2, () => controller.settings.jumpHeight);
   /** シャイニング中は 手の 物を かえさせない（1P も 2P も 同じ 部品〔selectLock.ts〕） */
   const selLock = createSelectLock();
+  const knockFx = new KnockFx(game.scene, fxSound, () => reducedMotionMq?.matches ?? false);
+  const knockWatch = createKnockdownWatch({
+    knocked: () => combat.knockedDown(),
+    dropCarried: () => {
+      if (animals.carrying() !== null) animals.dropCarried({ ...controller.state.position });
+    },
+    lowerKite: () => gadgets.kite.onHeld(null),
+  });
   /** 畑の 毎ステップの 入力（使いまわす。2P が いる ときだけ 足もとを 入れる。COOP-1 5a） */
   const farmCtx: FarmStepContext = { playerPos: controller.state.position };
   /** 1 人の ときの アクションヒントの ボタンの 絵（パッド・マウス）と 面の 字（ZR・ZL など）。変わった ときと 30 ステップごと（せっていの 割り当てを うつす）だけ 書く */
@@ -114,7 +124,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       controller.motion.leftAims = !['attack', 'whiff'].includes(dig.attackPreview().use);
       controller.motion.stopNow = hm.stopNow;
       // HURT-1: 怯み中は 歩く・走る・ジャンプが きかない
-      controller.motion.noMoveInput = combat.flinchTicks() > 0;
+      controller.motion.noMoveInput = noMoveInputFor(1, combat);
+      knockWatch.step(); // NOPPERA-1: ふっとんだら だっこ・たこを おろす
       // HOUSE-1D: 座って いる 間は 位置・向きを 固定（motion を 書くので 上の 行より あと、controller.update より 前）
       seat.update();
     }
@@ -129,7 +140,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     if (worldReady()) yokaiM.update();
     if (worldReady()) animals.update();
     // WEAPON-9: シャイニング F1〜240 は 持ちかえ・もちもの画面を 出せない
-    selLock.step(legend.locked(), inventory);
+    selLock.step(legend.locked() || combat.knockedDown(), inventory); // ふっとび〜起き上がりは 持ちかえない（NOPPERA-1）
     dig.update();
     // LEGEND-4: 大地のハンマー（体が 動いた あと。押した ステップ = F1。ふるのは 遊べる あいだだけ）
     hammer.update({
@@ -163,6 +174,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       coopMenu.update();
       itadakimasu.update(animals.meatSay());
       { const cues = yokaiM.takeCues(); if (cues) animals.fightCue(cues); }
+      if (yokaiM.takeShines() > 0) playCombat(fxSound, 'orb'); // NOPPERA-1: かぜきりが かまえた「しゃきん」（小さめ。今ある 音）
       deliverAnimalEvents();
       const kitRows = animals.kits();
       const coopRows = animals.coops();
@@ -207,6 +219,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const hammerHeld = held === LEGEND4_ID.daichi_hammer; // LEGEND-4: 手に 持つ 絵は 刀の組の 板に ハンマーの 絵（skin 'hammer'）を 入れて 使う
       const gnomeSwing = isGnomeAxe(held) ? gnomeSpriteBlade(blade.sweep?.()) : null; // LEGEND-4: ノームの斧（刀の 絵の 組に スキン gnome）
       const weapon = bs.item !== null || hammerHeld || gnomeSwing !== null ? 'katana' : isBowItem(held) ? 'bow' : 'none';
+      sprite?.setKnock(knockFx.step(combat.knockState(), st.position));
       sprite?.step({
         position: st.position,
         velocity: st.velocity,

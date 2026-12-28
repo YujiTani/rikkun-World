@@ -558,12 +558,12 @@
       "speed": 1.5
     },
     "noppera_kazekiri": {
-      "attackSeconds": 3.9,
+      "attackSeconds": 2.1,
       "avoidsWater": true,
       "cooldownSeconds": 0.5,
-      "hitSeconds": 0.8,
+      "hitSeconds": 0.35,
       "hp": 10,
-      "reach": 6,
+      "reach": 8,
       "speed": 5.2
     },
     "noppera_oowaraji": {

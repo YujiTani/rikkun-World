@@ -43,7 +43,7 @@ export class DigInput {
     // 同じステップのうちに押してはなす短いタップも拾う（wasPressed）
     const primaryAny = enabled && !carrying && (actions.isHeld('primary') || actions.wasPressed('primary'));
     // HURT-1: 怯み中でも レジェンダリーの ためだけは 消さない（やられたときは 今まで どおり 消える）
-    const legendOn = c.lock.playInputEnabled() && (!c.gate?.blocksInput() || !!c.gate?.flinching?.());
+    const legendOn = c.lock.playInputEnabled() && (!c.gate?.blocksInput() || (!!c.gate?.flinching?.() && !c.gate?.knockedDown?.())); // ふっとばし（NOPPERA-1）では 消える
     const primaryLegend = legendOn && !carrying && (actions.isHeld('primary') || actions.wasPressed('primary'));
     // WEAPON-5: 刀＋Shift は パリィ（押した）か 何も出さない（押しつづけ）。ほる・わざは しない
     const parryM = c.m4.parry;

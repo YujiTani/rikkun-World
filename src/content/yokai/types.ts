@@ -163,23 +163,33 @@ interface SwipeStrike {
   width: number;
 }
 /**
- * dash = まっすぐ ダッシュして すれちがいざまに 当てる（かぜきり）。距離は ブロック・長さは ステップ（1/60 秒）。
- * ダッシュは 合図（motion.hitSeconds）の あとに 始まる。速さ・距離は 二つ名で かわらない。
+ * dash = 走りながら 合図 → 曲がって 追う ダッシュを 1〜countMax 回（かぜきり。NOPPERA-1 §4.4）。距離は ブロック・長さは ステップ（1/60 秒）。
+ * 合図の 長さは motion.hitSeconds。速さ・距離は 二つ名で かわらない。
  */
 interface DashStrike {
   kind: 'dash';
-  /** 当たる 所: 体の 中心から 左右・前後の 半分 */
+  /** 当たる 所: 妖怪の 向きで 見た プレイヤーの 中心まで（左右・前後） */
   halfWidth: number;
   halfDepth: number;
-  /** ダッシュで 進む 距離と 長さ */
+  /** 1 回の ダッシュで 進む 距離と 長さ */
   distance: number;
   dashSteps: number;
-  /** ダッシュの あと ころがる 距離と 長さ（当たりなし） */
+  /** ダッシュの 回数の 上限（1〜これ の くじ） */
+  countMax: number;
+  /** ダッシュと ダッシュの 間（はじめの hopSteps で ふりむき・hopDistance まで とびのく。のこりは 止まって ねらう） */
+  gapSteps: number;
+  hopSteps: number;
+  hopDistance: number;
+  /** ダッシュ中に プレイヤーへ 曲がる 速さ（度/秒） */
+  curveDegPerSec: number;
+  /** ぜんぶ よけられた あと: ころがる 距離と 長さ → 隙 */
   rollDistance: number;
   rollSteps: number;
-  /** 向きが 決まる 攻撃の ステップ（そこまで プレイヤーの ほうを 向く）。ヌシは 早い */
-  turnLockStep: number;
-  nushiTurnLockStep: number;
+  recoverSteps: number;
+  /** 当てた あと 止まる 長さ */
+  hitStopSteps: number;
+  /** 当てた 人を ふっとばす 距離 */
+  knockbackDistance: number;
 }
 
 /**

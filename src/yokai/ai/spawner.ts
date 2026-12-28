@@ -1,3 +1,4 @@
+import { longestAttackSteps } from './dash';
 import type * as THREE from 'three';
 import type { TimeOfDay, VoxelWorld, YokaiKind, YokaiState } from '../../contracts';
 import { COUNTRY_TABLE } from '../../world/gen/countryTable';
@@ -113,7 +114,7 @@ export class YokaiSpawner {
       age: 0,
       cool: 0,
       attackSteps: 0,
-      struck: false,
+      dash: null,
       vy: 0,
       homeY: y,
       wanderLeft: 30 + Math.floor(rng() * 90),
@@ -405,7 +406,7 @@ export class YokaiSpawner {
           e.leaveAt = -2; // 屋根の下の妖怪は残ってよい
           continue;
         }
-        const attackTicks = Math.ceil(YOKAI_STATS[e.kind].attackSeconds * 60);
+        const attackTicks = longestAttackSteps(e.kind) ?? Math.ceil(YOKAI_STATS[e.kind].attackSeconds * 60);
         const room = Math.max(1, config.yokaiLeaveTicks - 66 - attackTicks - 2);
         e.leaveAt = f.steps + Math.floor(rng() * room);
       }

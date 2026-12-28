@@ -8,9 +8,9 @@ export const NOPPERA_KAZEKIRI: YokaiDef = {
   name: 'かぜきりこぞう',
   basis: { target: 2.5, attack: 4, xp: 8 }, // target = 強さ（からかさ = 1）・attack = 体力（ハート半分）・xp = 経験値
   motion: {
-    hitSeconds: 0.8, // 秒: 合図。おわりから ダッシュ
-    attackSeconds: 3.9, // 秒: 合図 0.8 ＋ ダッシュ 0.65 ＋ ころがる 0.45 ＋ 隙 2.0
-    reach: 6, // ブロック: 合図を 始める 距離の 上限
+    hitSeconds: 0.35, // 秒: 走りながらの 合図。おわりから ダッシュ
+    attackSeconds: 2.1, // 秒: 1 回目で 当てた ときの 長さ（合図 ＋ ダッシュ ＋ 止まる 1 秒。強さの 式が 使う。じっさいは 2.1〜7.05 秒）
+    reach: 8, // ブロック: 合図を 始める 距離の 上限
     speed: 5.2, // ブロック/秒: 追う 速さ
     cooldownSeconds: 0.5, // 秒: 隙の あと 次の 攻撃まで
     avoidsWater: true,
@@ -44,17 +44,23 @@ export const NOPPERA_KAZEKIRI: YokaiDef = {
     circles: true,
   },
   circle: {
-    attackRangeMin: 3, // ブロック
+    attackRangeMin: 7, // ブロック
     strike: {
       kind: 'dash',
-      halfWidth: 0.8, // ブロック
-      halfDepth: 0.5, // ブロック
-      distance: 6.5, // ブロック
-      dashSteps: 39, // ステップ（10 ブロック/秒）
+      halfWidth: 1.2, // ブロック: 左右（プレイヤーの 中心まで）
+      halfDepth: 1.0, // ブロック: 前後（同じ）
+      distance: 9, // ブロック: 1 回の ダッシュ
+      dashSteps: 45, // ステップ（12 ブロック/秒）
+      countMax: 3, // 回: 1〜これ
+      gapSteps: 30, // ステップ: ダッシュの 間
+      hopSteps: 18, // ステップ: 間の うち ふりむき・とびのき
+      hopDistance: 5, // ブロック: ここまで はなれる
+      curveDegPerSec: 30, // 度/秒
       rollDistance: 1, // ブロック
       rollSteps: 27, // ステップ
-      turnLockStep: 24, // 攻撃の ステップ
-      nushiTurnLockStep: 18, // 攻撃の ステップ
+      recoverSteps: 180, // ステップ: ぜんぶ よけられた あとの 隙
+      hitStopSteps: 60, // ステップ: 当てた あと
+      knockbackDistance: 6, // ブロック
     },
     hitBox: { halfWidth: 0.4, height: 1.8 }, // ブロック
   },

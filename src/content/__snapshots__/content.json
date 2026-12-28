@@ -11083,12 +11083,12 @@
       ],
       "YOKAI_NAME.noppera_kazekiri": "かぜきりこぞう",
       "YOKAI_STATS.noppera_kazekiri": {
-        "attackSeconds": 3.9,
+        "attackSeconds": 2.1,
         "avoidsWater": true,
         "cooldownSeconds": 0.5,
-        "hitSeconds": 0.8,
+        "hitSeconds": 0.35,
         "hp": 10,
-        "reach": 6,
+        "reach": 8,
         "speed": 5.2
       },
       "countryWeights": {
@@ -11136,39 +11136,39 @@
       },
       "titles": {
         "none": {
-          "attackSeconds": 3.9,
+          "attackSeconds": 2.1,
           "avoidsWater": true,
           "cooldownSeconds": 0.5,
-          "hitSeconds": 0.8,
+          "hitSeconds": 0.35,
           "hp": 10,
-          "reach": 6,
+          "reach": 8,
           "speed": 5.2
         },
         "nushi": {
-          "attackSeconds": 3.9,
+          "attackSeconds": 2.1,
           "avoidsWater": true,
           "cooldownSeconds": 0.5,
-          "hitSeconds": 0.8,
+          "hitSeconds": 0.35,
           "hp": 10,
-          "reach": 6,
+          "reach": 8,
           "speed": 5.2
         },
         "oyabun": {
-          "attackSeconds": 3.9,
+          "attackSeconds": 2.1,
           "avoidsWater": true,
           "cooldownSeconds": 0.5,
-          "hitSeconds": 0.8,
+          "hitSeconds": 0.35,
           "hp": 10,
-          "reach": 6,
+          "reach": 8,
           "speed": 5.2
         },
         "taisho": {
-          "attackSeconds": 3.9,
+          "attackSeconds": 2.1,
           "avoidsWater": true,
           "cooldownSeconds": 0.5,
-          "hitSeconds": 0.8,
+          "hitSeconds": 0.35,
           "hp": 10,
-          "reach": 6,
+          "reach": 8,
           "speed": 5.2
         }
       }

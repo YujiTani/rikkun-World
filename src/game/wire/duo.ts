@@ -1,5 +1,6 @@
 // main.ts の 流れ 9: 2 人で あそぶ（COOP-1 作業 1。docs/design/COOP-1.md）。
 // 作業 3d から: 2 本目の ＋・`duo.join()`・つかう コントローラーは ふつうの URL でも 効く。`?duo=dev` は E2E 用（`duo.place()` と 3a の 口だけ）。
+import { KnockFx } from '../../fx/knockFx';
 import * as THREE from 'three';
 import { BowZoom } from '../../camera/bowZoom';
 import { BODY_CENTER_HEIGHT, DOLL_HIDE_DISTANCE } from '../../camera/config';
@@ -232,6 +233,7 @@ export function wireDuo(deps: WiredLoop) {
   const flashIn = { 1: { thunder: false, rainbow: false }, 2: { thunder: false, rainbow: false } };
   /** 2P の シャイニング中の 手の 物の 固定（1P は createStep の selLock。1P と 同じく dig.update の 前に 呼ぶ） */
   const selLock2 = createSelectLock();
+  const knockFx2 = new KnockFx(game.scene, deps.fxSound, () => deps.reducedMotionMq?.matches ?? false);
 
   const views = new DuoViews({
     game,
@@ -514,6 +516,7 @@ export function wireDuo(deps: WiredLoop) {
       const p2p = shared.p2Parry();
       const doll = p2p ? parryDollOf(p2p.state(), w2) : null;
       body.setParry(doll ? doll.cell : null);
+      body.setKnock(knockFx2.step(play.knockState(), ctl2.state.position)); // NOPPERA-1: ふっとばし
       body.setGlow(doll ? doll.glow : 0);
       body.step(ctl2.state);
       play.step(dt);

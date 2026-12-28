@@ -1,4 +1,5 @@
 // main.ts の 流れ 4: 戦い・道具・レジェンダリー・たんす・作る・農業・掘る。
+import { noKnockdownOf } from '../../combat/knockStop';
 import { withTownTalk } from './townTalkPort';
 import { createTenshiWire } from './tenshiWire';
 import { tenshiNoFall } from '../../player/tenshiMove';
@@ -286,6 +287,7 @@ export function wireFighters(deps: WiredWeapons) {
     config: combatCfg,
     tool: tools,
     armor,
+    noKnockdown: () => noKnockdownOf({ riding: false, onRope: controller.onRope(), hoverY: controller.motion.hoverY, carried: shared.gashaCarried(1) }), // riding = 一反木綿に 乗る 機能が 入るまで false
     holdStill: () => shared.shop.openBy(1), // TOWN-1 1C: よろずやを 開いて いる 間は 押されない（その場に 止まる）
     onPickup: (item, count) => craft.notifyPickup(item, count),
     world,

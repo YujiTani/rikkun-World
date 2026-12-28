@@ -1,3 +1,4 @@
+import type { DashState } from './dash';
 import type { YokaiKind, YokaiState, YokaiTitle } from '../../contracts';
 import type { YokaiBase } from '../common';
 import type { Fireball } from '../models/chochin';
@@ -139,8 +140,8 @@ export interface Ent {
   /** 次の攻撃までのこり */
   cool: number;
   attackSteps: number;
-  /** ダッシュの わざで もう 当てた（1 回の ダッシュで 1 回） */
-  struck: boolean;
+  /** ダッシュの わざ（ai/dash.ts）の 今の 区間。攻撃の はじめに 入る。ほかの 妖怪は null */
+  dash: DashState | null;
   vy: number;
   /** AI を 止めた ちょうちんが 置かれた 高さ（これより 下へは おりない。WEAPON-5 のテスト用） */
   homeY: number;

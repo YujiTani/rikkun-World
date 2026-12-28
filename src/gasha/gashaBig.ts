@@ -336,6 +336,7 @@ export function startGashaBig(deps: GashaBigDeps, first?: { x: number; z: number
   };
 
   const handle: GashaBigHandle = {
+    isRiding: (who) => { const t = personOf(who); return t !== null && isRider(t); },
     tune: (o) => applyTune(o),
     place: (at) => { clearFx(true); eruption.resetBurnt(); place(at); bh.reset(); },
     despawn,

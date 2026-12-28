@@ -329,6 +329,10 @@ export abstract class Noppera extends YokaiBase {
   protected abstract locomotion(time: number, w: number, phase: number): void;
   /** 攻撃の t 秒目の 形（合図 → わざ → 隙）。演出は fx に 書く */
   protected abstract attackPose(time: number, t: number): void;
+  /** 攻撃の t 秒目が 隙か（ひとだまを うすく する） */
+  protected resting(t: number): boolean {
+    return t >= this.restAt;
+  }
   /** 隙の おわりの 形（歩き出しに まぜる もと） */
   protected abstract restEndPose(time: number): void;
   /** fx を 見て 演出を 出す・消す */
@@ -373,7 +377,7 @@ export abstract class Noppera extends YokaiBase {
       } else this.locomotion(p.time, this.runW, this.phase);
     }
     this.effects(p.time);
-    this.fadeFlames(dt, t >= this.restAt);
+    this.fadeFlames(dt, t >= 0 && this.resting(t));
   }
 
   /** ひとだま（たいしょう・ヌシ）を 隙の あいだ うすく。消えないように alphaTest も いっしょに さげる */
