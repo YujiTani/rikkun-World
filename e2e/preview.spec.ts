@@ -39,12 +39,12 @@ test('AC3: かげ・いろ', async ({ page }) => {
   let ys = await page.evaluate(() => window.__preview!.yokai());
   for (const y of ys) expect(y.colors).toEqual(['#000000']);
   expect(await page.evaluate(() => window.__preview!.labels())).toEqual({ names: false, numbers: true });
-  await expect(page.locator('.label.num:visible')).toHaveText(['1', '2', '3', '4', '5', '6', '7']);
+  await expect(page.locator('.label.num:visible')).toHaveText(['1', '2', '3', '4', '5', '6', '7', '8', '9']);
   await expect(page.locator('.label:not(.num):visible')).toHaveCount(0);
   await page.getByRole('button', { name: 'いろ' }).click();
   ys = await page.evaluate(() => window.__preview!.yokai());
   for (const y of ys) expect(y.colors.length).toBeGreaterThan(1);
-  await expect(page.locator('.label:not(.num):visible')).toHaveText(['プレイヤー', 'からかさおばけ', 'ちょうちんおばけ', 'ぬりかべ', 'ろくろくび', 'タコはちまき', 'つるつるこぞう', 'いったんもめん']);
+  await expect(page.locator('.label:not(.num):visible')).toHaveText(['プレイヤー', 'からかさおばけ', 'ちょうちんおばけ', 'ぬりかべ', 'ろくろくび', 'タコはちまき', 'つるつるこぞう', 'かぜきりこぞう', 'おおわらじこぞう', 'いったんもめん']);
 });
 
 test('AC4: 動きのボタン', async ({ page }) => {

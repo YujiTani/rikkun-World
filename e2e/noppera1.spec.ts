@@ -139,7 +139,9 @@ test.describe('NOPPERA-1 かぜきりの ふっとばし', () => {
       const start = pos();
       const hp0 = h.combat.get().hp;
       let hit = false;
+      let beforeHit = pos(); // 当たった ステップで もう ふっとびが 0.2 進むので、その 前の 場所を 見る
       for (let i = 0; i < 1500 && !hit; i++) {
+        beforeHit = pos();
         h.step(1);
         hit = (h.combat.knock?.().phase ?? 'none') === 'fly';
       }
@@ -173,7 +175,7 @@ test.describe('NOPPERA-1 かぜきりの ふっとばし', () => {
       const up = pos();
       h.step(30);
       h.input.release('moveForward');
-      return { id, hit, lost, start: Math.hypot(at.x - start.x, at.z - start.z), flown, rise: maxY - (y + 1), whileDown, walked: Math.hypot(pos().x - up.x, pos().z - up.z), phases };
+      return { id, hit, lost, start: Math.hypot(beforeHit.x - start.x, beforeHit.z - start.z), flown, rise: maxY - (y + 1), whileDown, walked: Math.hypot(pos().x - up.x, pos().z - up.z), phases };
     }, FLOOR);
     expect(r.hit, '当たって ふっとぶ').toBe(true);
     expect(r.lost, '体力が へる').toBeGreaterThan(0);
