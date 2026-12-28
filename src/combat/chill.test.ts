@@ -57,7 +57,7 @@ describe('AC15: 足が おそい', () => {
     expect(r.speed()).toBeCloseTo(4, 1);
     r.step(100);
     r.hit('slow');
-    r.step(5);
+    r.step(30); // 当たった 怯み（24）が 終わって から 助走（走りの 加速が 計測に 入らない ように）
     expect(r.speed(true)).toBeCloseTo(3.36, 1);
   });
   it('のこり 60 で もう 1 回 → 足し算 せず 120 から', () => {

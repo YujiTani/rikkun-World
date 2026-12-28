@@ -103,6 +103,8 @@ function rig(o: RigOptions) {
   const scattered: ItemStack[][] = [];
   const player = { position: { x: CENTER, y: o.feet, z: CENTER } };
   const config = { ...createYokaiConfig(), ...o.config } as YokaiConfig;
+  // YUKI-1: ペアは 1 回で 2 体 出るので、1 回 = 1 体 を 数える この ファイルでは 雪の くじを 外す（出方は yukiSpawn.test.ts）
+  config.yokaiWeights = { ...config.yokaiWeights, yuki_onna: 0, yuki_jijii: 0 };
   const m = new YokaiManager({
     world: o.world,
     time,
