@@ -127,6 +127,17 @@ moves: {
 - 見本の `createYokai('yuki_onna').attack()` は 息: 3.9 秒。当たりは 箱では ない（`yokai.test.ts` の 箱と 段階の 確かめから 外した）。背は 1.6。
 - テストに ない 所（開発で いっしょに）: 霜と「おそい」の アイコンの 画面ごとの 出し分け（AC19 の 後半・AC42）は UI 検査（`e2e/ui-gate.spec.ts` に 場面を 足す）。
 
+## PR3 の 約束（ペア・出方の くじ・ようかいダマ・実績。テストの 準備で 足した）
+- `EVERYWHERE_SPAWN.yuki = { from: 0.1, to: 0.2, pair: 8, onna: 1, jijii: 1 }`（使う ときに 読む。テストが 書きかえる）。`weights` には 入れない。くじの 数 r は `chance` 未満 → のっぺら、つぎに `yuki` の はば、つぎに `bands`。
+- **本の 出現の 乱数の 列**は、ペアでも もとの 1 体と 同じ 数だけ 使う。2 人目・8・1・1・場所の ためしは 雪だけの 別の 列。
+- ペアは 同じ ステップで 雪じじい → 雪女の 順に 出す（`list()`・二つ名の くじも この 順）。
+- `spawnPair(jijii: Vec3, onna: Vec3, opts?: { aiJijii?: boolean; aiOnna?: boolean; title?: YokaiTitle }): { jijii: number; onna: number }`（距離・空き・明るさは 見ない。省くと ai は true）。`window.__rikkun.yokai.spawnPair` も。
+- `placeIceWall(owner: number, protect: Vec3, toward: Vec3): boolean`: テスト用。`protect` の 1.5 前に `toward` の 方へ 壁を 出す（AC20）。出せなければ false。
+- `window.__rikkun.yokai.damage(id, amount, from)`（E2E 用。`YokaiManager.damage`）。
+- `YokaiManagerOptions.onPairDefeat?: (info: { hit1: boolean; hit2: boolean }) => void`: 同じ ペアの 2 人目が たおされた とき 1 回（2 人の どちらも だれかが 1 回以上 当てて いる。`hit1`・`hit2` は 2 体の 合わせ）。`game/wire/creatures.ts` で 実績へ。
+- 実績: series `yuki.pair`・id `yuki.pair.1`・stat `yukiPair`・goal 1・名前に「ゆきの ふたり」。`ACHIEVE_DAMA` にも 入れる。
+- `YUKI_JIJII`・`YUKI_ONNA` に `dama: { min: 3, max: 7 }`。
+- かばうは 雪じじいの ペアの 相手だけ（1 人ずつ 出た 2 体は ペアで ない）。
+
 ## 後の PR で 足す 所
-- PR3: ペアの 相手、かばう（壁の きっかけに 雪女の 分）、のこされた とき（雪じじいが たおれたら 壁が とける AC24）、`EVERYWHERE_SPAWN`、`dama`。
 - PR4: `drops`、ヌシの わざ `bigball`、プレイヤーの 杖の 壁（矢と 体を 通す）。

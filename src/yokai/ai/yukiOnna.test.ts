@@ -12,7 +12,6 @@ import { CENTER, FEET, ONNA, OX, flatWorld, onnaRig, stepUntil, type OnnaMove, t
 const MOVES: OnnaMove[] = ['breath', 'icicle', 'freeze'];
 const table = () => (YOKAI_DEFS[ONNA as YokaiKind].moves as unknown as Record<OnnaMove, { windup: number; active: number; recover: number; hitStep: number }>);
 const flat = (a: Vec3, b: Vec3) => Math.hypot(a.x - b.x, a.z - b.z);
-const at = (dist: number): Vec3 => ({ x: OX + dist, y: FEET, z: CENTER });
 const amounts = (r: OnnaRig) => r.hits.map((h) => [h.amount, h.by, h.effect ?? null]);
 
 describe('AC2: わざごとの ステップ', () => {

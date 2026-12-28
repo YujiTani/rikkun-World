@@ -274,8 +274,14 @@ describe('登録表（妖怪）', () => {
   });
 
   it('どの妖怪も どこかの国で 重み > 0 か、どこの国でも の 表に ある（足し忘れて 一度も 出ない 妖怪を 作らない）', () => {
-    // YUKI-1: 雪の 2 人は PR3 まで 自動で 出さない（PR3 で 「どこの国でも」の 割合を 見る 形に 直す）
-    for (const k of YOKAI_IDS.filter((x) => x !== 'yuki_jijii' && (x as string) !== 'yuki_onna')) {
+    // YUKI-1: 雪の 2 人は「どこの国でも」の 雪の はば（EVERYWHERE_SPAWN.yuki）で 出る
+    const yuki = (EVERYWHERE_SPAWN as unknown as { yuki?: { from: number; to: number } }).yuki;
+    const yukiOn = yuki !== undefined && yuki.to > yuki.from;
+    for (const k of YOKAI_IDS) {
+      if (k === 'yuki_jijii' || (k as string) === 'yuki_onna') {
+        expect(yukiOn, `${k} が どこの国でも に ない`).toBe(true);
+        continue;
+      }
       // MOMEN-1: くじの 数の はば（bands）で 出る 妖怪も ある
       const band = EVERYWHERE_SPAWN.bands[k];
       const everywhere = (EVERYWHERE_SPAWN.weights[k] ?? 0) > 0 || (band !== undefined && band.to > band.from);
