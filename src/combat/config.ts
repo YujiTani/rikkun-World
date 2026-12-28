@@ -3,6 +3,24 @@
  * 名前は仕様の「設定の名前」と同じ（`settings.*` へはつなぎ込みで出す）。
  */
 export interface CombatConfig {
+  /** ふっとばし（NOPPERA-1 §4.10）: ふっとぶ 長さ（ステップ。30 = 0.5 秒） */
+  knockFlyTicks: number;
+  /** ふっとばす 距離（ブロック。わざが 指定しない とき） */
+  knockDistance: number;
+  /** 上への 初速（ブロック/秒。重力 28 で 平らな所は ちょうど knockFlyTicks） */
+  knockUp: number;
+  /** ダウン（ステップ。48 = 0.8 秒） */
+  knockDownTicks: number;
+  /** 起き上がり（ステップ。24 = 0.4 秒） */
+  knockGetupTicks: number;
+  /** 起きた あとの むてき（ステップ。60 = 1 秒） */
+  knockInvincibleTicks: number;
+  /** 着地できない まま おわる 上限（ステップ。当たってから） */
+  knockAirMaxTicks: number;
+  /** ふっとびで 落ちてよい 段の 深さ（段。これより 深い 所の 手前で 横を 止める） */
+  knockCliffDepth: number;
+  /** 「とばされにくさ」の 防具が この 倍率 以下なら ふっとばず ダウンしない（倍） */
+  knockResistMul: number;
   /** パンチが当たるまで（始めたステップを 1 として、このステップ目に当たり判定） */
   punchTicks: number;
   /** とどく距離（目から当たりの箱まで） */
@@ -54,6 +72,15 @@ export const BODY_HALF = 0.3;
 export const BODY_HEIGHT = 1.8;
 
 export const COMBAT_DEFAULTS: Readonly<CombatConfig> = {
+  knockFlyTicks: 30,
+  knockDistance: 6,
+  knockUp: 7,
+  knockDownTicks: 48,
+  knockGetupTicks: 24,
+  knockInvincibleTicks: 60,
+  knockAirMaxTicks: 180,
+  knockCliffDepth: 3,
+  knockResistMul: 0.5,
   punchTicks: 30,
   punchReach: 3.5,
   punchDamage: 1,

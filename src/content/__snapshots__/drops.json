@@ -108,6 +108,13 @@
         "max": 2
       }
     ],
+    "ittan_momen": [
+      {
+        "chance": 0.7,
+        "item": "cloth",
+        "max": 3
+      }
+    ],
     "karakasa": [
       {
         "chance": 0.7,
@@ -143,6 +150,32 @@
         "chance": 0.05,
         "item": "seed_pumpkin",
         "max": 1
+      }
+    ],
+    "noppera_kazekiri": [
+      {
+        "chance": 1,
+        "item": "waraji",
+        "max": 1
+      },
+      {
+        "chance": 0.1,
+        "item": "hayate_waraji",
+        "max": 1,
+        "nushiSure": true
+      }
+    ],
+    "noppera_oowaraji": [
+      {
+        "chance": 1,
+        "item": "waraji",
+        "max": 1
+      },
+      {
+        "chance": 0.15,
+        "item": "hayate_waraji",
+        "max": 1,
+        "nushiSure": true
       }
     ],
     "noppera_tsurutsuru": [

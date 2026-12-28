@@ -1,9 +1,11 @@
 // キャラの板（カメラのほうを向く 1 まいの板）。仕様 §4.3・§4.6・§4.8・§5。
 // 絵は 色番号 1 バイト（R8 のテクスチャ）で持ち、色見本で 色にもどして描く。描画 1 回・三角形 2。
+import { createKnockTilt } from './knockTilt';
+import { FRAG, VERT } from './spriteShaders';
 import * as THREE from 'three';
 import type { Lighting } from '../sky/lighting';
 import { levelToLinear } from '../sky/lighting';
-import { EXTRA_COLORS_MAX, PALETTE_RGB, PALETTE_SLOTS, type PaletteRgb } from './palette';
+import { EXTRA_COLORS_MAX, PALETTE_RGB, type PaletteRgb } from './palette';
 import { MotionMachine, type SpriteMotion, type SpriteScene, type SpriteStepInput, type Want } from './motion';
 import {
   CELL,
@@ -82,6 +84,8 @@ export interface CharSprite {
   /** cam を 渡すと その カメラに 向ける（COOP-1: 区画ごとに 向きを かえる）。無ければ 作ったときの カメラ */
   render(cam?: THREE.Camera): void;
   hurt(): void;
+  /** NOPPERA-1: ふっとばし中の 形（絵を 回す・寝かせる。null で 立ち姿）。render より 前に 毎ステップ 渡す */
+  setKnock(pose: { roll: number; lie: number; lift: number } | null): void;
   /** WEAPON-5: パリィの 絵を 見せる（null で 元に もどす。絵が 読めていなければ そのまま） */
   setParry(cell: ParryCell | null): void;
   /** WEAPON-5: パリィの 絵を 先に 読む（刀を 持ったとき。何度 呼んでもよい） */
@@ -103,41 +107,6 @@ export interface CharSprite {
 export const HURT_STEPS = 12;
 export const HURT_TINT = { r: 1.0, g: 0.6, b: 0.6 } as const;
 export type SpriteStatus = 'none' | 'loading' | 'ready' | 'failed';
-
-const VERT = /* glsl */ `
-varying vec2 vUv;
-#include <fog_pars_vertex>
-void main() {
-  vUv = uv;
-  vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-  gl_Position = projectionMatrix * mvPosition;
-  #include <fog_vertex>
-}`;
-
-const FRAG = /* glsl */ `
-uniform sampler2D uMap;
-uniform vec4 uRect;
-uniform vec4 uCrop;
-uniform vec2 uSize;
-uniform vec3 uPalette[${PALETTE_SLOTS}];
-uniform vec3 uTint;
-uniform float uMix;
-uniform vec3 uMixColor;
-varying vec2 vUv;
-#include <fog_pars_fragment>
-void main() {
-  // コマの中の ドット（整数 0〜255。上から）→ 四角の左上を引いて 切りつめた絵の ドット。整数で 引く
-  // （もとの格子の絵も 同じ計算。四角の外は とうめい）
-  vec2 cp = floor(clamp(vec2(vUv.x, (1.0 - vUv.y)) * 256.0, 0.0, 255.0));
-  vec2 d = cp - floor(uCrop.xy * 256.0 + 0.5);
-  if (d.x < 0.0 || d.y < 0.0 || d.x >= floor(uCrop.z * 256.0 + 0.5) || d.y >= floor(uCrop.w * 256.0 + 0.5)) discard;
-  vec2 t = floor(uRect.xy * uSize + 0.5) + d;
-  float idx = floor(texture2D(uMap, (t + 0.5) / uSize).r * 255.0 + 0.5);
-  if (idx < 0.5) discard;
-  gl_FragColor = vec4(mix(uPalette[int(idx)], uMixColor, uMix) * uTint, 1.0);
-  #include <colorspace_fragment>
-  #include <fog_fragment>
-}`;
 
 /** 影の差し込み（shadowPatch.patchSpriteMaterial）が この絵の シェーダーで 通るかを テストで 見る（#199） */
 export const SPRITE_SHADERS = { vertex: VERT, fragment: FRAG } as const;
@@ -227,6 +196,7 @@ export function createCharSprite(deps: CharSpriteDeps): CharSprite {
     return true;
   };
   parent.add(mesh);
+  const knock = createKnockTilt(mesh);
 
   let modelH = DEFAULT_MODEL_H;
   let centerY = (CENTER * CHAR_HEIGHT) / modelH;
@@ -583,6 +553,7 @@ export function createCharSprite(deps: CharSpriteDeps): CharSprite {
       upDeg = len < 1e-8 ? 0 : Math.acos(Math.min(1, Math.max(-1, tmpY.divideScalar(len).dot(tmpU)))) * RAD;
     }
     mesh.quaternion.copy(tmpPQ).multiply(tmpQ);
+    knock.apply(centerY);
 
     // 絵と色
     const v = view();
@@ -684,6 +655,7 @@ export function createCharSprite(deps: CharSpriteDeps): CharSprite {
     hurt() {
       hurtAge = 0;
     },
+    setKnock: (pose) => knock.set(pose),
     restartMotion() {
       machine.reset();
     },

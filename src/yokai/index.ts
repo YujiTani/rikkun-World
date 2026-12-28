@@ -14,7 +14,7 @@ export { FIREBALL_BOX, FIREBALL_RANGE, FIREBALL_SPEED, Fireball } from './models
 export { Chochin, Karakasa, Nurikabe, Rokurokubi };
 
 /** 見本ページでの並び順（種類は content/yokai/ids.ts の 1 か所。全種類が 1 回ずつ 入っているかは content/yokai/registry.test.ts が 見張る） */
-export const YOKAI_ORDER = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru', 'yuki_jijii'] as const satisfies readonly YokaiKind[];
+export const YOKAI_ORDER = ['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru', 'noppera_kazekiri', 'noppera_oowaraji', 'ittan_momen', 'yuki_jijii'] as const satisfies readonly YokaiKind[];
 /** YokaiKind の 別名 */
 export type YokaiId = YokaiKind;
 

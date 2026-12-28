@@ -3,7 +3,7 @@ import { boxGeo } from '../common';
 import { clamp01, lerp } from './nopperaBase';
 
 /**
- * のっぺら小僧の 演出（ひっかきの 光・合図の キラッ・あせ）。見本 v2 の 写し。
+ * のっぺら小僧の 演出（ひっかきの 光・合図の キラッ・あせ・目が まわる 星・ささった 土）。見本 v2 の 写し。
  * どれも はじめに 作って、出ない 間は 隠す。夜でも 暗くしない（userData.skip）。
  */
 function fxMaterial(p: THREE.MeshBasicMaterialParameters): THREE.MeshBasicMaterial {
@@ -151,6 +151,78 @@ export class SweatFx {
       m.position.set(at.x + sd * s * (0.34 + (0.3 + 0.12 * (i >> 1)) * u), at.y + s * (0.55 * u - 0.9 * u * u + 0.1 * (i >> 1)), at.z);
       m.scale.setScalar(s * (u < 0.8 ? 1 : (1 - u) * 5));
     }
+  }
+
+  dispose(): void {
+    this.mat.dispose();
+  }
+}
+
+/** 星の 形（半径 r の 5 つ星。三角形 8） */
+function starGeo(r: number): THREE.ShapeGeometry {
+  const sh = new THREE.Shape();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
+    const q = i % 2 ? r * 0.45 : r;
+    if (i) sh.lineTo(Math.cos(a) * q, Math.sin(a) * q);
+    else sh.moveTo(Math.cos(a) * q, Math.sin(a) * q);
+  }
+  return new THREE.ShapeGeometry(sh);
+}
+
+/** 目が まわる 星 3 つ（頭の 上を まわる。「動きを へらす」の ときは 止めて 見せる） */
+export class StarFx {
+  readonly group = new THREE.Group();
+  private readonly geo = starGeo(0.15);
+  private readonly mat = fxMaterial({ color: 0xffd92e, side: THREE.DoubleSide });
+  private readonly still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  constructor() {
+    for (let i = 0; i < 3; i++) this.group.add(new THREE.Mesh(this.geo, this.mat));
+    this.group.visible = false;
+  }
+
+  /** k = 出ぐあい 0〜1・t = 時計（秒）・at = 輪の まん中（親から 見た） */
+  update(k: number, t: number, at: THREE.Vector3): void {
+    this.group.visible = k > 0.01;
+    if (!this.group.visible) return;
+    this.group.position.copy(at);
+    for (let i = 0; i < 3; i++) {
+      const s = this.group.children[i]!;
+      const a = Math.PI * 2 * ((this.still ? 0 : t * 0.9) + i / 3);
+      s.position.set(Math.cos(a) * 0.45, 0.05 * Math.sin(a * 2), Math.sin(a) * 0.45);
+      s.scale.setScalar(Math.min(1, k));
+    }
+  }
+
+  dispose(): void {
+    this.geo.dispose();
+    this.mat.dispose();
+  }
+}
+
+/** 爪が ささった 土（もりあがる 土の かたまり 5 こ） */
+export class DirtFx {
+  readonly group = new THREE.Group();
+  private readonly mat = fxMaterial({ color: 0xa8794a });
+
+  constructor() {
+    for (let i = 0; i < 5; i++) {
+      const m = new THREE.Mesh(boxGeo(0.14, 0.1, 0.14), this.mat);
+      const a = (i / 5) * Math.PI * 2;
+      m.position.set(Math.cos(a) * 0.24, 0.04 + 0.02 * (i % 2), Math.sin(a) * 0.18);
+      m.rotation.set(0.3 * (i % 3), a, 0.25 * (i % 2 ? 1 : -1));
+      this.group.add(m);
+    }
+    this.group.visible = false;
+  }
+
+  /** u = ささってからの 秒（負 = 出さない）・at = 爪の 先の 地面（親から 見た） */
+  update(u: number, at: THREE.Vector3): void {
+    this.group.visible = u >= 0;
+    if (u < 0) return;
+    this.group.position.set(at.x, 0, at.z);
+    this.group.scale.setScalar(Math.max(0.01, Math.min(1, u / 0.1)));
   }
 
   dispose(): void {

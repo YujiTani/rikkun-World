@@ -35,6 +35,8 @@ export function createYokaiHook(m: YokaiManager) {
       spawnWeights: (x: number, z: number) => m.spawnWeights(x, z),
       /** NOPPERA-1: 回りこみの 段。回りこまない 妖怪は null */
       circle: (id: number) => m.circleInfo(id),
+      /** MOMEN-1: 空を 飛ぶ 段・ねらい・地面の 影。飛ばない 妖怪は null */
+      soar: (id: number) => m.soarInfo(id),
       /** TAKO-1: すみの けむり（中心・半径・はいてからの 秒）と 画面の 暗さ */
       ink: () => m.inkInfo(),
       /** 線にふれる妖怪（テスト用） */

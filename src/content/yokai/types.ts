@@ -30,6 +30,10 @@ export interface YokaiBasis {
   frontOnly?: boolean;
   /** こわさの式だけで ×2 の とびどうぐ（書かない = false）。projectile と ちがい、当たりは 火の玉に ならない（ゆきじじい） */
   ranged?: boolean;
+  /** 遠くから 飛んできて 当てるか（書かない = false）。こわさの式で ×2（MOMEN-1。projectile の たまは 飛ばさない） */
+  fromFar?: boolean;
+  /** ふだんは 刀が とどかないか（書かない = false）。こわさの式で ×2（MOMEN-1） */
+  outOfReach?: boolean;
 }
 
 /** わざの 3 つの 区間（ステップ。60 = 1 秒）と 当たり・投げる・壁が 出る ステップ */
@@ -128,6 +132,8 @@ export interface YokaiTraits {
   swims?: boolean;
   /** まっすぐ 来ないで まわりを 大きく まわってから とびこむ（NOPPERA-1。ai/circle.ts。数は circleTuning.ts と YokaiDef の circle） */
   circles?: boolean;
+  /** 高い 所を まわって、空から 突進する（MOMEN-1。ai/soar.ts。数は ai/soarTuning.ts） */
+  soars?: boolean;
   /** 夜でも 暗くしない「光る」体の色（もとの色。色ちがいの段階の色は 自動でそろう）（ちょうちんの 胴） */
   glowColors?: readonly number[];
 }
@@ -179,14 +185,50 @@ export interface YokaiSwim {
   dryLeaveSeconds: number;
 }
 
+/** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
+interface SwipeStrike {
+  kind: 'swipe';
+  width: number;
+}
+/**
+ * dash = 走りながら 合図 → 曲がって 追う ダッシュを 1〜countMax 回（かぜきり。NOPPERA-1 §4.4）。距離は ブロック・長さは ステップ（1/60 秒）。
+ * 合図の 長さは motion.hitSeconds。速さ・距離は 二つ名で かわらない。
+ */
+interface DashStrike {
+  kind: 'dash';
+  /** 当たる 所: 妖怪の 向きで 見た プレイヤーの 中心まで（左右・前後） */
+  halfWidth: number;
+  halfDepth: number;
+  /** 1 回の ダッシュで 進む 距離と 長さ */
+  distance: number;
+  dashSteps: number;
+  /** ダッシュの 回数の 上限（1〜これ の くじ） */
+  countMax: number;
+  /** ダッシュと ダッシュの 間（はじめの hopSteps で ふりむき・hopDistance まで とびのく。のこりは 止まって ねらう） */
+  gapSteps: number;
+  hopSteps: number;
+  hopDistance: number;
+  /** ダッシュ中に プレイヤーへ 曲がる 速さ（度/秒） */
+  curveDegPerSec: number;
+  /** ぜんぶ よけられた あと: ころがる 距離と 長さ → 隙 */
+  rollDistance: number;
+  rollSteps: number;
+  recoverSteps: number;
+  /** 当てた あと 止まる 長さ */
+  hitStopSteps: number;
+  /** 当てた 人を ふっとばす 距離 */
+  knockbackDistance: number;
+}
+
 /**
  * 回りこむ 妖怪（traits.circles）の わざの 数。距離は ブロック。
  * 攻撃を 始める 距離と 当たる 前の 長さは motion.reach の 1 か所（ここには 書かない）。
  * かぜきり・大わらじ・ヌシの わざは、strike の しゅるい（kind）を 足して 書く。
  */
 interface YokaiCircle {
-  /** swipe = 前を ひっかく。width = 当たる はば（二つ名の 体の 大きさも かかる） */
-  strike: { kind: 'swipe'; width: number };
+  strike: SwipeStrike | DashStrike;
+  /** 攻撃を 始める 距離の 下限（ブロック。上限は motion.reach）。近すぎる ときは はなれて から 始める（かぜきり） */
+  attackRangeMin?: number;
   /** 体の 当たりの 箱（ブロック）。halfWidth = よこと 前後の 半分・height = 足もとからの 高さ（二つ名の 体の 大きさも かかる） */
   hitBox: { halfWidth: number; height: number };
 }
@@ -232,6 +274,8 @@ export interface YokaiDef {
   swim?: YokaiSwim;
   /** 回りこみの あとの わざの 数（traits.circles の 妖怪だけ） */
   circle?: YokaiCircle;
+  /** 二つ名の 速さの 倍率を 1 に する（書かない = 二つ名の 表の とおり） */
+  titleSpeedFixed?: boolean;
   /** 攻撃力の 上限（体力。M・二つ名・つよさを ぜんぶ かけた あとで 見る）。normal = ふつう〜たいしょう。書かない = stats.ts の ATTACK_CAP */
   attackCap?: { normal: number; nushi: number };
   /** 次の 攻撃まで（ステップ。毎回 この 間の 乱数）。書かない = motion.cooldownSeconds */

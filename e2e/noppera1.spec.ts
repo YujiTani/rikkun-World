@@ -3,7 +3,7 @@ import { aimAtYokaiInWater } from './helpers/aim';
 import { installArena } from './helpers/arena';
 
 /**
- * NOPPERA-1（docs/design/NOPPERA-1.md §6）の E2E: AC29（PR1）と AC30（PR2）の 通し 2 本だけ。
+ * NOPPERA-1（docs/design/NOPPERA-1.md §6）の E2E: AC29（PR1）・AC30（PR2）・AC47（PR3b）の 通し 3 本だけ。
  * 数・動き・くじ・落とし物の 確かめは ユニット（src/yokai/ai/noppera*.test.ts・src/content/yokai/noppera.test.ts。#311）。
  * 窓口（新しい物は `yokai.circle(id)` だけ。docs/tickets/NOPPERA-1-contract.md）。
  */
@@ -122,5 +122,68 @@ test.describe('NOPPERA-1 はやてわらじ', () => {
     expect(plain, 'ふつうに 歩けて いる').toBeGreaterThan(3);
     expect(fast / plain).toBeGreaterThanOrEqual(1.1);
     await expect(page.locator('[data-buff="speed"]')).toHaveCount(1);
+  });
+});
+
+test.describe('NOPPERA-1 かぜきりの ふっとばし', () => {
+  test.setTimeout(120_000);
+  test('AC47: 通し かぜきりの 前で 立ち止まると 当たって ふっとび、ダウンして、起きたあと 歩ける', async ({ page }) => {
+    await open(page);
+    const r = await page.evaluate((y) => {
+      const h = (window as any).__rikkun;
+      // 東に 出して、プレイヤーは 東（yaw 90。前 = +x）を 向く。床の まん中なので、どの 向きに ふっとんでも 床の 中
+      h.player.set({ position: { x: 24.5, y: y + 1, z: 24.5 }, velocity: { x: 0, y: 0, z: 0 }, yaw: 90, pitch: 0 });
+      h.step(2);
+      const id = h.yokai.spawn('noppera_kazekiri', 36.5, y + 1, 24.5, { ai: true, yawDeg: 270 }) as number;
+      const pos = () => ({ ...h.player.get().position });
+      const start = pos();
+      const hp0 = h.combat.get().hp;
+      let hit = false;
+      let beforeHit = pos(); // 当たった ステップで もう ふっとびが 0.2 進むので、その 前の 場所を 見る
+      for (let i = 0; i < 1500 && !hit; i++) {
+        beforeHit = pos();
+        h.step(1);
+        hit = (h.combat.knock?.().phase ?? 'none') === 'fly';
+      }
+      const lost = hp0 - h.combat.get().hp;
+      const at = pos();
+      const phases: string[] = [];
+      let maxY = at.y;
+      const sample = () => {
+        const p = h.combat.knock?.().phase ?? '?';
+        if (phases[phases.length - 1] !== p) phases.push(p);
+        maxY = Math.max(maxY, h.player.get().position.y);
+      };
+      for (let i = 0; i < 30; i++) {
+        h.step(1);
+        sample();
+      }
+      const flown = Math.hypot(pos().x - at.x, pos().z - at.z);
+      // ここから 妖怪を 片づけて（2 回 当てられない）、前へ 歩く キーを 押しっぱなしに する
+      h.yokai.clear();
+      const down = pos();
+      h.input.press('moveForward');
+      for (let i = 0; i < 40; i++) {
+        h.step(1);
+        sample();
+      }
+      const whileDown = Math.hypot(pos().x - down.x, pos().z - down.z);
+      for (let i = 0; i < 50; i++) {
+        h.step(1);
+        sample();
+      }
+      const up = pos();
+      h.step(30);
+      h.input.release('moveForward');
+      return { id, hit, lost, start: Math.hypot(beforeHit.x - start.x, beforeHit.z - start.z), flown, rise: maxY - (y + 1), whileDown, walked: Math.hypot(pos().x - up.x, pos().z - up.z), phases };
+    }, FLOOR);
+    expect(r.hit, '当たって ふっとぶ').toBe(true);
+    expect(r.lost, '体力が へる').toBeGreaterThan(0);
+    expect(r.start, '当たるまで 立ち止まって いる').toBeLessThan(0.1);
+    expect(r.flown, 'ふっとぶ').toBeGreaterThan(5);
+    expect(r.rise).toBeGreaterThan(0.3);
+    expect(r.phases.filter((p) => p !== 'fall')).toEqual(['fly', 'down', 'getup', 'none']);
+    expect(r.whileDown, 'ダウン中は 歩けない').toBeLessThan(0.1);
+    expect(r.walked, '起きたら 歩ける').toBeGreaterThan(1);
   });
 });

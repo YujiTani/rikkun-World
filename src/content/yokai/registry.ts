@@ -1,6 +1,9 @@
 import { CHOCHIN } from './chochin';
+import { ITTAN_MOMEN } from './ittan_momen';
 import { YOKAI_IDS, type YokaiKind } from './ids';
 import { KARAKASA } from './karakasa';
+import { NOPPERA_KAZEKIRI } from './noppera_kazekiri';
+import { NOPPERA_OOWARAJI } from './noppera_oowaraji';
 import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
 import { YUKI_JIJII } from './yuki_jijii';
 import { NURIKABE } from './nurikabe';
@@ -26,6 +29,9 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   rokurokubi: ROKUROKUBI,
   tako_hachimaki: TAKO_HACHIMAKI,
   noppera_tsurutsuru: NOPPERA_TSURUTSURU,
+  noppera_kazekiri: NOPPERA_KAZEKIRI,
+  noppera_oowaraji: NOPPERA_OOWARAJI,
+  ittan_momen: ITTAN_MOMEN,
   yuki_jijii: YUKI_JIJII,
 };
 
@@ -47,7 +53,16 @@ export function yokaiNames(): Record<YokaiKind, string> {
 export function yokaiBasis(): Record<YokaiKind, Required<YokaiBasis>> {
   return mapKinds((k) => {
     const b = YOKAI_DEFS[k].basis;
-    return { target: b.target, attack: b.attack, xp: b.xp, projectile: b.projectile ?? false, frontOnly: b.frontOnly ?? false, ranged: b.ranged ?? false };
+    return {
+      target: b.target,
+      attack: b.attack,
+      xp: b.xp,
+      projectile: b.projectile ?? false,
+      frontOnly: b.frontOnly ?? false,
+      fromFar: b.fromFar ?? false,
+      outOfReach: b.outOfReach ?? false,
+      ranged: b.ranged ?? false,
+    };
   });
 }
 
@@ -106,6 +121,7 @@ export function yokaiTraits(): Record<YokaiKind, Required<YokaiTraits>> {
       longNeck: t.longNeck ?? false,
       swims: t.swims ?? false,
       circles: t.circles ?? false,
+      soars: t.soars ?? false,
       glowColors: t.glowColors ?? [],
     };
   });

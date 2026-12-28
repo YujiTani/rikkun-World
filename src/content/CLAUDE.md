@@ -62,9 +62,16 @@
 
 **回りこむ 妖怪（NOPPERA-1。のっぺら小僧の なかま）**: id は `content/yokai/ids.ts` の `CIRCLING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない）。`<kind>.ts` に `traits.circles: true` と `circle`（`strike` = 攻撃の わざ、`hitBox` = 体の 当たりの 箱。ブロック）を 書く。3 つの そろいは `yokai/traits.test.ts` が 確かめる。攻撃を 始める 距離と 当たる 前の 長さは `motion.reach` の 1 か所。まわり方の 数は `yokai/ai/circleTuning.ts`（3 種 共通）。新しい わざは `types.ts` の `YokaiCircle.strike` に しゅるいを 足す。形の 土台は `yokai/models/nopperaBase.ts`。
 
+**空を 飛ぶ 妖怪（MOMEN-1。一反木綿の なかま）**: 上の 4 か所に 足して、
+1. id は `content/yokai/ids.ts` の `SOARING_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので `boxesOf` の switch に case は いらない）。`<kind>.ts` に `traits.soars: true`（`content/yokai/registry.test.ts` の `traits` の 表にも 1 行）。体当たりを しないなら `traits.contactMul: 0`。動きは `yokai/ai/soar.ts`・飛び方は `soarFlight.ts`、数は `yokai/ai/soarTuning.ts` の `SOAR_TUNING`。
+2. 当たりの 箱: ぶつかる・置けない 範囲は `ai` の `radius`・`height`。見た目が 長い ときは、プレイヤーの 攻撃を 受ける 箱を `soarTuning.ts` の `SOAR_HURT_BOXES` に 足す（`satisfies Record<…>` なので 書き忘れは 型エラー）。
+3. 形の model は `setSoar(phase, step, pitch, turn)` を 持つ（`soar.ts` が 毎ステップ 呼ぶ。見本は `yokai/models/ittan_momen.ts`）。
+4. 出し方: 国の表に 出さない（`country: { base: 0 }`）なら `yokai/everywhere.ts` の `EVERYWHERE_SPAWN.bands` に くじの 数の 帯 `{ from, to }` を 1 件（ほかの 帯・`chance` と 重ねない。空の 下・夜などの 出る 条件は `yokai/ai/spawner.ts` の `skyAt`）。
+5. 強さの 欄（`<kind>.ts`。書かない = なし）: `basis.fromFar`・`basis.outOfReach`（遠くから 来る・手が とどかない。こわさ ×2 ずつ。倍率は `yokai/stats.ts` の `FEAR_RULES`）、`attackCap: { normal, nushi }`（倍率を ぜんぶ かけた あとの 攻撃力の 上限）、`titleSpeedFixed: true`（二つ名でも 速さを かえない）。
+
 **わざの 表を 持つ 妖怪（YUKI-1。ゆきじじい = 見本。杖・雪玉・氷の 壁）**: 上の 4 か所に 加えて、次を 書く。
 1. `<kind>.ts` の `moves`（`staff`・`snowball`・`wall` の 3 つ とも。区間と 当たりの 数は ステップ、距離は ブロック。型は `types.ts` の `YokaiMoves`）。いっしょに `attackCap`（攻撃力の 上限）・`cooldownSteps`（次の 攻撃まで）・`basis.ranged`（こわさの 式で とびどうぐ 扱い。当たりは 火の玉に ならない）も 要れば 書く。`moves` が あると `ai/moves.ts` が わざ えらび・向き・壁の きっかけを 受け持つ（id で 分ける 所は ない）。
-2. `yokai/ai/chase.ts` の switch は ゆきじじいの `case` に 種類を 並べる（近づいて わざを 始める 動きは 共通）。
+2. id は `content/yokai/ids.ts` の `MOVE_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない。近づいて わざを 始める 動きは `chase.ts` の 共通の 枝、体の 当たりは `ai` の `radius`・`height`）。
 3. 形（`yokai/models/<kind>.ts`）は `setMove(name)` を 上書きして、次の `attack()` の 動きを わざごとに 分ける。箱で ない 面の 形は `registerPart` で 登録する（白く 光る・ふちどりは `yokai/focusShell.ts`）。手本は `yuki_jijii.ts`・`yuki_jijiiShape.ts`・`yuki_jijiiPose.ts`。
 4. 氷の 壁の 数（大きさ・寿命・たたく 回数・きっかけ）は `yokai/ai/iceWallTuning.ts` の 1 か所（種類ごとでは なく 共通）。壁に 当たる 道具を 足す ときは `combat/iceWallStrike.ts` を 通す。
 5. 3 つと ちがう わざを 持たせる ときは、`types.ts` の `YokaiMoves`・`ai/moves.ts` の `YokaiMoveName` と その switch（`never` で 書き忘れは 型エラー）を 広げる。

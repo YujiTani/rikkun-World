@@ -2,11 +2,13 @@ import type { VoxelWorld } from '../../contracts';
 import { fallDamage } from '../../combat/config';
 import { bodyInWall } from '../../world/wall';
 import { YOKAI_STATS } from '../stats';
-import { KIND_TRAITS } from '../traits';
+import { isSoarer, KIND_TRAITS } from '../traits';
 import { boxFreeAt } from './body';
+import { canBe } from './soarFlight';
+import { isSliding } from './dash';
 import { swimOf, swimTarget } from './swimTerrain';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
-import { DT, type Ent, type YokaiField } from './entity';
+import { DT, soarPinned, type Ent, type YokaiField } from './entity';
 import { flySurface, groundSupport } from './terrain';
 import { isDeepWater } from '../../world/blocks/water';
 
@@ -32,6 +34,11 @@ export class YokaiMover {
     return 0;
   }
 
+  /** (dirx, dirz) へ まっすぐ distance だけ。ぶつかる ときは ずらさず 動かない（ダッシュ） */
+  straight(e: Ent, dirx: number, dirz: number, distance: number): boolean {
+    return this.place(e, e.x + dirx * distance, e.z + dirz * distance);
+  }
+
   /** (x, z) に動けるなら動く */
   private place(e: Ent, x: number, z: number): boolean {
     const { world, f, config } = this.d;
@@ -44,6 +51,13 @@ export class YokaiMover {
       e.x = x;
       e.z = z;
       e.y = ny;
+      return true;
+    }
+    // 空を 飛ぶ 妖怪（MOMEN-1）は 足もと から 体の 高さ ぜんぶを 見る（低い 所で 押しても ブロックに うまらない）
+    if (isSoarer(e.kind)) {
+      if (!canBe(world, e, x, e.y, z)) return false;
+      e.x = x;
+      e.z = z;
       return true;
     }
     if (ai.flies) {
@@ -121,7 +135,7 @@ export class YokaiMover {
           dz /= d;
         }
         const push = Math.min(0.05, (min - d) / 2);
-        if (b.state !== 'attack' && !b.stag) this.walk(b, dx, dz, push);
+        if (b.state !== 'attack' && !b.stag && !soarPinned(b)) this.walk(b, dx, dz, push);
         if (a.state !== 'attack' && !a.stag) this.walk(a, -dx, -dz, push);
       }
       this.pushFromPlayer(a, ra, f.p1);
@@ -135,7 +149,7 @@ export class YokaiMover {
     const dz = a.z - p.z;
     const d = Math.hypot(dx, dz);
     const min = ra + AI_CONST.playerWidth / 2;
-    if (!a.stag && d < min && p.y < a.y + a.dims.height && p.y + AI_CONST.playerHeight > a.y + (KIND_AI[a.kind].flies ? 0.5 : 0)) {
+    if (!a.stag && !soarPinned(a) && !isSliding(a) && d < min && p.y < a.y + a.dims.height && p.y + AI_CONST.playerHeight > a.y + (KIND_AI[a.kind].flies ? 0.5 : 0)) {
       const ux = d < 1e-6 ? 1 : dx / d;
       const uz = d < 1e-6 ? 0 : dz / d;
       this.walk(a, ux, uz, Math.min(0.08, min - d));

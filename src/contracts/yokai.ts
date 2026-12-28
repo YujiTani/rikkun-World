@@ -139,6 +139,12 @@ export type CombatEvent =
   | { type: 'respawn'; tick: number }
   | { type: 'pickup'; tick: number; bagId: number; /** 1.6〔1F〕: ようかいダマ（さいふへ）を ひろった（「ぶくろを とりもどした」には 数えない。音は 同じ） */ wallet?: true };
 
+/** ふっとばし（NOPPERA-1 §4.10）の 指定。向き（水平）と 距離（ブロック）は 省ける（省くと 当てた 相手から 遠い方へ 6） */
+export interface KnockSpec {
+  dir?: { x: number; z: number };
+  distance?: number;
+}
+
 /** プレイヤーの体力と戦い。担当 C が `src/combat/` で実装する */
 export interface PlayerCombat {
   hp(): number;
@@ -147,7 +153,8 @@ export interface PlayerCombat {
   /** むてきのこりステップ */
   invincibleTicks(): number;
   /** 妖怪の攻撃が当たった。むてきなどで受けなかったら false */
-  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind): boolean;
+  /** knock を 渡すと ふっとばす（渡さなければ 今の 怯み） */
+  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind, knock?: KnockSpec): boolean;
   /** M7: 体力を もどす（ハート半分 = 1）。最大をこえない。やられている間は 0。実際に もどった量を返す */
   heal(amount: number): number;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */

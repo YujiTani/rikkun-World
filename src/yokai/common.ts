@@ -96,7 +96,7 @@ export function makeBlinkRows(
 
 /** 箱の形は大きさごとに使いまわす */
 /** ねらわれたときの ふちどり: 黄色（--rk-accent に近い）・裏面だけ・ライトなし・点滅なし */
-const FOCUS_MAT = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.BackSide, fog: false });
+export const FOCUS_MAT = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.BackSide, fog: false });
 /** 箱で ない 形の ふちどり（focusShell.ts） */
 const FOCUS_SHELL_MAT = shellMaterial(FOCUS_MAT);
 const FOCUS_TMP = new THREE.Vector3();
@@ -126,6 +126,8 @@ interface Part {
   normal: THREE.Material | THREE.Material[];
   /** 見えている色（ふつうのとき）。テクスチャつきは代表色 */
   baseColor: number;
+  /** 箱で ない 形で、ふちどりを 面の 向きに 作る（registerPart。addPart の 形は 作らない） */
+  shell?: boolean;
 }
 
 export interface YokaiSize {
@@ -227,6 +229,8 @@ export abstract class YokaiBase {
   private readonly flatMat = new THREE.MeshBasicMaterial({ color: 0x000000 });
   private readonly focusHulls: { hull: THREE.Mesh; src: THREE.Mesh; w: number; h: number; d: number }[] = [];
   private _focused = false;
+  /** 箱で ない 形（曲がる 布）の ふちどり。build(太さ) で 今の 形に 合わせて 作る */
+  protected extraHull: { mesh: THREE.Mesh; build: (width: number) => void } | null = null;
   private silhouetteOn = false;
   private flashOn = false;
 
@@ -267,6 +271,7 @@ export abstract class YokaiBase {
       const q = g.parameters;
       // 箱で ない 形（registerPart）は 面の 向きに そって ふくらませる（focusShell.ts）
       if (!q) {
+        if (!p.shell) continue; // addPart の 形は 自分で ふちどりを 持つ（一反木綿の 布）
         const shell = new THREE.Mesh(shellGeometry(g), FOCUS_SHELL_MAT);
         shell.visible = false;
         shell.userData.focusHull = true;
@@ -289,6 +294,10 @@ export abstract class YokaiBase {
     if (on === this._focused) return;
     this._focused = on;
     for (const e of this.focusHulls) e.hull.visible = on;
+    if (this.extraHull) {
+      this.extraHull.mesh.visible = on;
+      if (on) this.extraHull.build(FOCUS_MIN_W);
+    }
   }
 
   focused(): boolean {
@@ -297,13 +306,14 @@ export abstract class YokaiBase {
 
   /** ふちどりの複製の数（描画回数の増え分。ねらわれている間だけ） */
   focusHullCount(): number {
-    return this.focusHulls.length;
+    return this.focusHulls.length + (this.extraHull ? 1 : 0);
   }
 
   /** ねらわれている間、毎ステップ: 見る人からの距離 dist に合わせて ふちの太さを決める（画面での太さが ほぼ一定） */
   updateFocus(dist: number): void {
     if (!this._focused) return;
     const wd = Math.min(FOCUS_MAX_W, Math.max(FOCUS_MIN_W, dist * FOCUS_PER_DIST));
+    this.extraHull?.build(wd);
     for (const e of this.focusHulls) {
       e.src.getWorldScale(FOCUS_TMP);
       const scale = Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
@@ -322,7 +332,7 @@ export abstract class YokaiBase {
     return null;
   }
   private nickMarks: NickMarks | null = null;
-  private nickGlow: THREE.Group | null = null;
+  protected nickGlow: THREE.Group | null = null;
   nickTitle: YokaiTitle = 'none';
 
   /** 二つ名に合わせて 印（たいしょう = はちまき、ヌシ = かんむり）と 光（ヌシ）を つけかえる */
@@ -405,7 +415,13 @@ export abstract class YokaiBase {
 
   /** 箱では ない 形の 部品を 登録する（白く 光る・かげ絵・ふちどりの 対象。材料の dispose も ここから） */
   protected registerPart(mesh: THREE.Mesh, material: THREE.Material, baseColor: number): void {
-    this.parts.push({ mesh, normal: material, baseColor });
+    this.parts.push({ mesh, normal: material, baseColor, shell: true });
+  }
+
+  /** 箱で ない 部品（形は 呼ぶ 側の 物）。白く光る・かげ の 差しかえは 箱と 同じ */
+  protected addPart(parent: THREE.Object3D, mesh: THREE.Mesh, baseColor: number): void {
+    parent.add(mesh);
+    this.parts.push({ mesh, normal: mesh.material, baseColor });
   }
 
   /** 顔の板（おく 0.02）。開いた目と閉じた目（と、あれば怖い顔）のドット絵を受け取る */

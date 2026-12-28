@@ -105,6 +105,8 @@ export interface GashaBigDeps {
 }
 
 export interface GashaBigHandle {
+  /** その人が 体の 上に 乗って いるか（NOPPERA-1: 乗って いる 間は ふっとばない） */
+  isRiding(who: 1 | 2): boolean;
   tune(o: unknown): void;
   /** 作りなおして 置く（体力も もどる）。引数なしは プレイヤーの 前 T.place.distance。`{ x, z, yawDeg }` を 渡すと その 場所（体の 中心の 地面の 位置）・向き（度。`info().yawDeg` と おなじ。省くと プレイヤーの 方を 向く）に 置く。ふだんの ゲームは こちら（release.ts） */
   place(at?: { x: number; z: number; yawDeg?: number }): void;

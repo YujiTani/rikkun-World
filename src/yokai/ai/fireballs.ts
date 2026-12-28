@@ -3,7 +3,7 @@ import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { PlayerCombat, Vec3, VoxelWorld, W2Settings, YokaiState } from '../../contracts';
 import type { Chochin, Fireball } from '../models/chochin';
 import { Snowball, SnowSplashes } from '../models/yukiFx';
-import { boxesOf, playerBox } from './body';
+import { hurtBoxesOf, playerBox } from './body';
 import { AI_CONST } from './config';
 import type { Ent, LiveFireball, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
@@ -244,7 +244,7 @@ export class YokaiFireballs {
   private reflectedHit(f: LiveFireball, fbBox: Aabb): boolean {
     for (const e of this.d.f.ents) {
       if (e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.remove) continue;
-      for (const b of boxesOf(e, this.boxList)) {
+      for (const b of hurtBoxesOf(e, this.boxList)) {
         if (!aabbOverlap(obbBounds(b, e.x, e.y, e.z, e.yaw, tmpBox), fbBox)) continue;
         const p = f.fb.position;
         const amount = f.damage * this.d.settings.reflectFireball.damageMul;

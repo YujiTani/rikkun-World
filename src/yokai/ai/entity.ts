@@ -1,4 +1,5 @@
 import type * as THREE from 'three';
+import type { DashState } from './dash';
 import type { ProjectileShot, YokaiKind, YokaiState, YokaiTitle } from '../../contracts';
 import type { YokaiBase } from '../common';
 import type { KindAi } from './config';
@@ -38,6 +39,12 @@ export interface SwimState {
   fleeZ: number;
 }
 
+/** 空を 飛ぶ 妖怪の 合図〜行きすぎ（体を 押されない。影 = 当たる 所が ずれないように） */
+export function soarPinned(e: { soar: SoarState | null }): boolean {
+  const p = e.soar?.phase;
+  return p === 'windup' || p === 'dive' || p === 'overshoot';
+}
+
 /** 回りこみの 段: 近づく・まわる・とびこむ・はなれる・まっすぐ（まわれない とき） */
 export type CirclePhase = 'approach' | 'circle' | 'pounce' | 'leave' | 'straight';
 
@@ -65,8 +72,53 @@ interface CircleState {
   /** あきらめる 数え始めと、最後に 動いた ステップ（YokaiField.steps） */
   giveFrom: number;
   lastStep: number;
+  /** 近すぎて はなれようと して、はなれられなかった 長さ（ステップ） */
+  backStuck: number;
   /** この ステップまで プレイヤーに 気づかない */
   ignoreUntil: number;
+}
+
+/** 空を 飛ぶ 妖怪の 段（MOMEN-1）。idle = 気づく 前と 忘れた あと。fall = 壁・屋根・パリィで 落ちる */
+export type SoarPhase = 'idle' | 'circle' | 'windup' | 'dive' | 'overshoot' | 'fall' | 'recover' | 'rise';
+
+/**
+ * 空を 飛ぶ 妖怪（traits.soars）の 1 体ぶんの 状態（ai/soar.ts が 読み書きする）。時間は ステップ、数は ai/soarTuning.ts。
+ */
+export interface SoarState {
+  phase: SoarPhase;
+  /** その 段の 何ステップ目か（段に 入った ステップが 0） */
+  step: number;
+  /** 攻撃を 始められない まま の ステップ（giveUpSteps で 去る） */
+  wait: number;
+  /** 輪の 上に つづけて いる ステップ */
+  ring: number;
+  /** まわる 向き（circle.ts と 同じ）と、つぎに 反対に できるまで */
+  side: 1 | -1;
+  flipCool: number;
+  /** 決まった ねらい（むね） */
+  aimX: number;
+  aimY: number;
+  aimZ: number;
+  /** 突進の 向き（単位ベクトル）と のこりの 長さ */
+  dirX: number;
+  dirY: number;
+  dirZ: number;
+  remain: number;
+  /** 地面の 影（= 当たる 所）。中心・高さ・向き（ラジアン）・長さ・はば */
+  shadowX: number;
+  shadowY: number;
+  shadowZ: number;
+  shadowYaw: number;
+  shadowLength: number;
+  shadowWidth: number;
+  /** この 突進で もう 当たったか・出来事を 配ったか */
+  struck: boolean;
+  /** パリィ・よろけで 落ちて いる（隙は 足さない） */
+  parried: boolean;
+  /** 落ちる 速さ（ブロック/秒） */
+  fallSpeed: number;
+  /** 見た目の 上下の かたむき（ラジアン。突進の とき 頭を 下げる） */
+  pitch: number;
 }
 
 /**
@@ -89,6 +141,8 @@ export interface Ent {
   /** 次の攻撃までのこり */
   cool: number;
   attackSteps: number;
+  /** ダッシュの わざ（ai/dash.ts）の 今の 区間。攻撃の はじめに 入る。ほかの 妖怪は null */
+  dash: DashState | null;
   vy: number;
   /** AI を 止めた ちょうちんが 置かれた 高さ（これより 下へは おりない。WEAPON-5 のテスト用） */
   homeY: number;
@@ -158,6 +212,8 @@ export interface Ent {
   hurtBy: 0 | 1 | 2;
   /** NOPPERA-1: 回りこむ 妖怪（traits.circles）が 追いかけ始めたら 入る。ほかは null */
   circle: CircleState | null;
+  /** MOMEN-1: 空を 飛ぶ 妖怪（traits.soars）だけ 動き始めたら 入る。ほかは null */
+  soar: SoarState | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
   auto: boolean;
   /** MINE-1A §4.3: 出た とき、または 最後に プレイヤーを 見つけて いた ステップ（YokaiField.steps）。ここから yokaiForgetSteps たつと 去る */

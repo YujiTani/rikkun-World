@@ -2,6 +2,7 @@ import { lookDirection } from '../../dig/raycast';
 // main.ts の 流れ 9 の つづき: 2P の あそび（COOP-1 作業 3a。docs/design/COOP-1.md §2.5・§2.6・§9.5）。
 // 2P の ほる・おく・こうげき・ハート・たおれて もどる・けいけんち。歩く・カメラ・えらびは wire/duo.ts。
 // 2P が 参加する たびに 一式を 作り、やめる たびに 片づける（倒れたまま やめても 次は 元気）。
+import { createKnockdownWatch, noKnockdownOf, noMoveInputFor } from '../../combat/knockStop';
 import { withTownTalk } from './townTalkPort';
 import { createTenshiWire, type TenshiWire } from './tenshiWire';
 import { applyTenshiMotion, tenshiNoFall } from '../../player/tenshiMove';
@@ -114,6 +115,7 @@ export interface DuoPlayCtx {
 /** 参加の あいだ だけ ある 一式 */
 interface Live {
   combat: PlayerCombatT;
+  knockWatch: { step(): void };
   life: P2Life;
   dig: DigSystemImpl;
   fx: DigFx;
@@ -261,6 +263,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       player: { get: () => ctl.state, set: (v) => ctl.set(v) },
       inventory: p2.inventory,
       armor: p2.armor, // 2P の そうび（ふせぐ・こわれる・羽織・袋。1P と 同じ 部品）
+      noKnockdown: () => noKnockdownOf({ riding: false, onRope: ctl.onRope(), hoverY: ctl.motion.hoverY, carried: shared.gashaCarried(2) }),
       holdStill: () => shared.shop.openBy(2), // TOWN-1 1C: よろずやを 開いて いる 間は 押されない（その場に 止まる）
       yokai: yokai2,
       spawn: () => ({ ...c.joinSpot(), yawDeg: controller.state.yawDeg, pitchDeg: 0 }),
@@ -440,7 +443,14 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       shake: (a) => { if (FX_SETTINGS.fxShake) shared.duoCamFx(2).addTrauma(a); },
       shakeTo: (l) => { const fx = shared.duoCamFx(2), d = l - fx.trauma(); if (d > 0 && FX_SETTINGS.fxShake) fx.addTrauma(d); },
     };
-    return { combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets };
+    const knockWatch = createKnockdownWatch({
+      knocked: () => combat.knockedDown(),
+      dropCarried: () => {
+        if (animals.carrying(2) !== null) animals.dropCarried({ ...ctl.state.position }, 2);
+      },
+      lowerKite: () => gadgets.kite.onHeld(null),
+    });
+    return { knockWatch, combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets };
   }
 
   /** 2P の 足音。1P の step.ts と 同じ 決まり: 遊び画面が 開いて いない・やられて いない・ひるんで いない ときだけ 歩く */
@@ -474,6 +484,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul; // 風神剣・はやてわらじの 速さも
     m.jumpLocked = p2JumpLocked(pm.jumpLocked, lm.jumpLocked, hm.jumpLocked, wm.jumpLocked) || bm.jumpLocked;
     m.noRun = lm.noRun || hm.noRun; m.hoverY = lm.hoverY ?? hm.hoverY; m.stopNow = hm.stopNow;
+    m.noMoveInput = noMoveInputFor(2, l.combat); // NOPPERA-1: ふっとび〜起き上がり
     m.faceDeg = pm.jumpLocked || hm.jumpLocked ? c.ctl2().state.yawDeg : (lm.faceDeg ?? null); // パリィの あいだは 今 向いている 方を向く。わざの あいだは わざの 向き
     applyTenshiMotion(m, p2.inventory.held()?.item ?? null); // LEGEND-4: 2P の 天使の弓（のこりは 2P の 体に 1 つ）
   }
@@ -539,6 +550,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     // COOP-1 4d-1: 2P の パリィの 絵・音・火花・青白い 光（1P の step.ts と 同じ 決まり。入力は 妖怪の 更新の 前に preYokai が 入れた）
     stepParry(l);
     l.life.step();
+    l.knockWatch.step();
     // 2P の 音（1P と 同じ 音・同じ 大きさ。距離で 小さく しない。COOP-1 3c）。出来事は 毎ステップ 取り出す（たまり続けない ように）
     const combatEvents = l.combat.drainEvents();
     l.sounds.combat(combatEvents);
@@ -710,7 +722,9 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     step,
     /** 倒れている あいだ true（2P の 入力を ぜんぶ はなす） */
     down: (): boolean => live?.life.down ?? false,
-    legendLocked: (): boolean => live?.legend.p2.locked() ?? false, // 4d-2: シャイニング中 true（2P の もちもの画面・持ちかえの 止め）
+    /** NOPPERA-1: 2P の ふっとばしの 区間（2P が いなければ なし） */
+    knockState: () => live?.combat.knockState() ?? { phase: 'none' as const, left: 0 },
+    legendLocked: (): boolean => (live?.legend.p2.locked() ?? false) || (live?.combat.knockedDown() ?? false), // 4d-2: シャイニング中 true（2P の もちもの画面・持ちかえの 止め）
     mayOpenInv, // 2P が もちもの画面を 開いて よいか（Y の 開き口。AC105）
     stepLegend: (): void => live?.legend.step(), // 2P の わざ: 毎ステップ 1 回。パリィの よせの あとに 呼ぶ（わざが 勝つ）
     stepLegendFx: (): void => live?.legend.stepFx(), // 2P の わざの 絵と うすい 光の もと: 2P の カメラを 決めた あとに 1 回

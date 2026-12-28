@@ -45,7 +45,10 @@
   },
   "ATTACK_DAMAGE": {
     "chochin": 2,
+    "ittan_momen": 4,
     "karakasa": 2,
+    "noppera_kazekiri": 4,
+    "noppera_oowaraji": 2,
     "noppera_tsurutsuru": 2,
     "nurikabe": 16,
     "rokurokubi": 2,
@@ -59,7 +62,10 @@
       "name": "はじまりの <ruby>原<rt>はら</rt></ruby>っぱ",
       "yokai": {
         "chochin": 25,
+        "ittan_momen": 0,
         "karakasa": 30,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 20,
         "rokurokubi": 25,
@@ -74,7 +80,10 @@
       "name": "<ruby>森<rt>もり</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 40,
@@ -89,7 +98,10 @@
       "name": "<ruby>大<rt>おお</rt></ruby>きな <ruby>木<rt>き</rt></ruby>の <ruby>森<rt>もり</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 40,
@@ -104,7 +116,10 @@
       "name": "<ruby>花畑<rt>はなばたけ</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -119,7 +134,10 @@
       "name": "<ruby>砂浜<rt>すなはま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -134,7 +152,10 @@
       "name": "すすきの <ruby>原<rt>はら</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -149,7 +170,10 @@
       "name": "<ruby>竹<rt>たけ</rt></ruby>やぶ",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -164,7 +188,10 @@
       "name": "かっぱの <ruby>沼<rt>ぬま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 45,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -179,7 +206,10 @@
       "name": "<ruby>岩山<rt>いわやま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
@@ -194,7 +224,10 @@
       "name": "<ruby>天狗<rt>てんぐ</rt></ruby>の <ruby>山<rt>やま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
@@ -209,7 +242,10 @@
       "name": "<ruby>紅葉山<rt>もみじやま</rt></ruby>",
       "yokai": {
         "chochin": 40,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 15,
         "rokurokubi": 20,
@@ -224,7 +260,10 @@
       "name": "<ruby>雪山<rt>ゆきやま</rt></ruby>",
       "yokai": {
         "chochin": 20,
+        "ittan_momen": 0,
         "karakasa": 25,
+        "noppera_kazekiri": 0,
+        "noppera_oowaraji": 0,
         "noppera_tsurutsuru": 0,
         "nurikabe": 35,
         "rokurokubi": 20,
@@ -244,6 +283,15 @@
       "stepUp": 0,
       "turnDegPerSec": 180
     },
+    "ittan_momen": {
+      "eyeHeight": 0.8,
+      "flies": true,
+      "height": 1,
+      "marksHeight": 1.9,
+      "radius": 0.5,
+      "stepUp": 0,
+      "turnDegPerSec": 180
+    },
     "karakasa": {
       "eyeHeight": 1.1,
       "flies": false,
@@ -251,6 +299,24 @@
       "marksHeight": 2.1,
       "radius": 0.6,
       "stepUp": 2,
+      "turnDegPerSec": 360
+    },
+    "noppera_kazekiri": {
+      "eyeHeight": 1.4,
+      "flies": false,
+      "height": 1.8,
+      "marksHeight": 2.3,
+      "radius": 0.4,
+      "stepUp": 1,
+      "turnDegPerSec": 360
+    },
+    "noppera_oowaraji": {
+      "eyeHeight": 1.2,
+      "flies": false,
+      "height": 1.6,
+      "marksHeight": 2.1,
+      "radius": 0.55,
+      "stepUp": 1,
       "turnDegPerSec": 360
     },
     "noppera_tsurutsuru": {
@@ -304,7 +370,10 @@
     "perLevel": 5,
     "xp": {
       "chochin": 2,
+      "ittan_momen": 12,
       "karakasa": 3,
+      "noppera_kazekiri": 8,
+      "noppera_oowaraji": 6,
       "noppera_tsurutsuru": 3,
       "nurikabe": 6,
       "rokurokubi": 3,
@@ -420,7 +489,22 @@
         "shinobi": true,
         "sight": 21
       },
+      "ittan_momen": {
+        "giveUp": 32,
+        "shinobi": true,
+        "sight": 24
+      },
       "karakasa": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
+      "noppera_kazekiri": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
+      },
+      "noppera_oowaraji": {
         "giveUp": 24,
         "shinobi": true,
         "sight": 18
@@ -483,6 +567,15 @@
       "reach": 8,
       "speed": 1
     },
+    "ittan_momen": {
+      "attackSeconds": 6,
+      "avoidsWater": false,
+      "cooldownSeconds": 1,
+      "hitSeconds": 1.9,
+      "hp": 16,
+      "reach": 10,
+      "speed": 5
+    },
     "karakasa": {
       "attackSeconds": 1.2,
       "avoidsWater": true,
@@ -491,6 +584,24 @@
       "hp": 8,
       "reach": 2.5,
       "speed": 1.5
+    },
+    "noppera_kazekiri": {
+      "attackSeconds": 2.1,
+      "avoidsWater": true,
+      "cooldownSeconds": 0.5,
+      "hitSeconds": 0.35,
+      "hp": 10,
+      "reach": 8,
+      "speed": 5.2
+    },
+    "noppera_oowaraji": {
+      "attackSeconds": 3.5,
+      "avoidsWater": true,
+      "cooldownSeconds": 1,
+      "hitSeconds": 0.8,
+      "hp": 16,
+      "reach": 2.2,
+      "speed": 4
     },
     "noppera_tsurutsuru": {
       "attackSeconds": 2.8,

@@ -24,6 +24,6 @@ export function createP2Partner(d: P2PartnerDeps): YokaiPartner {
     },
     armor: d.armor,
     // 火の玉などの 種類(damageKind)も そうびの 式まで 伝える。むてき・倒れている ときは applied が 0 で false
-    hurt: (amount, kind, from, damageKind) => d.life.damage(amount, { type: 'yokai', kind, from, damageKind }).applied > 0,
+    hurt: (amount, kind, from, damageKind, knock) => d.life.damage(amount, { type: 'yokai', kind, from, damageKind, knock }).applied > 0,
   };
 }

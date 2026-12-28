@@ -114,6 +114,9 @@ describe('BAL-A AC6: たおす回数 56 こ（WEAPON-4 で 切り上げの 3 行
       nurikabe: [2, 2],
       tako_hachimaki: [10, 20], // からかさ と 同じ
       noppera_tsurutsuru: [10, 20], // NOPPERA-1（速さの 例外は content/yokai/noppera.test.ts）
+      noppera_kazekiri: [5, 20], // NOPPERA-1（攻撃力 4）
+      noppera_oowaraji: [10, 20],
+      ittan_momen: [5, 20], // MOMEN-1（やられる 回数の 例外は content/yokai/ittan_momen.test.ts）
       yuki_jijii: [7, 20], // YUKI-1（例外は content/yokai/yuki_jijii.test.ts）
     };
     for (const k of KINDS) {

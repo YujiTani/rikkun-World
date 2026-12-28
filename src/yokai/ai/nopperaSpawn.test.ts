@@ -4,12 +4,14 @@ import { DamaService } from '../../dama/dama';
 import { DAMA } from '../../dama/damaTuning';
 import { YOKAI_IDS } from '../../content/yokai/ids';
 import { COUNTRY_KINDS } from '../../world/gen/biome';
-import { EVERYWHERE_SPAWN } from '../everywhere';
+import { EVERYWHERE_SPAWN, rollEverywhere } from '../everywhere';
 import { KIND_AI } from './config';
-import { FEET, KIND, flatWorld, rig } from './nopperaTestKit';
+import { createRng } from '../../world/gen/random';
+import { createYokaiConfig } from './config';
+import { FEET, KAZEKIRI, KIND, NOPPERA_KINDS, OOWARAJI, flatWorld, isNoppera, rig } from './nopperaTestKit';
 import type { YokaiManagerOptions } from './managerTypes';
 
-/** NOPPERA-1 §4.6・§4.7（PR1）: AC19・20・21・23・24 */
+/** NOPPERA-1 §4.6・§4.7（PR1・PR3）: AC19・20・21・23・24 */
 
 function auto(o: { seed?: number; phase?: DayPhase; world?: ReturnType<typeof flatWorld>; extra?: Partial<YokaiManagerOptions> } = {}) {
   const r = rig({ seed: o.seed ?? 7, phase: o.phase ?? 'night', world: o.world ?? flatWorld(128, 64), player: { x: 64.5, y: FEET, z: 32.5 }, extra: o.extra });
@@ -37,12 +39,24 @@ function collect(r: ReturnType<typeof auto>, count: number): Spawned[] {
   }
   return out;
 }
-const rate = (list: Spawned[]) => list.filter((s) => s.kind === KIND).length / list.length;
+const rate = (list: Spawned[]) => list.filter((s) => isNoppera(s.kind)).length / list.length;
 
 describe('AC19: どこの国でも 10%', () => {
-  it('出方の 表: 10%、つるつる 6（PR3 で かぜきり 2・大わらじ 2 が 足される）', () => {
+  it('出方の 表: 3 種 あわせて 10%、つるつる 6・かぜきり 2・大わらじ 2', () => {
     expect(EVERYWHERE_SPAWN.chance).toBe(0.1);
-    expect(EVERYWHERE_SPAWN.weights[KIND]).toBe(6);
+    expect(NOPPERA_KINDS.map((k) => EVERYWHERE_SPAWN.weights[k])).toEqual([6, 2, 2]);
+  });
+
+  it('くじ 10 万回: のっぺら小僧 10%（±0.5）。中は 60%・20%・20%（±2）', () => {
+    const rng = createRng(3);
+    const scale = createYokaiConfig().yokaiWeights;
+    const got: YokaiKind[] = [];
+    for (let i = 0; i < 100_000; i++) {
+      const k = rollEverywhere(scale, rng);
+      if (k && isNoppera(k)) got.push(k);
+    }
+    expect(Math.abs(got.length / 100_000 - 0.1)).toBeLessThanOrEqual(0.005);
+    NOPPERA_KINDS.forEach((k, i) => expect(Math.abs(got.filter((x) => x === k).length / got.length - [0.6, 0.2, 0.2][i]!), k).toBeLessThanOrEqual(0.02));
   });
 
   it('陸の 妖怪が 10,000 回 出ると のっぺら小僧が 10%（±1）', { timeout: 60_000 }, () => {
@@ -55,7 +69,7 @@ describe('AC19: どこの国でも 10%', () => {
   it('12 の 国 すべてで 出る', { timeout: 60_000 }, () => {
     for (const c of COUNTRY_KINDS) {
       const list = collect(auto({ extra: { countryOf: () => c } }), 150);
-      expect(list.some((s) => s.kind === KIND), c).toBe(true);
+      expect(list.some((s) => isNoppera(s.kind)), c).toBe(true);
     }
   });
 
@@ -63,7 +77,7 @@ describe('AC19: どこの国でも 10%', () => {
     const w = flatWorld(128, 64);
     w.fill(0, FEET + 5, 0, 127, FEET + 5, 63, 'stone');
     const list = collect(auto({ phase: 'day', world: w, extra: { groundY: () => 100 } }), 300);
-    expect(list.some((s) => s.kind === KIND)).toBe(true);
+    expect(list.some((s) => isNoppera(s.kind))).toBe(true);
   });
 
   it('水の 列には くじを 使わない（うみでは タコはちまき だけ）', () => {
@@ -82,24 +96,26 @@ describe('AC19: どこの国でも 10%', () => {
 
   it('出やすさの倍率が 0 なら くじは いつも 外れ', () => {
     const r = auto();
-    r.m.config.yokaiWeights[KIND] = 0;
-    expect(collect(r, 500).filter((s) => s.kind === KIND)).toHaveLength(0);
+    for (const k of NOPPERA_KINDS) r.m.config.yokaiWeights[k] = 0;
+    expect(collect(r, 500).filter((s) => isNoppera(s.kind))).toHaveLength(0);
   });
 });
 
 describe('AC20: くじに 外れた ときは 今と 同じ', () => {
   it('実装の 前に とった 出現の 列（__fixtures__/noppera-before.json）と、場所・向き・二つ名が 全部 同じ。種類も 外れた 回は 同じ', async () => {
     const before = (await import('./__fixtures__/noppera-before.json')).default as Spawned[];
-    const now = collect(auto(), before.length);
+    const r = auto();
+    r.m.config.yokaiWeights.ittan_momen = 0; // MOMEN-1: この 列は 一反木綿の くじが なかった ときの もの（くじの 外れ・当たりの 回は momenSpawn.test.ts）
+    const now = collect(r, before.length);
     expect(now.map((s) => [s.title, ...s.at])).toEqual(before.map((s) => [s.title, ...s.at]));
-    expect(now.map((s, i) => (s.kind === KIND ? before[i]!.kind : s.kind))).toEqual(before.map((s) => s.kind));
-    expect(now.filter((s) => s.kind === KIND).length, 'この 列の 中で くじに 当たる').toBeGreaterThan(0);
+    expect(now.map((s, i) => (isNoppera(s.kind) ? before[i]!.kind : s.kind))).toEqual(before.map((s) => s.kind));
+    expect(now.filter((s) => isNoppera(s.kind)).length, 'この 列の 中で くじに 当たる').toBeGreaterThan(0);
   });
 
   it('spawnWeights の のっぺら小僧の 重みは どの国でも 0（国の表には 足さない）', () => {
     for (const c of COUNTRY_KINDS) {
       const w = rig({ extra: { countryOf: () => c } }).m.spawnWeights(0, 0).weights;
-      expect(w[KIND], c).toBe(0);
+      for (const k of NOPPERA_KINDS) expect(w[k], `${c} ${k}`).toBe(0);
       for (const k of YOKAI_IDS) expect(w[k] ?? 0, `${c} ${k}`).toBeGreaterThanOrEqual(0);
     }
   });
@@ -120,7 +136,7 @@ describe('AC21: 同時の 数・入らない 場所', () => {
     forced(() => {
       const one = auto();
       one.step(600);
-      expect(one.m.list().filter((e) => e.kind === KIND)).toHaveLength(3);
+      expect(one.m.list().filter((e) => isNoppera(e.kind))).toHaveLength(3);
       const p2 = { position: { x: 30.5, y: FEET, z: 32.5 }, targetable: true, hurt: () => true };
       const two = auto({ extra: { partner: () => p2 } });
       two.step(600);
@@ -138,24 +154,26 @@ describe('AC21: 同時の 数・入らない 場所', () => {
     });
   });
 
-  it('えらんだ 体が 入らない 場所では もとの 妖怪が 出る', () => {
+  it.each(NOPPERA_KINDS)('えらんだ 体（%s）が 入らない 場所では もとの 妖怪が 出る', (picked) => {
     forced(() => {
-      const height = KIND_AI[KIND].height;
+      const height = KIND_AI[picked].height;
       // 天井の 下（地下・ひる）だけに 出る 条件。天井の 上は 明るいので 出ない
       const cave = () => {
         const w = flatWorld(128, 64);
         w.fill(0, FEET + 5, 0, 127, FEET + 5, 63, 'stone');
-        return collect(auto({ world: w, phase: 'day', extra: { groundY: () => 100 } }), 100);
+        const r = auto({ world: w, phase: 'day', extra: { groundY: () => 100 } });
+        for (const k of NOPPERA_KINDS) if (k !== picked) r.m.config.yokaiWeights[k] = 0;
+        return collect(r, 100);
       };
-      KIND_AI[KIND].height = 20; // 天井に つかえる 大きさに して みる
+      KIND_AI[picked].height = 20; // 天井に つかえる 大きさに して みる
       try {
         const list = cave();
         expect(list).toHaveLength(100);
-        expect(list.filter((s) => s.kind === KIND)).toHaveLength(0);
+        expect(list.filter((s) => s.kind === picked)).toHaveLength(0);
       } finally {
-        KIND_AI[KIND].height = height;
+        KIND_AI[picked].height = height;
       }
-      expect(cave().some((s) => s.kind === KIND), '高さを 戻すと 同じ 条件で 出る').toBe(true);
+      expect(cave().some((s) => s.kind === picked), '高さを 戻すと 同じ 条件で 出る').toBe(true);
     });
   });
 });
@@ -172,6 +190,10 @@ describe('AC23: ようかいダマ 3〜7', () => {
     const s = new DamaService({ joined: () => true }, 11);
     return Array.from({ length: ids }, (_, i) => s.fromYokai({ id: i + 1, kind, title, hit1: true, hit2: false }));
   };
+  it.each([KAZEKIRI, OOWARAJI])('%s も 3〜7（二つ名は 10・20・40）', (k) => {
+    expect([...new Set(dama(k, 'none', 1000))].sort()).toEqual([3, 4, 5, 6, 7]);
+    for (const t of ['oyabun', 'taisho', 'nushi'] as const) expect(dama(k, t, 1)).toEqual([DAMA.title[t]]);
+  });
   it('1,000 回で 3〜7 だけが 出て、5 つの 数が 同じ わりあい', () => {
     const got = dama(KIND, 'none', 1000);
     expect([...new Set(got)].sort()).toEqual([3, 4, 5, 6, 7]);

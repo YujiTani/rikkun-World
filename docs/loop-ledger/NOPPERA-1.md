@@ -29,3 +29,24 @@
 | 1 | test | code-reviewer | 【軽微】PR2: 約束は 更新する 写しを content.json だけと 書くが、snapshotExtra（ドロップ・並び順・初期値・id の 一覧）も かわる | 書き足し | | 対応（約束に drops・order・settings・ids を追加） |
 | 1 | dev | code-reviewer | 【軽微】PR2: 2P の 刀の motion（斬る 間は 歩けない・跳べない。`bladeMoveMul` は ぜんぶ 0）は 2P の 遊びが かわるが、約束 PR2 は 弓だけ。約束（と PR の 説明）に 書く | 約束の 書き足し | | 未対応 |
 | 1 | dev | code-reviewer | 【軽微】PR2: `src/content/CLAUDE.md` の 小物の 一覧（7 個）に はやてわらじ が ない。`DropRow.nushiSure` の 説明が ない | 手引きの 書き足し忘れ | | 未対応 |
+| 1 | test | code-reviewer | 【軽微】PR3: AC14 の 後半「隙・合図の あいだに たたいても わざの 長さは 変わらない」を かぜきり・大わらじで 見て いない | 基準の 抜け | | 対応（nopperaDash.test.ts に 追加） |
+| 1 | test | code-reviewer | 【軽微】PR3: AC39 の「よろけの あいだは 1 の まま」を 見て いない | 基準の 抜け | | 対応（models/noppera3.test.ts に 追加） |
+| 1 | test | code-reviewer | 【軽微】PR3: ころがる 長さの 上限が 1.2（基準は 1 ブロック 以内）。`nopperaDash.test.ts` の `expect(hits).toBeGreaterThanOrEqual(0)` は 空振り | 確かめが ゆるい | | 一部対応（AC11 の 空振りの expect を 直した。ころがる 長さの 上限 1.2 は 期待を 変えない ため そのまま） |
+| 1 | test | code-reviewer | 【軽微】PR3: AC32・33 の §3.2「出ている あいだだけ」の 表（ひっかきの光 ＋72・＋3 など）でなく 合計の ＋144・＋9 だけ 見る。`models/noppera3.test.ts` の stats は InstancedMesh の 数を 数えない | 基準の 抜け | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3: `ai/dash.ts` の `dashSpan` が 呼ぶ たびに 新しい 物を 返す（`separate`・`attackTick`・`dashTick` で かぜきりの 攻撃中は 毎ステップ）。種類ごとに 1 回 作って 使い回す | 毎ステップの 生成（CODE-RULES） | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3: `src/content/CLAUDE.md` の 回りこむ 妖怪の 節に `attackRangeMin` と、dash の わざは `ai/dash.ts`・`circle.ts`・`contact.ts`・`mover.ts` が 読むことが ない。`contact.ts` は dash 以外を 無言で ふりおろし扱い（PR4 で kind を 足すと 型で 落ちない） | 手引き・取りこぼし | | 未対応 |
+| 1 | design | code-reviewer | 【軽微】1.6 版: AC44 の「4 段より深いがけ」は §4.10・約束の「下 3 段に足場がない」（4 段の落差でも止まる）と 1 段ずれる。「3 段より深い」にそろえる | 境界の言い方 | | 対応（1.6.1 版 AC44） |
+| 1 | design | code-reviewer | 【軽微】1.6 版: §4.4「2・3 回目は D が 5 以上」は保証できない（とびのきは 18 ステップで約 1.56 まで。妖怪の後ろの壁・段差、近づく子では 4.5 より近くなり、走ってもよけられない）。「保証しない場面」に足すか決まりを書く | 計算の前提 | | 対応（1.6.1 版 §4.4） |
+| 1 | design | code-reviewer | 【軽微】1.6 版: 羽織（ダウンしない）の動きが 30 ステップのふっとびか 今の 10 ステップの押しかが ない（距離 1.8 だけ） | 場合分けの抜け | | 対応（1.6.1 版 §4.10・AC45。今の 10 ステップの押し） |
+| 1 | design | code-reviewer | 【軽微】1.6 版: 約束の「じっさいの長さ」は common.ts と spawner.ts だけ。`nopperaBase.ts` の立ち上がり・`restAt`（ひとだま・星）も回数と当たりで変わる。形へ渡す窓口を書く | 今のコードとの食い違い | | 対応（約束 PR3b のつなぎ目） |
+| 1 | design | code-reviewer | 【軽微】1.6 版: §2 の 5「2 秒以上動けない」は、当てたあとの 1 秒と合わない | 記述の食い違い | | 対応（1.6.1 版 §2） |
+| 1 | design | code-reviewer | 【軽微】1.6 版: AC がない（始める距離の上限 8・ダッシュ中に倒れたら連続をやめる・壁で止まっても連続はつづく）。走る合図・間のかまえの絵と「しゃきん」の音が §7 の待ち・作る物にない | 基準の抜け | | 対応（1.6.1 版 AC49・AC50・§3・§4.10・§7） |
+| 1 | test | code-reviewer | 【重大】PR3b: 2P は `duoPlay.ts` で `noMoveInput` を立てていない（今の怯みでも歩ける）。AC46 の 2P テストは 1P と同じ回し方を自前で書いているので、2P がダウン中に歩けても緑。2P のつなぎの入力止め（小さい関数にして 1P・2P で使う等）を確かめる | 空振り（つなぎ） | | 対応（knockStop.noMoveInputFor を 約束に。2P の 歩きと つなぎを テスト） |
+| 1 | test | code-reviewer | 【重大】PR3b: AC45 の 乗り物・ロープ・体が浮く・運ばれる は、スタブの `noKnockdown` と、ソースに 文字列があるか だけ。`() => false` でも緑。条件を純関数にして 1 つずつ確かめる | 空振り | | 対応（noKnockdownOf を 約束に。条件を 1 つずつ） |
+| 1 | test | code-reviewer | 【軽微】PR3b: AC12「距離 2 から始めると 7 以上はなれるまで合図しない」のテストが消えた（AC49 は遠くから近づくだけ） | 抜け（消した） | | 対応（テストを もどした） |
+| 1 | test | code-reviewer | 【軽微】PR3b: AC43 の「たたく が起きても出ない」、AC45 の 弓・ため・ハンマーの取り消しと矢、いす・ふとん・だっこ・たこ、水に落ちる、空中ジャンプ不可 を見ていない | 基準の抜け | | 対応（knockback.test・knockStop.test に 追加） |
+| 1 | test | code-reviewer | 【軽微】PR3b: AC46 の「当たっていない人は変わらない」は、別の世界の つながっていない p1 を見ていて必ず緑。ころがる長さは 1.2 まで（基準 1 以内）、歩ける時は 105 まで（基準 102±2） | 空振り・甘い | | 対応（同じ 世界の 相手・ころがる 1.05・歩ける 104 まで） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: 本物の `controller.set` は `onGround=false` にするので、ふっとびの 30 ステップ目が `fall` になる（31 で `down`）。`knockPose` の `fall` は `lie=0` で、寝かけた絵が 1 コマ立った高さに跳ねる。テストの `set` は `Object.assign` で出ない | 本物と テストの 違い | | 対応（`fall` も `lie=1`。30 ステップ目の `fall` はテストの `set` でも浮動小数の誤差で出る。本物の `set` のテストを追加） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: ダウン中に 2P が抜けると `knockFx2` が呼ばれなくなり、星が次の参加まで残る（`game/wire/duo.ts`） | 後片付け | | 対応（抜けるときに `KnockFx.reset()` と `setKnock(null)`） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: 仕様 §4.10・§7 の 新しい絵（3 形）と音は無く、今の絵を回して今ある音を使う。仮のままでよいか PR の説明に書いてオーナーに見せる | 仕様とのずれ | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3b: `combat.knockState()` が 1P・2P で毎ステップ新しい物を返す（`step.ts`・`duo.ts`） | 毎ステップの生成 | | 未対応 |

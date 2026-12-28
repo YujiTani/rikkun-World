@@ -153,6 +153,15 @@
     "defeat.noppera_tsurutsuru.1",
     "defeat.noppera_tsurutsuru.10",
     "defeat.noppera_tsurutsuru.50",
+    "defeat.noppera_kazekiri.1",
+    "defeat.noppera_kazekiri.10",
+    "defeat.noppera_kazekiri.50",
+    "defeat.noppera_oowaraji.1",
+    "defeat.noppera_oowaraji.10",
+    "defeat.noppera_oowaraji.50",
+    "defeat.ittan_momen.1",
+    "defeat.ittan_momen.10",
+    "defeat.ittan_momen.50",
     "defeat.yuki_jijii.1",
     "defeat.yuki_jijii.10",
     "defeat.yuki_jijii.50",
@@ -1161,6 +1170,9 @@
     "nurikabe",
     "tako_hachimaki",
     "noppera_tsurutsuru",
+    "ittan_momen",
+    "noppera_kazekiri",
+    "noppera_oowaraji",
     "yuki_jijii"
   ],
   "YOKAI_ORDER": [
@@ -1170,6 +1182,9 @@
     "rokurokubi",
     "tako_hachimaki",
     "noppera_tsurutsuru",
+    "noppera_kazekiri",
+    "noppera_oowaraji",
+    "ittan_momen",
     "yuki_jijii"
   ],
   "fuelOrder": [

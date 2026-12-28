@@ -19,7 +19,8 @@ import { YOKAI_DEFS, mapKinds, yokaiAchievementNames, yokaiAi, yokaiBasis, yokai
 
 interface Expect {
   name: string;
-  basis: { target: number; attack: number; xp: number; projectile: boolean; frontOnly: boolean; ranged?: boolean };
+  /** fromFar・outOfReach は 書かなければ false（MOMEN-1） */
+  basis: { target: number; attack: number; xp: number; projectile: boolean; frontOnly: boolean; fromFar?: boolean; outOfReach?: boolean; ranged?: boolean };
   motion: { hitSeconds: number; attackSeconds: number; reach: number; speed: number; cooldownSeconds: number; avoidsWater: boolean };
   ai: { stepUp: number; radius: number; height: number; eyeHeight: number; turnDegPerSec: number; marksHeight: number; flies: boolean };
   sense: { sight: number; giveUp: number; shinobi: boolean };
@@ -118,6 +119,55 @@ const EXPECT: Record<YokaiKind, Expect> = {
     head: YOKAI_DEFS.noppera_tsurutsuru?.head,
     base: 0, // 国の表には 足さない（どこの国でも の 表 = yokai/everywhere.ts）
   },
+  noppera_kazekiri: {
+    name: 'かぜきりこぞう',
+    basis: { target: 2.5, attack: 4, xp: 8, projectile: false, frontOnly: false },
+    motion: { hitSeconds: 0.35, attackSeconds: 2.1, reach: 8, speed: 5.2, cooldownSeconds: 0.5, avoidsWater: true },
+    ai: {
+      stepUp: 1, radius: 0.4, height: 1.8, flies: false,
+      eyeHeight: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.ai.eyeHeight,
+      turnDegPerSec: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.ai.turnDegPerSec,
+      marksHeight: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.ai.marksHeight,
+    },
+    sense: { sight: 18, giveUp: 24, shinobi: true },
+    drops: [['waraji', 1, 1], ['hayate_waraji', 0.1, 1, 'nushiSure']],
+    colors: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.colors,
+    head: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.head,
+    base: 0,
+  },
+  noppera_oowaraji: {
+    name: 'おおわらじこぞう',
+    basis: { target: 2, attack: 2, xp: 6, projectile: false, frontOnly: false },
+    motion: { hitSeconds: 0.8, attackSeconds: 3.5, reach: 2.2, speed: 4, cooldownSeconds: 1, avoidsWater: true },
+    ai: {
+      stepUp: 1, radius: 0.55, height: 1.6, flies: false,
+      eyeHeight: YOKAI_DEFS['noppera_oowaraji' as YokaiKind]?.ai.eyeHeight,
+      turnDegPerSec: YOKAI_DEFS['noppera_oowaraji' as YokaiKind]?.ai.turnDegPerSec,
+      marksHeight: YOKAI_DEFS['noppera_oowaraji' as YokaiKind]?.ai.marksHeight,
+    },
+    sense: { sight: 18, giveUp: 24, shinobi: true },
+    drops: [['waraji', 1, 1], ['hayate_waraji', 0.15, 1, 'nushiSure']],
+    colors: YOKAI_DEFS['noppera_oowaraji' as YokaiKind]?.colors,
+    head: YOKAI_DEFS['noppera_oowaraji' as YokaiKind]?.head,
+    base: 0,
+  },
+  // MOMEN-1（docs/design/MOMEN-1.md §4.1・約束の 表）。色・頭の印・目の高さ・向きの速さ・まるの高さは アートと 開発が きめる ので 登録表から 読む
+  ittan_momen: {
+    name: 'いったんもめん',
+    basis: { target: 4, attack: 4, xp: 12, projectile: false, frontOnly: false, fromFar: true, outOfReach: true },
+    motion: { hitSeconds: 1.9, attackSeconds: 6, reach: 10, speed: 5, cooldownSeconds: 1, avoidsWater: false },
+    ai: {
+      stepUp: 0, radius: 0.5, height: 1.0, flies: true,
+      eyeHeight: YOKAI_DEFS.ittan_momen?.ai.eyeHeight,
+      turnDegPerSec: YOKAI_DEFS.ittan_momen?.ai.turnDegPerSec,
+      marksHeight: YOKAI_DEFS.ittan_momen?.ai.marksHeight,
+    },
+    sense: { sight: 24, giveUp: 32, shinobi: true },
+    drops: [['cloth', 0.7, 3]], // PR4 で もめんの マントの 行を 足す
+    colors: YOKAI_DEFS.ittan_momen?.colors,
+    head: YOKAI_DEFS.ittan_momen?.head,
+    base: 0, // 国の表には 足さない（どこの国でも の 表）
+  },
   // YUKI-1 PR1（docs/design/YUKI-1.md §4.1）。色・頭の印・目の高さ・向きの速さ・まるの高さは 形に 合わせて きめる ので 登録表から 読む
   yuki_jijii: {
     name: 'ゆきじじい',
@@ -149,7 +199,7 @@ describe('登録表（妖怪）', () => {
 
   it('見せ方は これまでの表と 同じ値（名前・元の数・動き・AI・感知・ドロップ・色・頭の印・国の土台・実績）', () => {
     expect(yokaiNames()).toEqual(pickOf((e) => e.name));
-    expect(yokaiBasis()).toEqual(pickOf((e) => ({ ...e.basis, ranged: e.basis.ranged ?? false })));
+    expect(yokaiBasis()).toEqual(pickOf((e) => ({ fromFar: false, outOfReach: false, ranged: false, ...e.basis })));
     expect(yokaiMotion()).toEqual(pickOf((e) => e.motion));
     expect(yokaiAi()).toEqual(pickOf((e) => e.ai));
     expect(yokaiSense()).toEqual(pickOf((e) => e.sense));
@@ -174,8 +224,8 @@ describe('登録表（妖怪）', () => {
       expect(ATTACK_DAMAGE[k], k).toBe(yokaiStrength(k).attack);
     }
     // 強さ（体力の 式の 結果。からかさ = 8 が 物さし。値は これまでの ゲームの もの）
-    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8, noppera_tsurutsuru: 8, yuki_jijii: 24 });
-    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2, noppera_tsurutsuru: 2, yuki_jijii: 3 });
+    expect(mapKinds((k) => YOKAI_STATS[k].hp)).toEqual({ karakasa: 8, chochin: 5, nurikabe: 40, rokurokubi: 12, tako_hachimaki: 8, noppera_tsurutsuru: 8, noppera_kazekiri: 10, noppera_oowaraji: 16, ittan_momen: 16, yuki_jijii: 24 });
+    expect(mapKinds((k) => ATTACK_DAMAGE[k])).toEqual({ karakasa: 2, chochin: 2, nurikabe: 16, rokurokubi: 2, tako_hachimaki: 2, noppera_tsurutsuru: 2, noppera_kazekiri: 4, noppera_oowaraji: 2, ittan_momen: 4, yuki_jijii: 3 });
   });
 
   it('SENSE.kinds は 登録表の 複製（main.ts が その場で 書きかえても 登録表は かわらない）', () => {
@@ -202,14 +252,16 @@ describe('登録表（妖怪）', () => {
   it('抽選の順 YOKAI_DRAW_ORDER・見本の並び YOKAI_ORDER に 全種類が 1 回ずつ（抽選の順は 乱数の 結果を きめるので 今のまま）', () => {
     expect([...YOKAI_DRAW_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
     expect([...YOKAI_ORDER].sort()).toEqual([...YOKAI_IDS].sort());
-    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki', 'noppera_tsurutsuru', 'yuki_jijii']); // TAKO-1・NOPPERA-1・YUKI-1: うしろに 足す
-    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru', 'yuki_jijii']);
+    expect(YOKAI_DRAW_ORDER).toEqual(['karakasa', 'chochin', 'rokurokubi', 'nurikabe', 'tako_hachimaki', 'noppera_tsurutsuru', 'ittan_momen', 'noppera_kazekiri', 'noppera_oowaraji', 'yuki_jijii']); // TAKO-1・NOPPERA-1・MOMEN-1・YUKI-1: うしろに 足す
+    expect(YOKAI_ORDER).toEqual(['karakasa', 'chochin', 'nurikabe', 'rokurokubi', 'tako_hachimaki', 'noppera_tsurutsuru', 'noppera_kazekiri', 'noppera_oowaraji', 'ittan_momen', 'yuki_jijii']); // ids.ts と 同じ 順（e2e/preview.spec.ts）
   });
 
   it('どの妖怪も どこかの国で 重み > 0 か、どこの国でも の 表に ある（足し忘れて 一度も 出ない 妖怪を 作らない）', () => {
     // YUKI-1: 雪の 2 人は PR3 まで 自動で 出さない（PR3 で 「どこの国でも」の 割合を 見る 形に 直す）
     for (const k of YOKAI_IDS.filter((x) => x !== 'yuki_jijii')) {
-      const everywhere = (EVERYWHERE_SPAWN.weights[k] ?? 0) > 0;
+      // MOMEN-1: くじの 数の はば（bands）で 出る 妖怪も ある
+      const band = EVERYWHERE_SPAWN.bands[k];
+      const everywhere = (EVERYWHERE_SPAWN.weights[k] ?? 0) > 0 || (band !== undefined && band.to > band.from);
       expect(everywhere || COUNTRY_TABLE.some((r) => (r.yokai[k] ?? 0) > 0), `${k} が どの国にも 出ない`).toBe(true);
     }
   });
@@ -238,7 +290,7 @@ describe('登録表（妖怪）', () => {
     }
   });
   it('動きの分かれ道の印（traits）は これまでコードに 直書きして いた 動きと 同じ（#308 4-4）', () => {
-    const none = { floatsDown: false, knockOnlyHeavy: false, walksFacing: false, turnsToStone: false, contactMul: 1, crushesBlocks: false, limitedCount: false, longNeck: false, swims: false, circles: false, glowColors: [] as number[] };
+    const none = { floatsDown: false, knockOnlyHeavy: false, walksFacing: false, turnsToStone: false, contactMul: 1, crushesBlocks: false, limitedCount: false, longNeck: false, swims: false, circles: false, soars: false, glowColors: [] as number[] };
     expect(yokaiTraits()).toEqual({
       karakasa: { ...none, floatsDown: true },
       chochin: { ...none, glowColors: [0xffb347, 0xfff2a0] },
@@ -246,6 +298,10 @@ describe('登録表（妖怪）', () => {
       rokurokubi: { ...none, longNeck: true },
       tako_hachimaki: { ...none, swims: true },
       noppera_tsurutsuru: { ...none, circles: true },
+      noppera_kazekiri: { ...none, circles: true },
+      noppera_oowaraji: { ...none, circles: true },
+      // MOMEN-1: 高い 所を 飛ぶ・体当たりは なし。光る 色は アートが きめる
+      ittan_momen: { ...none, soars: true, contactMul: 0, glowColors: YOKAI_DEFS.ittan_momen?.traits?.glowColors },
       yuki_jijii: none,
     });
   });

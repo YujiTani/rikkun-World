@@ -114,6 +114,20 @@ function build(kind: MarkKind): Pixels {
       c.disc(8, 6, 5, C.sand).rect(6, 2, 2, 2, C.white).rect(4, 11, 8, 4, C.blue).rect(4, 13, 8, 1, C.yellow);
       c.rect(1, 9, 3, 2, C.sand).rect(12, 9, 3, 2, C.sand).rect(1, 11, 1, 3, C.red).rect(3, 11, 1, 3, C.red).rect(12, 11, 1, 3, C.red).rect(14, 11, 1, 3, C.red);
       break;
+    case 'noppera_kazekiri': // かぜきりこぞう: 黒い かみ ＋ 黄色い マフラー ＋ こん色の 服 ＋ 長い 爪
+      c.disc(7, 5, 4, C.sand).rect(3, 0, 9, 3, C.ink).rect(10, 2, 3, 4, C.ink).rect(3, 9, 9, 2, C.yellow).rect(12, 8, 4, 2, C.yellow);
+      c.rect(5, 11, 6, 5, C.blue).rect(1, 9, 1, 7, C.red).rect(3, 11, 1, 5, C.red).rect(12, 11, 1, 5, C.red).rect(14, 10, 1, 6, C.red);
+      break;
+    case 'noppera_oowaraji': // おおわらじこぞう: しかくい 頭 ＋ うしろの 大わらじ ＋ でっかい 爪
+      c.rect(2, 1, 12, 14, C.yellow).rect(2, 4, 12, 1, C.orange).rect(2, 8, 12, 1, C.orange).rect(2, 12, 12, 1, C.orange);
+      c.rect(4, 3, 8, 7, C.sand).rect(7, 1, 2, 2, C.ink).rect(4, 10, 8, 5, C.green);
+      c.rect(10, 11, 5, 2, C.sand).rect(10, 13, 1, 3, C.red).rect(12, 13, 1, 3, C.red).rect(14, 13, 1, 3, C.red);
+      break;
+    case 'ittan_momen': // いったんもめん: 四角い 顔 ＋ 2 本の つの ＋ うねる 長い 布（ふちは あい色・黄色い 目）
+      c.rect(6, 2, 7, 6, C.blue).rect(6, 0, 1, 2, C.purple).rect(12, 0, 1, 2, C.purple);
+      c.rect(7, 4, 2, 2, C.yellow).rect(10, 4, 2, 2, C.yellow);
+      c.rect(7, 8, 5, 3, C.blue).rect(4, 10, 6, 3, C.blue).rect(2, 12, 4, 3, C.blue).rect(1, 14, 2, 1, C.purple).rect(7, 9, 1, 2, C.purple).rect(4, 12, 3, 1, C.purple);
+      break;
     case 'yuki_jijii': // ゆきじじい: 雪の のった わらの かさ ＋ 白い ひげ ＋ 青い 目
       c.disc(8, 11, 5, C.sand).rect(5, 9, 2, 1, C.blue).rect(9, 9, 2, 1, C.blue);
       c.rect(4, 11, 8, 3, C.white).rect(6, 14, 4, 2, C.white);
