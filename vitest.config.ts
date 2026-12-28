@@ -3,7 +3,8 @@ import TimeSequencer from './scripts/vitestTimeSequencer';
 
 // #184: 8192 四方を 数えるユニット（biome.test.ts）は expect を 数百万回 呼ぶので 5 秒では足りない。
 // 重いファイルだけ 120 秒、ほかは 今まで どおりの 5 秒（おそいテストを見のがさない）
-const HEAVY = ['src/world/gen/biome.test.ts'];
+// YUKI-1: yukiDodge.test.ts は 2 人の わざの 重なりを 総当たりする（1 本 ひとりで 3 秒ちかく、こむと 5 秒こえ）
+const HEAVY = ['src/world/gen/biome.test.ts', 'src/yokai/ai/yukiDodge.test.ts'];
 
 export default defineConfig({
   test: {
