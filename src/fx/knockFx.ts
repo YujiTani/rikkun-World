@@ -82,8 +82,8 @@ export class KnockFx {
     scene.add(this.stars.group);
   }
 
-  /** 毎ステップ。絵の 形を 返す（ふっとんで いなければ null） */
-  step(state: { phase: KnockPhase; left: number }, position: { x: number; y: number; z: number }): KnockPose | null {
+  /** 毎ステップ。絵の 形を 返す（ふっとんで いなければ null）。yawDeg = その人の カメラの 向き（星の 板を そちらへ 向ける） */
+  step(state: { phase: KnockPhase; left: number }, position: { x: number; y: number; z: number }, yawDeg: number): KnockPose | null {
     const { phase } = state;
     if (phase !== this.last) {
       if (phase === 'fly') playCombat(this.sound, 'spawn'); // ぽーん
@@ -93,6 +93,7 @@ export class KnockFx {
     this.t += 1 / 60;
     this.at.set(position.x, position.y + STAR_Y, position.z);
     this.stars.update(phase === 'down' ? 1 : 0, this.t, this.at);
+    this.stars.group.rotation.y = (-yawDeg * Math.PI) / 180;
     return knockPose(phase, state.left, this.reduced(), this.pose);
   }
 

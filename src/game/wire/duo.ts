@@ -516,7 +516,7 @@ export function wireDuo(deps: WiredLoop) {
       const p2p = shared.p2Parry();
       const doll = p2p ? parryDollOf(p2p.state(), w2) : null;
       body.setParry(doll ? doll.cell : null);
-      body.setKnock(knockFx2.step(play.knockState(), ctl2.state.position)); // NOPPERA-1: ふっとばし
+      body.setKnock(knockFx2.step(play.knockState(), ctl2.state.position, ctl2.state.yawDeg)); // NOPPERA-1: ふっとばし
       body.setGlow(doll ? doll.glow : 0);
       body.step(ctl2.state);
       play.step(dt);

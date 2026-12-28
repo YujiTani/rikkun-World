@@ -219,7 +219,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const hammerHeld = held === LEGEND4_ID.daichi_hammer; // LEGEND-4: 手に 持つ 絵は 刀の組の 板に ハンマーの 絵（skin 'hammer'）を 入れて 使う
       const gnomeSwing = isGnomeAxe(held) ? gnomeSpriteBlade(blade.sweep?.()) : null; // LEGEND-4: ノームの斧（刀の 絵の 組に スキン gnome）
       const weapon = bs.item !== null || hammerHeld || gnomeSwing !== null ? 'katana' : isBowItem(held) ? 'bow' : 'none';
-      sprite?.setKnock(knockFx.step(combat.knockState(), st.position));
+      sprite?.setKnock(knockFx.step(combat.knockState(), st.position, st.yawDeg));
       sprite?.step({
         position: st.position,
         velocity: st.velocity,
