@@ -26,7 +26,7 @@ export function flat(): ArrayVoxelWorld {
   return w;
 }
 
-export function rig(o: { world?: ArrayVoxelWorld; at?: Vec3; inventory?: InventoryImpl; yokai?: unknown; noMoveInput?: (c: PlayerCombatImpl) => boolean; deps?: Partial<CombatDeps> & Record<string, unknown> } = {}) {
+export function rig(o: { world?: ArrayVoxelWorld; at?: Vec3; inventory?: InventoryImpl; yokai?: unknown; noMoveInput?: (c: PlayerCombatImpl) => boolean; /** player.set を 本物の controller.set に する（onGround を 決め直す） */ realSet?: boolean; deps?: Partial<CombatDeps> & Record<string, unknown> } = {}) {
   const world = o.world ?? flat();
   const actions = new ActionState();
   const lock = { playInputEnabled: () => true, overlayVisible: () => false } as unknown as LockStatus;
@@ -38,6 +38,7 @@ export function rig(o: { world?: ArrayVoxelWorld; at?: Vec3; inventory?: Invento
     player: {
       get: () => st,
       set: (v) => {
+        if (o.realSet) return controller.set(v);
         if (v.position) Object.assign(st.position, v.position);
         if (v.velocity) Object.assign(st.velocity, v.velocity);
         if (v.yawDeg !== undefined) st.yawDeg = v.yawDeg;

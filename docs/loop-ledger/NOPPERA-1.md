@@ -46,3 +46,7 @@
 | 1 | test | code-reviewer | 【軽微】PR3b: AC12「距離 2 から始めると 7 以上はなれるまで合図しない」のテストが消えた（AC49 は遠くから近づくだけ） | 抜け（消した） | | 対応（テストを もどした） |
 | 1 | test | code-reviewer | 【軽微】PR3b: AC43 の「たたく が起きても出ない」、AC45 の 弓・ため・ハンマーの取り消しと矢、いす・ふとん・だっこ・たこ、水に落ちる、空中ジャンプ不可 を見ていない | 基準の抜け | | 対応（knockback.test・knockStop.test に 追加） |
 | 1 | test | code-reviewer | 【軽微】PR3b: AC46 の「当たっていない人は変わらない」は、別の世界の つながっていない p1 を見ていて必ず緑。ころがる長さは 1.2 まで（基準 1 以内）、歩ける時は 105 まで（基準 102±2） | 空振り・甘い | | 対応（同じ 世界の 相手・ころがる 1.05・歩ける 104 まで） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: 本物の `controller.set` は `onGround=false` にするので、ふっとびの 30 ステップ目が `fall` になる（31 で `down`）。`knockPose` の `fall` は `lie=0` で、寝かけた絵が 1 コマ立った高さに跳ねる。テストの `set` は `Object.assign` で出ない | 本物と テストの 違い | | 対応（`fall` も `lie=1`。30 ステップ目の `fall` はテストの `set` でも浮動小数の誤差で出る。本物の `set` のテストを追加） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: ダウン中に 2P が抜けると `knockFx2` が呼ばれなくなり、星が次の参加まで残る（`game/wire/duo.ts`） | 後片付け | | 対応（抜けるときに `KnockFx.reset()` と `setKnock(null)`） |
+| 1 | dev | code-reviewer | 【軽微】PR3b: 仕様 §4.10・§7 の 新しい絵（3 形）と音は無く、今の絵を回して今ある音を使う。仮のままでよいか PR の説明に書いてオーナーに見せる | 仕様とのずれ | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】PR3b: `combat.knockState()` が 1P・2P で毎ステップ新しい物を返す（`step.ts`・`duo.ts`） | 毎ステップの生成 | | 未対応 |

@@ -291,6 +291,8 @@ export function wireDuo(deps: WiredLoop) {
       play.onLeave();
       splitSound.onLeft();
       body.hide();
+      body.setKnock(null); // NOPPERA-1: ダウン中に 抜けても 星と 寝た 形を のこさない
+      knockFx2.reset();
       ui.setJoined(false);
       aim.setJoined(false);
       halves.setJoined(false);

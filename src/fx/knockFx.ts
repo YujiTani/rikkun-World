@@ -46,7 +46,7 @@ export function knockPose(phase: KnockPhase, left: number, reduced: boolean, out
     }
     case 'fall':
       out.roll = reduced ? LYING / 2 : LYING;
-      out.lie = 0;
+      out.lie = 1; // fly の おわりと down に つなげる（寝た まま 落ちる）
       return out;
     case 'down':
       out.roll = LYING;
@@ -95,6 +95,12 @@ export class KnockFx {
     this.stars.update(phase === 'down' ? 1 : 0, this.t, this.at);
     this.stars.group.rotation.y = (-yawDeg * Math.PI) / 180;
     return knockPose(phase, state.left, this.reduced(), this.pose);
+  }
+
+  /** 2P が 抜けた とき: 星を 消して、区間の おぼえを もどす */
+  reset(): void {
+    this.last = 'none';
+    this.stars.update(0, this.t, this.at);
   }
 
   dispose(): void {
