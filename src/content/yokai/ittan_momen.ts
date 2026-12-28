@@ -2,7 +2,7 @@ import type { YokaiDef } from './types';
 
 /**
  * いったんもめん（MOMEN-1 #513。高い 所を まわって、空から 突進してくる 長い 布）。値は ここ 1 か所（ルール #304）。
- * 仕様 docs/design/MOMEN-1.md §4。形は yokai/models/ittan_momen.ts（見本 2 版の 写し）。飛ぶ 動きの 数は yokai/ai/soarTuning.ts。
+ * 仕様 docs/design/MOMEN-1.md §4。形は yokai/models/ittan_momen.ts（見本 6 版の 写し）。飛ぶ 動きの 数は yokai/ai/soarTuning.ts。
  * 国の表には 足さない（country.base 0）。どこの国でも の 表 yokai/everywhere.ts の bands から 出る。PR1 は 夜の 顔だけ。
  */
 export const ITTAN_MOMEN: YokaiDef = {
@@ -30,19 +30,19 @@ export const ITTAN_MOMEN: YokaiDef = {
   sense: { sight: 24, giveUp: 32, shinobi: true }, // ブロック
   drops: [{ item: 'cloth', chance: 0.7, max: 3 }],
   dama: { min: 3, max: 7 }, // こ: 二つ名なし
-  // 色ちがいは 布（0x9caaf4）と ふち・つの（0x3d4596）。黄色い 目は かえない。夜に 見える よう 暗い 色に しない
+  // 色ちがいは 布（0xa9b5f8）と ふち・手の 先（0x3d4596）。黄色い 目は かえない。夜に 見える よう 暗い 色に しない
   colors: {
-    2: { 0x9caaf4: 0x8fdcd6, 0x3d4596: 0x24707e },
-    3: { 0x9caaf4: 0xc9a4f2, 0x3d4596: 0x5f3590 },
+    2: { 0xa9b5f8: 0x8fdcd6, 0x3d4596: 0x24707e },
+    3: { 0xa9b5f8: 0xc9a4f2, 0x3d4596: 0x5f3590 },
   },
-  head: { bandY: 0.4, bandW: 0.82, bandD: 0.28, crownY: 0.5, crownW: 0.38, crownD: 0.24, z: -0.06 },
+  head: { bandY: 0.18, bandW: 1.2, bandD: 0.44, crownY: 0.34, crownW: 0.5, crownD: 0.24, z: 0.06 },
   country: { base: 0 }, // 国の表には 出さない
   achievement: { name: 'いったんもめん' },
   traits: {
     soars: true,
     contactMul: 0,
     // 夜の 布と 目は 暗くしない（高さ 12 で 見えなく なるため）。0xffffff = 絵を はった 面（色は 絵の 中）
-    glowColors: [0xffffff, 0x9caaf4, 0x3d4596],
+    glowColors: [0xffffff, 0xa9b5f8, 0x3d4596],
   },
   titleSpeedFixed: true, // 二つ名でも 速さは 同じ（ダッシュより おそい まま）
   attackCap: { normal: 6, nushi: 8 }, // 体力（ハート半分）

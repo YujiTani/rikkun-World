@@ -19,3 +19,6 @@
 | 1 | dev | code-reviewer | 【軽微】`ai/mover.ts` place の flies の 分岐は 体の 下 0.47 を 見ない。半端な 高さの 一反木綿を 矢や 刀で 押すと ブロックに うまり、動けなく なる（600 で 去る。ヌシは 去らない） | ちょうちん用の 当たりの 流用 | | 直した |
 | 1 | dev | code-reviewer | 【軽微】`src/content/CLAUDE.md` に 空を 飛ぶ 妖怪の 足し方（SOARING_YOKAI_IDS・soars・SOAR_HURT_BOXES・bands・attackCap・titleSpeedFixed・fromFar/outOfReach）が ない | 手引きの 書き足し忘れ | | 直した |
 | 1 | dev | code-reviewer | 【軽微】`ai/spawner.ts` skyAt の「世界に 1 体」は soars の 全部を 数える。PR2 で 友だちの 子を 除く | 後の PR との つなぎ目 | | PR2 で |
+| 1 | dev | code-reviewer | 【軽微】6 版: 当たりの 箱は 布の かたむきに ついて いかない。上がり はじめ（顔の 上が 0.8 上）・隙（よこ 0.34 外）・まわる（0.4 よこ）で 見た目と ずれる | 箱は 固定 | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】6 版: `writeHull` は 体の 大きさで 割らない。ヌシは ふちどりが 1.5 倍 太い | 箱の ふちどりは 世界の 大きさを 見る | | 未対応 |
+| 1 | dev | code-reviewer | 【軽微】AC46 の テストの 上限は 252・21 の まま。6 版の 244・描画 4（ふちどり ＋1）を 見て いない | テストの 上限の 直し忘れ | | 未対応 |

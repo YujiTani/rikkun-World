@@ -2,28 +2,22 @@ import * as THREE from 'three';
 import { variantColor, type VariantStage } from '../variants';
 
 /**
- * いったんもめん の 絵と 箱（MOMEN-1）。見本 2 版（共有フォルダ yokai-countries/momen/v2。オーナー OK 2026-12-27）の 写し。
- * 1 枚の 絵を 6 面に はる 箱 と、面ごとの かげを 頂点の 色で 持つ 1 色の 箱。どれも 描画 1 回・三角形 12。
+ * いったんもめん の 色と 布の 絵（MOMEN-1）。見本 6 版（共有フォルダ yokai-countries/momen/v6。オーナー OK 2026-12-28）の 写し。
+ * 絵は もようなし（しわ・ふちの かげ・ほつれ）で、顔は 布の うら（立ち上がると 前を 向く）に じかに かく。
  * PR1 は 夜の 色だけ（昼は PR2 で パレットと 顔を 足す）。
  */
-
-type Face16 = readonly string[];
 type Pal = Readonly<Record<string, number>>;
-export interface Skin {
-  front: Face16;
-  back?: Face16;
-  side?: Face16;
-  top?: Face16;
-  bottom?: Face16;
-}
-const fill = (ch: string): string[] => Array.from({ length: 16 }, () => ch.repeat(16));
-const rows = (f: (x: number, y: number) => string): string[] =>
-  Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => f(x, y)).join(''));
 
 /** 夜: あい色の 布・黄色い つり目。W・T は 色ちがいで かわる（content/yokai/ittan_momen.ts の colors） */
-export const NIGHT: Pal = { W: 0x9caaf4, w: 0x8492e6, v: 0x6c7bd2, T: 0x3d4596, D: 0x343c8c, P: 0x9caaf4, K: 0x1d2150, E: 0xfff3a0, R: 0x1d2150, Y: 0xffd84a, O: 0x1d2150 };
+export const NIGHT: Pal = { W: 0xa9b5f8, w: 0x8f9df0, v: 0x6c7bd2, T: 0x3d4596, R: 0x7a5fb8, K: 0x1d2150, Y: 0xffd84a };
 
-/** 1 色の 色を w の 色ちがいの 色に 合わせて ずらす（布の こい 所） */
+/** 布の 絵の ます目（はば・前の はし → しっぽ） */
+const TW = 28;
+const PXH = 88;
+
+export type FaceName = 'night' | 'bite' | 'dizzy';
+
+/** 布の こい 所を、色ちがいの 色に 合わせて ずらす */
 function shift(c: number, from: number, to: number): number {
   let out = 0;
   for (const bit of [16, 8, 0]) out |= Math.min(255, Math.round((((c >> bit) & 255) * ((to >> bit) & 255)) / Math.max(1, (from >> bit) & 255))) << bit;
@@ -33,145 +27,108 @@ function shift(c: number, from: number, to: number): number {
 function stagePal(stage: VariantStage): Pal {
   if (stage === 1) return NIGHT;
   const cloth = variantColor('ittan_momen', stage, NIGHT.W!);
-  const edge = variantColor('ittan_momen', stage, NIGHT.T!);
-  return { ...NIGHT, W: cloth, P: cloth, w: shift(NIGHT.w!, NIGHT.W!, cloth), v: shift(NIGHT.v!, NIGHT.W!, cloth), T: edge, D: shift(NIGHT.D!, NIGHT.T!, edge) };
+  return { ...NIGHT, W: cloth, w: shift(NIGHT.w!, NIGHT.W!, cloth), v: shift(NIGHT.v!, NIGHT.W!, cloth), T: variantColor('ittan_momen', stage, NIGHT.T!) };
 }
 
-/** 面の 順 +x -x +y -y +z -z の かげ（黒で なく 青より に） */
-const SHADE: readonly (readonly [number, number, number])[] = [[0.82, 0.9, 0.97], [0.82, 0.9, 0.97], [1, 1, 1], [0.66, 0.76, 0.88], [0.9, 0.95, 0.99], [1, 1, 1]];
+/** しわの 位置を 決める 乱数（シード固定 = 毎回 同じ 絵） */
+function seeded(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+}
 
-function skinTexture(s: Skin, pal: Pal): THREE.DataTexture {
-  const side = s.side ?? s.front;
-  const top = s.top ?? fill(side[0]![8]!);
-  const mirror = side.map((r) => [...r].reverse().join(''));
-  const faces: Face16[] = [side, mirror, top, s.bottom ?? fill(side[15]![8]!), s.back ?? s.front, s.front];
-  const W = 96;
-  const data = new Uint8Array(W * 16 * 4);
-  faces.forEach((f, n) => {
-    const k = SHADE[n]!;
-    for (let y = 0; y < 16; y++)
-      for (let x = 0; x < 16; x++) {
-        const c = pal[f[y]![x]!]!;
-        const i = ((15 - y) * W + n * 16 + x) * 4;
-        const R = (c >> 16) & 255;
-        const G = (c >> 8) & 255;
-        const B = c & 255;
-        const warm = R > B + 24; // あたたかい 色は 灰色に ならない かげ
-        data[i] = R * (warm ? Math.min(1, k[1] * 1.04) : k[0]);
-        data[i + 1] = G * (warm ? k[0] * 1.02 : k[1]);
-        data[i + 2] = B * (warm ? k[0] * 0.98 : k[2]);
-        data[i + 3] = 255;
-      }
-  });
-  const tex = new THREE.DataTexture(data, W, 16, THREE.RGBAFormat);
+const flip = (q: readonly string[]): string[] => q.map((z) => [...z].reverse().join(''));
+type Put = (q: readonly string[], x: number, y: number) => void;
+
+function drawFace(put: Put, face: FaceName): void {
+  if (face === 'dizzy') {
+    const eye = ['K  K', ' KK ', ' KK ', 'K  K'];
+    put(eye, 6, 9);
+    put(eye, 18, 9);
+    put([' K K ', 'K K K'], 12, 15);
+    return;
+  }
+  const eye = ['KK   ', 'KYKK ', 'KYYKK', ' KYYK', '  KK '];
+  put(eye, 5, 8);
+  put(flip(eye), 18, 8);
+  if (face === 'night') put(['K    K', ' KKKK '], 11, 15);
+  else put([' KKKK ', 'KRRRRK', 'KRRRRK', ' KKKK '], 11, 14);
+}
+
+/** 布の 絵の 記号の ます目と、ほつれの あな。face = null は おもて（顔なし） */
+function drawCloth(face: FaceName | null): { g: string[][]; hole: Set<number> } {
+  const n = TW;
+  const g = Array.from({ length: PXH }, () => Array.from({ length: TW }, () => 'W'));
+  const r = seeded(7);
+  const hole = new Set<number>();
+  const set = (x: number, y: number, c: string): void => {
+    if (x >= 0 && x < TW && y >= 0 && y < PXH) g[y]![x] = c;
+  };
+  // しわ: 首から 広がる 長い すじ（かげと ひかりの 2 本 ひと組）
+  for (let i = 0; i < 11; i++) {
+    let x = 3 + r() * (n - 6);
+    const y0 = 24 + Math.floor(r() * 50);
+    const len = 6 + Math.floor(r() * 10);
+    const dx = (n / 2 - x) * 0.02 + (r() - 0.5) * 0.35;
+    for (let j = 0; j < len; j++, x += dx) {
+      set(Math.round(x), y0 + j, j < 2 || j > len - 3 ? 'w' : 'v');
+      if (j > 1 && j < len - 2) set(Math.round(x) + 1, y0 + j, 'w');
+    }
+  }
+  // 顔の まわりの しわ: 上の はしと ほほから 短い すじ
+  for (const [x0, y0, len, dx] of [[7, 2, 3, 0], [14, 2, 4, 0.2], [21, 2, 3, 0], [2, 14, 7, 0.35], [25, 14, 7, -0.35], [9, 21, 6, 0.25], [18, 21, 6, -0.25], [13, 22, 7, 0.1]] as const) {
+    for (let j = 0; j < len; j++) {
+      set(Math.round(x0 + dx * j), y0 + j, 'v');
+      set(Math.round(x0 + dx * j) + 1, y0 + j, 'w');
+    }
+  }
+  // ふちの かげ
+  for (let y = 0; y < PXH; y++) for (const [x, c] of [[0, 'v'], [1, 'w'], [n - 1, 'v'], [n - 2, 'w']] as const) set(x, y, c);
+  for (let x = 0; x < n; x++) {
+    set(x, 0, 'v');
+    set(x, 1, 'w');
+  }
+  if (face) drawFace((q, x0, y0) => q.forEach((z, j) => [...z].forEach((ch, i) => ch !== ' ' && set(x0 + i, y0 + j, ch))), face);
+  // しっぽの はしと よこの ほつれ
+  for (let x = 0; x < n; x++) {
+    const len = Math.round(Math.abs((((x / n) * 3) % 1) - 0.5) * 14) + Math.floor(r() * 3);
+    for (let j = 0; j < len; j++) hole.add((PXH - 1 - j) * TW + x);
+  }
+  for (let y = 26; y < PXH; y++) {
+    if (r() >= 0.16) continue;
+    const q = r() < 0.5 ? 0 : n - 1;
+    hole.add(y * TW + q);
+    if (r() < 0.4) hole.add(y * TW + (q ? q - 1 : 1));
+  }
+  return { g, hole };
+}
+
+function paint(face: FaceName | null, pal: Pal): THREE.DataTexture {
+  const { g, hole } = drawCloth(face);
+  const data = new Uint8Array(TW * PXH * 4);
+  for (let y = 0; y < PXH; y++) {
+    for (let x = 0; x < TW; x++) {
+      const v = pal[g[y]![x]!]!;
+      const i = ((PXH - 1 - y) * TW + x) * 4;
+      data[i] = v >> 16;
+      data[i + 1] = (v >> 8) & 255;
+      data[i + 2] = v & 255;
+      data[i + 3] = hole.has(y * TW + x) ? 0 : 255;
+    }
+  }
+  const tex = new THREE.DataTexture(data, TW, PXH, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.NearestFilter;
   tex.generateMipmaps = false;
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
+  tex.userData.shared = true; // 妖怪の dispose では 消さない
   return tex;
 }
 
-const texCache = new Map<string, THREE.DataTexture>();
-/** 同じ 絵と 色の テクスチャは 1 まいを 使いまわす（妖怪の dispose では 消さない） */
-function sharedTexture(s: Skin, pal: Pal): THREE.DataTexture {
-  const key = JSON.stringify([s, pal]);
-  let tex = texCache.get(key);
-  if (!tex) {
-    texCache.set(key, (tex = skinTexture(s, pal)));
-    tex.userData.shared = true;
-  }
-  return tex;
+const texCache = new Map<string, Record<VariantStage, THREE.DataTexture>>();
+/** 色の 段階 1〜3 の 絵（applyDollBrightness が 段階で 差しかえる）。同じ 絵は どの 体も 1 まいを 使いまわす */
+export function stageTextures(face: FaceName | null): Record<VariantStage, THREE.DataTexture> {
+  const key = String(face);
+  let set = texCache.get(key);
+  if (!set) texCache.set(key, (set = { 1: paint(face, stagePal(1)), 2: paint(face, stagePal(2)), 3: paint(face, stagePal(3)) }));
+  return set;
 }
-/** 色の 段階 1〜3 の テクスチャ（applyDollBrightness が 段階で 差しかえる） */
-export function stageTextures(s: Skin): Record<VariantStage, THREE.DataTexture> {
-  return { 1: sharedTexture(s, stagePal(1)), 2: sharedTexture(s, stagePal(2)), 3: sharedTexture(s, stagePal(3)) };
-}
-
-/** はば x を 前（-z）で front 倍・うしろで back 倍。xOut が 0 で なければ、かわりに xOut の がわの はし の z を |xOut| 倍 */
-function taper(g: THREE.BufferGeometry, front: number, back: number, xOut: number): void {
-  const v = g.attributes.position as THREE.BufferAttribute;
-  for (let i = 0; i < v.count; i++) {
-    if (xOut) {
-      if (v.getX(i) * Math.sign(xOut) > 0) v.setZ(i, v.getZ(i) * Math.abs(xOut));
-    } else v.setX(i, v.getX(i) * (v.getZ(i) < 0 ? front : back));
-  }
-}
-
-const geoCache = new Map<string, THREE.BoxGeometry>();
-/** 箱の 形（大きさごとに 1 こ）。textured = 絵の 6 こまを 面に わりあてる / でなければ 面の かげを 頂点の 色に 持つ */
-export function momenGeo(textured: boolean, w: number, h: number, d: number, front = 1, back = 1, xOut = 0): THREE.BoxGeometry {
-  const key = `${textured}|${w}|${h}|${d}|${front}|${back}|${xOut}`;
-  let g = geoCache.get(key);
-  if (g) return g;
-  g = new THREE.BoxGeometry(w, h, d);
-  if (textured) {
-    const uv = g.attributes.uv as THREE.BufferAttribute;
-    for (let n = 0; n < 6; n++)
-      for (let v = 0; v < 4; v++) {
-        const i = n * 4 + v;
-        uv.setX(i, (n + 0.002 + uv.getX(i) * 0.996) / 6);
-      }
-  } else {
-    const colors = new Float32Array(24 * 3);
-    const c = new THREE.Color();
-    for (let n = 0; n < 6; n++) {
-      const k = SHADE[n]!;
-      c.setRGB(k[0], k[1], k[2], THREE.SRGBColorSpace);
-      for (let v = 0; v < 4; v++) c.toArray(colors, (n * 4 + v) * 3);
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  }
-  taper(g, front, back, xOut);
-  geoCache.set(key, g);
-  return g;
-}
-
-// ---------------------------------------------------------------- 顔（夜）
-
-const put = (base: Face16, dots: readonly (readonly [string, number, number])[]): string[] => {
-  const g = base.map((r) => [...r]);
-  for (const [s, x, y] of dots) [...s].forEach((ch, i) => ch !== ' ' && (g[y]![x + i] = ch));
-  return g.map((r) => r.join(''));
-};
-
-export type FaceName = 'night' | 'bite' | 'dizzy';
-const Y = 5;
-const HEAD_BASE = rows((x, y) => (y < 2 ? 'T' : (x === 0 || x === 15) && y > 10 ? 'v' : 'W'));
-const SLANT: readonly (readonly [string, number, number])[] = [
-  ['KK', 1, Y - 2], ['KYKK', 1, Y - 1], ['KYYYK', 1, Y], ['KYYKK', 1, Y + 1], [' KKKK', 1, Y + 2],
-  ['KK', 13, Y - 2], ['KKYK', 11, Y - 1], ['KYYYK', 10, Y], ['KKYYK', 10, Y + 1], ['KKKK', 10, Y + 2],
-];
-/** 夜の 顔: ふだん（黄色い つり目と ぎざぎざの 口）・突進（きばを むく）・目を 回す（隙） */
-export const FACES: Readonly<Record<FaceName, Face16>> = {
-  night: put(HEAD_BASE, [...SLANT, ['K K K K', 4, Y + 5], [' K K K ', 4, Y + 6]]),
-  bite: put(HEAD_BASE, [...SLANT, ['KKKKKKKK', 4, Y + 4], ['KEKEKEKK', 4, Y + 5], ['KKKKKKKK', 4, Y + 6], ['KEKEKEK', 4, Y + 7], ['KKKKKKK', 4, Y + 8]]),
-  dizzy: put(HEAD_BASE, [
-    ['K  K', 2, Y - 1], [' KK ', 2, Y], [' KK ', 2, Y + 1], ['K  K', 2, Y + 2],
-    ['K  K', 10, Y - 1], [' KK ', 10, Y], [' KK ', 10, Y + 1], ['K  K', 10, Y + 2],
-    ['KK', 5, Y + 5], ['KK', 7, Y + 4], ['KK', 9, Y + 5],
-  ]),
-};
-/** 頭の 顔の ほかの 面 */
-export const HEAD_REST: Omit<Skin, 'front'> = {
-  back: rows((_x, y) => (y < 3 ? 'T' : 'W')),
-  side: rows((_x, y) => (y < 3 ? 'T' : y > 11 ? 'w' : 'W')),
-  top: rows((x) => (x > 6 && x < 9 ? 'T' : 'W')),
-};
-
-// ---------------------------------------------------------------- 布（ふとん の もよう: ふちと 花）
-
-const flower = (x: number, y: number): boolean => {
-  const a = Math.abs(x - 7.5);
-  const b = Math.abs(y - 7.5);
-  return (a < 1 && b < 5) || (b < 2 && a < 3);
-};
-/** 胴の 節の 絵（deco = 花の ある 節）。花の 色は 夜は ふちと 同じ 色（T） */
-export function clothSkin(deco: boolean): Skin {
-  return {
-    front: fill('w'),
-    side: rows((_x, y) => (y > 9 ? 'v' : 'T')),
-    top: rows((x, y) => (x < 2 || x > 13 ? 'T' : deco && flower(x, y) ? 'T' : !deco && y % 8 === 3 && (x === 5 || x === 10) ? 'v' : 'W')),
-    bottom: rows((x) => (x < 2 || x > 13 ? 'T' : 'w')),
-  };
-}
-export const FORK_SKIN: Skin = { front: fill('T'), top: rows((_x, y) => (y > 7 ? 'T' : 'W')) };
