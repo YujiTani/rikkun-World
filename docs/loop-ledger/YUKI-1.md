@@ -26,3 +26,5 @@
 | 2 | dev | developer | 【重大】`src/combat/chill.test.ts` AC15「走り 3.36」: 息が 当たった あとの 怯み（24 ステップ）が 5 ＋ 20 ステップの 助走の さいごまで つづき、走りは 加速の 分が 30 ステップの 計測に 入って 3.22 に なる（速さそのものは 3.36）。当てた あとの 助走を 5 ステップ ふやせば よい | テストの 測り方 | | 直した |
 | 2 | dev | developer | 【重大】`src/yokai/ai/mineSpawn.test.ts`（前から ある 6 件）: ペアは 1 回で 2 体 出るので「100 体」が 101・出現の 間かくに 0 が まじる。rig の 設定に `yokaiWeights.yuki_onna = 0`（と yuki_jijii）を 足すと 19 件 全部 緑（手元で 確かめて 戻した） | 新しい 出方に 前の テストが 合わない | | 直した |
 
+| 3 | dev | code-reviewer | 【軽微】`src/yokai/ai/fireballs.ts` `snowTouch`: 玉の まん中が 人の よこに 来る まで 当たらない。絵は 体に 半分 めりこんで から 当たり、パリィの 時が 火の玉より 約 7 ステップ おそい。近づく 速さが 14 ブロック/秒を こえると（速く 走って 向かう）すりぬける ことが ある（計算。未確認） | 当たりの 決め方 | | 未対応 |
+| 3 | dev | code-reviewer | 【軽微】`src/combat/hook.ts` `iceShown: combat.frozen()` は 見た目を 見て いない（氷が 出なくても `e2e/yuki2.spec.ts` は 緑）。`ChillFx` の 氷の visible を 返す | 空振り | | 未対応 |
