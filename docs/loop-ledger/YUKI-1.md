@@ -18,3 +18,8 @@
 | 1 | dev | code-reviewer | 【軽微】`e2e/yuki1.spec.ts:12` `DIST = 5` だと 壁の 面が 17.0 で マスの 境目。マス 16 に そろえる 実装は ゆきじじいの 体と 重なって「置ける」対照が 落ちる。板と マスが ずれる 実装は 歩きの 上下の 確かめで 落ちる。DIST 5.5 にし、`iceWall.test.ts` AC7 で box が cells の 中に ある ことを 見る | テストの 置き場所 | | 直した |
 | 1 | dev | code-reviewer | 【軽微】`src/yokai/ai/iceWall.test.ts` 自分が 攻撃・隙・よろけ中に ねらわれても 壁を えらばない（§4.3）を だれも 見ていない | 基準の 抜け | | 直した |
 | 1 | dev | code-reviewer | 【軽微】`src/yokai/ai/iceWall.test.ts`「妖怪は すりぬける」は 通った 時に 壁が まだ ある ことを 確かめていない（とけた あとでも 通る 形） | 確かめの 弱さ | | 直した |
+| 1 | test | code-reviewer | 【重大】AC19・§4.6: 2P の つなぎを 見る テストが ない。`duo/p2Partner.ts` の `hurt` と `duo/p2Life.ts` は 6 つ目の effect を わたさず、`game/wire/duoPlay.ts` の 歩く 倍率に `moveMul()` が なくても 全部 緑（`chill.test.ts` の 2P は 別の rig 2 つ、`yukiOnna.test.ts` の 2P は にせの partner） | 空振り（本物の つなぎを 通らない） | | 直した（`combat/chill2P.test.ts`） |
+| 1 | test | code-reviewer | 【軽微】`yukiDodge.test.ts` `half` を 中で 使って いない（新しい rig で 同じ 列）。つららの 影は 10 こで なく 同じ 5 こを 2 回 | 基準より 甘い | | 直した |
+| 1 | test | code-reviewer | 【軽微】`yukiDodge.test.ts` `usable()` が 雪女の 前の 壁で 輪（freeze）も はぶく。仕様は 輪に 壁は 関係ない（はぶくのは 息だけ） | 基準より 甘い | | 直した |
+| 1 | test | code-reviewer | 【軽微】`yukiDodge.test.ts` `placeIceWall` が いつも false でも 壁の 組が 黙って 全部 はぶかれて 緑。ためした 壁の 組の 数を 確かめる | 空振り | | 直した |
+| 1 | test | code-reviewer | 【軽微】抜け: 片方が 遠くで 消えた あと もう 片方を たおしても `onPairDefeat` は 0 回（§4.10）／雪女の 体力が へった ときの かばう（§4.3。AC に ない）／AC19 後半・AC42 の 霜・アイコンの UI 検査の 場面（開発で 足すと 約束に 書いた だけ） | 基準の 抜け | | 一部 直した（遠くで 消えた あと・体力が へった かばうを 足した。UI 検査の 場面は 開発で 足す） |

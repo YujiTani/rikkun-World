@@ -143,6 +143,22 @@ describe('AC23: かばう', () => {
     expect(n).toBeGreaterThanOrEqual(55);
     expect(n).toBeLessThanOrEqual(85);
   });
+  it('雪女の 体力が へった ときも かばう（当てた 人の 方へ）', () => {
+    let n = 0;
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = coverScene(seed);
+      t.m.damage(t.onna, 1, { ...t.player.position });
+      for (let k = 0; k < 100; k++) {
+        t.step(1);
+        const w = t.m.iceWalls()[0];
+        if (!w) continue;
+        n++;
+        expect((w.box.min.x + w.box.max.x) / 2, `seed ${seed}`).toBeGreaterThan(t.onnaPos().x);
+        break;
+      }
+    }
+    expect(n).toBeGreaterThanOrEqual(12);
+  });
   it('雪女の 隙の 間は 出さない', () => {
     for (let seed = 1; seed <= 30; seed++) {
       const t = coverScene(seed);
@@ -289,6 +305,16 @@ describe('AC39: 実績「ゆきの ふたり」の 知らせ（onPairDefeat）',
     t.kill(t.onna);
     t.step(10);
     expect(t.got).toEqual([{ hit1: true, hit2: true }]);
+  });
+  it('片方が 遠くで 消えた あと、もう 片方を たおしても 0 回', () => {
+    const got: unknown[] = [];
+    const r = pairRig({ world: flatWorld(256, 96), player: { x: OX + 6, y: FEET, z: CENTER }, extra: { onPairDefeat: (i: unknown) => got.push(i) } as never });
+    const { jijii, onna } = r.pair({ aiJijii: false, aiOnna: false }, r.at(OX), r.at(OX + 150));
+    r.step(5);
+    expect(r.m.list().find((e) => e.id === onna), '遠いので 消えた').toBeUndefined();
+    r.kill(jijii);
+    r.step(100);
+    expect(got).toEqual([]);
   });
   it('1 人ずつ 出した 2 体は ペアと 数えない', () => {
     const got: unknown[] = [];

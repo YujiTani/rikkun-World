@@ -88,8 +88,8 @@ function threats(c: Cast, k: number, now: XZ, walls: Box[], shadows: Shadow[]): 
   switch (c.move) {
     case 'staff':
       return [{ from: s + 60, to: s + 60, margin: (p) => (({ a, l }) => Math.max(l - 1.3, a - 3.1, -a))(local(c.origin, c.aim, p)) }];
-    case 'freeze':
-      return [{ from: s + 94, to: s + 94, margin: (p) => (seen(p) ? Math.hypot(p.x - c.origin.x, p.z - c.origin.z) - 3 : BIG) }];
+    case 'freeze': // 輪は 氷の 壁に 関係ない
+      return [{ from: s + 94, to: s + 94, margin: (p) => Math.hypot(p.x - c.origin.x, p.z - c.origin.z) - 3 }];
     case 'icicle':
       return shadows.map((sh, i) => {
         const at = s + [76, 80, 84][i]!;
@@ -159,7 +159,7 @@ function usable(c: Combo): boolean {
   const onnaFirst = c.offset >= 0;
   const jijiiFirst = c.offset <= 0;
   if (onnaFirst && c.onna === 'freeze' && c.dO > 3) return false;
-  if (onnaFirst && c.onna !== 'icicle' && c.wall === 'onna') return false;
+  if (onnaFirst && c.onna === 'breath' && c.wall === 'onna') return false;
   if (jijiiFirst && c.jijii === 'staff' && c.dJ > 2.2) return false;
   if (jijiiFirst && c.jijii === 'snowball' && (c.dJ < 3 || c.wall === 'jijii')) return false;
   return true;
@@ -227,14 +227,17 @@ function sim(r: ReturnType<typeof yukiRig>, c: Combo): { hits: number; decisions
 
 const OFFSETS = Array.from({ length: 13 }, (_, i) => -120 + i * 20);
 const ANGLES = Array.from({ length: 7 }, (_, i) => i * 30);
-/** つららの 影の 向きは 10 こ（同じ 係で 出しなおすと 体の id が かわり、別の 列に なる）。1 本 5 秒の ために 2 つに わける */
+/** つららの 影の 向きは 10 こ（同じ 係で 出しなおすと 体の id が かわり、別の 列に なる）。1 本 5 秒の ために シードの ちがう 2 本（5 こずつ）に わける */
 const CASES = (['breath', 'icicle', 'freeze'] as const).flatMap((onna) =>
   (['staff', 'snowball'] as const).flatMap((jijii) => OFFSETS.flatMap((offset) => (onna === 'icicle' ? [0, 1] : [0]).map((half) => [onna, jijii, offset, half] as const))),
 );
 
 describe('AC20: 重なった ときの よけ場所', () => {
-  it.each(CASES)('%s × %s ずれ %i（%i）: 当たり 0', (onna, jijii, offset) => {
-    const r = yukiRig({ world: flatWorld() });
+  it.each(CASES)('%s × %s ずれ %i（%i）: 当たり 0', (onna, jijii, offset, half) => {
+    // id は 1 本の 中で 数百まで なので、シードを 大きく はなすと 2 本の 列は 重ならない
+    const r = yukiRig({ world: flatWorld(), seed: 1 + half * 100_000 });
+    // 壁の 組が 黙って 全部 はぶかれない ように、使える 組と 実際に ためした 組を 数える
+    const walled = { onna: { usable: 0, tried: 0 }, jijii: { usable: 0, tried: 0 } };
     const bad: string[] = [];
     for (const dO of [3, 5])
       for (const dJ of [2, 4])
@@ -242,9 +245,11 @@ describe('AC20: 重なった ときの よけ場所', () => {
           for (const wall of ['none', 'onna', 'jijii'] as const) {
             const c: Combo = { onna, jijii, offset, dO, dJ, deg, wall };
             if (!usable(c)) continue;
+            if (wall !== 'none') walled[wall].usable++;
             for (let n = 0; n < (onna === 'icicle' ? 5 : 1); n++) {
               const got = sim(r, c);
               if (!got) break;
+              if (wall !== 'none' && n === 0) walled[wall].tried++;
               const tag = `${dO}/${dJ}/${deg}/${wall}#${n}`;
               if (!got.second) bad.push(`${tag} わざが 出ない`);
               if (got.decisions !== (offset === 0 ? 1 : 2)) bad.push(`${tag} 向き ${got.decisions} 回`);
@@ -252,5 +257,6 @@ describe('AC20: 重なった ときの よけ場所', () => {
             }
           }
     expect(bad).toEqual([]);
+    for (const k of ['onna', 'jijii'] as const) if (walled[k].usable > 0) expect(walled[k].tried, `${k} の 前の 壁を ためした 組`).toBeGreaterThan(0);
   });
 });

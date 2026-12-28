@@ -122,7 +122,7 @@ moves: {
 - 足・氷は `PlayerCombat.damage` の **6 つ目** `effect?: 'slow' | 'freeze'`（5 つ目 knock は undefined）。2P は `partner.hurt` の 6 つ目。息 = slow、輪 = freeze。パリィは `by: 'attack'`（成功 = ダメージも effect も なし・よろけない。おしい = 半分の ダメージで effect は つく）。
 - `CombatConfig` に `slowTicks 120`・`slowMoveMul 0.6`・`freezeTicks 60`・`thawInvincibleTicks 60`・`noRefreezeTicks 300`。
 - `PlayerCombatImpl`: `frozen(): boolean`、`chill(): { slow: number; frozen: number; noFreeze: number }`（のこり ステップ）、`moveMul(): number`（おそい 0.6・ほか 1）。こおって いる 間は `blocksInput()` が true。
-- `noMoveInputFor(who, combat)` は `combat.frozen?.()` が true なら 1P・2P とも true。`game/step.ts`・`duoPlay.ts` で `moveMul()` を 歩く 倍率に かける。
+- `noMoveInputFor(who, combat)` は `combat.frozen?.()` が true なら 1P・2P とも true。`combat/knockStop.ts` に `chillMulOf(combat: { moveMul?(): number }): number`（`moveMul` が なければ 1）を 足し、`game/step.ts`（`controller.motion.speedMul = …`）と `game/wire/duoPlay.ts`（`m.speedMul = …`）の 式で かける（`combat/chill2P.test.ts` が 2 つの 式の 中に `chillMulOf(` が あるかも 見る）。2P の effect は `createP2Partner` の `hurt`（6 つ目）→ `P2Life.damage` → `PlayerCombatImpl.damage` へ わたす。
 - `window.__rikkun.combat.state()` に `chill`（上の 形）と `iceShown: boolean`（体の 氷の 見た目が 出て いる）。
 - 見本の `createYokai('yuki_onna').attack()` は 息: 3.9 秒。当たりは 箱では ない（`yokai.test.ts` の 箱と 段階の 確かめから 外した）。背は 1.6。
 - テストに ない 所（開発で いっしょに）: 霜と「おそい」の アイコンの 画面ごとの 出し分け（AC19 の 後半・AC42）は UI 検査（`e2e/ui-gate.spec.ts` に 場面を 足す）。
