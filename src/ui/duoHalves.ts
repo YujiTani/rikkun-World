@@ -10,6 +10,7 @@ import { Clock } from './clock';
 import type { ClockPhases } from './clockModel';
 import { CraftHint } from './craftHint';
 import { DamageEdge } from './damageEdge';
+import { FrostEdge } from './frostEdge';
 import type { DeathScreen } from './deathScreen';
 import { tokenPx, viewWidth } from './duoAimHud';
 import { DUO_HALF_ID, halfId, type HalfKey } from './duoHalfIds';
@@ -161,6 +162,7 @@ export interface Halves1P {
   clock: Clock;
   homeNotice: HomeNotice;
   edge: DamageEdge;
+  frost: FrostEdge;
   inkDim: InkDim;
   deathScreen: DeathScreen;
   buff: BuffIcons;
@@ -195,6 +197,7 @@ interface Built {
   clock: Clock;
   home: HomeNotice;
   edge: DamageEdge;
+  frost: FrostEdge;
   ink: InkDim;
   buff: BuffIcons;
   buffModel: BuffModel;
@@ -232,6 +235,7 @@ export class DuoHalves {
       clock: new Clock(hud, this.d.clockPhases, 2),
       home: new HomeNotice(hud, 2),
       edge: new DamageEdge(hud, 2),
+      frost: new FrostEdge(hud, 2),
       ink: new InkDim(hud, 2),
       buff: new BuffIcons(hud, 2, this.d.cluster2()),
       buffModel: createBuffModel(),
@@ -258,6 +262,7 @@ export class DuoHalves {
       b.clock.mark(on);
       b.home.mark(on);
       b.edge.mark(on);
+      b.frost.mark(on);
       b.ink.mark(on);
       b.buff.mark(on);
       b.plates.mark(on);
@@ -265,6 +270,7 @@ export class DuoHalves {
         b.title.sync(null);
         b.home.clear();
         b.edge.clear();
+        b.frost.set(false);
         b.ink.set(0);
         b.buff.sync([]);
         b.craft.update(false, 0);
@@ -277,6 +283,7 @@ export class DuoHalves {
     p.clock.mark(on);
     p.homeNotice.mark(on);
     p.edge.mark(on);
+    p.frost.mark(on);
     p.inkDim.mark(on);
     p.deathScreen.mark(on);
     p.buff.mark(on);
@@ -312,6 +319,11 @@ export class DuoHalves {
     if (!b || !this.on) return;
     if (action === 'edge') b.edge.flash();
     else if (action === 'respawn') b.home.show();
+  }
+
+  /** YUKI-1: 2P が こおって いる 間の 霜（2P の 半分だけ） */
+  frost(on: boolean): void {
+    if (this.b && this.on) this.b.frost.set(on);
   }
 
   /** 毎ステップ 1 回: 時間を すすめる・すみの 暗さ・バフ・つくれる マーク（`halvesCoveredBy` で covered = 開いた 人の 半分〔halvesCoveredBy〕に 2P の 半分が ふくまれる とき 2P の 分を 消す） */

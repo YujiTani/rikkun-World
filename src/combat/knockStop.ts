@@ -3,8 +3,14 @@
  */
 
 /** 歩く・走る・ジャンプの 入力を 止めるか。1P は 怯みでも 止まる。2P は ふっとばし だけ（今の 怯みで 2P が 歩ける のは 変えない） */
-export function noMoveInputFor(who: 1 | 2, combat: { flinchTicks(): number; knockedDown(): boolean }): boolean {
+export function noMoveInputFor(who: 1 | 2, combat: { flinchTicks(): number; knockedDown(): boolean; frozen?(): boolean }): boolean {
+  if (combat.frozen?.()) return true; // YUKI-1: こおって いる 間は 1P も 2P も 歩けない
   return who === 1 ? combat.flinchTicks() > 0 : combat.knockedDown();
+}
+
+/** 足が おそい（YUKI-1）の 歩く 倍率。持たない 物は 1 */
+export function chillMulOf(combat: { moveMul?(): number }): number {
+  return combat.moveMul?.() ?? 1;
 }
 
 /** ふっとばない（ダメージと 今の 怯みだけ）: 乗り物・ロープ・体が ういて いる・ガシャドクロに 運ばれて いる */

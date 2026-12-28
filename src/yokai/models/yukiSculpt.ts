@@ -11,6 +11,10 @@ const lerp = (a: number, b: number, k: number): number => a + (b - a) * k;
 export type V3 = readonly [number, number, number];
 
 /** ドット絵 1 枚 */
+/** 雪の けっしょうの 印（大・小） */
+const FLAKE_BIG = ['....#.#....', '.#...#...#.', '..#..#..#..', '...#.#.#...', '#...###...#', '.#########.', '#...###...#', '...#.#.#...', '..#..#..#..', '.#...#...#.', '....#.#....'];
+const FLAKE_SMALL = ['...#...', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '...#...'];
+
 export class Art {
   readonly px: Int32Array;
   constructor(readonly w: number, readonly h: number, f: number | ((x: number, y: number) => number)) {
@@ -24,6 +28,12 @@ export class Art {
   rect(x: number, y: number, w: number, h: number, c: number): this {
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
     return this;
+  }
+  /** 中心 (cx, cy) に 雪の けっしょうを 描く（r が 5 以上なら 大きい 方） */
+  crystal(cx: number, cy: number, r: number, c: number): this {
+    const rows = r >= 5 ? FLAKE_BIG : FLAKE_SMALL;
+    const h = (rows.length - 1) / 2;
+    return this.stamp(rows, Math.round(cx - h), Math.round(cy - h), { '#': c });
   }
   stamp(rows: readonly string[], x: number, y: number, pal: Record<string, number>, flip = false): this {
     rows.forEach((r, j) => {
@@ -116,6 +126,8 @@ export interface LoftOpt {
   capB?: boolean;
   warm?: boolean;
   order?: THREE.EulerOrder;
+  /** 前・後ろの 絵の 横の 長さ（省くと 輪の はば。絵の 中心を そろえる） */
+  absU?: number;
   /** 作らない 面の 向き（f fc s bc b を 空白区切り） */
   skip?: string;
 }
@@ -199,8 +211,10 @@ export class Sculpt {
         const rb = o.rings[i + 1]!;
         const kd = kind[0]!;
         const paint = kd === 'f' ? o.paint : kd === 'b' ? (o.back ?? o.side ?? o.paint) : (o.side ?? o.paint);
-        const U = (p: { x: number; z: number }, r: Ring): number =>
-          kd === 'f' ? 0.5 - p.x / (r.w || 1) : kd === 'b' ? 0.5 + p.x / (r.w || 1) : 0.5 - p.z / (r.d || 1);
+        const U = (p: { x: number; z: number }, r: Ring): number => {
+          const w = o.absU ?? r.w;
+          return kd === 'f' ? 0.5 - p.x / (w || 1) : kd === 'b' ? 0.5 + p.x / (w || 1) : 0.5 - p.z / (r.d || 1);
+        };
         const va = Math.abs(ra.y - y0) / total;
         const vb = Math.abs(rb.y - y0) / total;
         const out = new THREE.Vector3(kind === 's' ? (k === (ch ? 2 : 1) ? -1 : 1) : 0, 0, kd === 'f' ? -1 : kd === 'b' ? 1 : 0);

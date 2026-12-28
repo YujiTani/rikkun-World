@@ -1,4 +1,4 @@
-import { YOKAI_IDS } from '../content/yokai/ids';
+import { MOVE_YOKAI_IDS, YOKAI_IDS } from '../content/yokai/ids';
 import type { Rgba } from '../world/blocks/textures';
 import { drawPixels, type Pixels } from './itemIcon';
 
@@ -85,8 +85,30 @@ class Canvas16 {
   }
 }
 
+/** わざの 表の ある 妖怪（雪の 2 人）の 印。表なので 書き忘れは 型で 落ちる */
+const MOVER_MARKS: Record<(typeof MOVE_YOKAI_IDS)[number], (c: Canvas16) => void> = {
+  // ゆきじじい: 雪の のった わらの かさ ＋ 白い ひげ ＋ 青い 目
+  yuki_jijii: (c) => {
+    c.disc(8, 11, 5, C.sand).rect(5, 9, 2, 1, C.blue).rect(9, 9, 2, 1, C.blue);
+    c.rect(4, 11, 8, 3, C.white).rect(6, 14, 4, 2, C.white);
+    c.map(['.....XXXX.....', '...XXXXXXXX...', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX'], { X: C.yellow }, 1, 4).rect(6, 2, 4, 2, C.white).rect(5, 3, 6, 2, C.white);
+  },
+  // ゆきおんな: 水色の ふわふわ髪 ＋ にこにこ ＋ 雪うさぎ ＋ 赤い リボン
+  yuki_onna: (c) => {
+    c.disc(8, 8, 7, C.sky).rect(4, 6, 8, 7, C.sand).smile(7);
+    c.rect(2, 3, 4, 3, C.white).put(3, 4, C.red).put(5, 4, C.red);
+    c.rect(4, 13, 8, 2, C.red).rect(7, 13, 2, 3, C.red);
+  },
+};
+
+const isMoverMark = (kind: MarkKind): kind is (typeof MOVE_YOKAI_IDS)[number] => kind in MOVER_MARKS;
+
 function build(kind: MarkKind): Pixels {
   const c = new Canvas16();
+  if (isMoverMark(kind)) {
+    MOVER_MARKS[kind](c);
+    return c.p;
+  }
   switch (kind) {
     case 'karakasa': // からかさ: 赤いかさ ＋ にこにこ
       c.disc(8, 8, 7, C.red).rect(0, 8, 16, 8, T).rect(1, 8, 14, 2, C.red).rect(7, 1, 2, 2, C.brown);
@@ -127,11 +149,6 @@ function build(kind: MarkKind): Pixels {
       c.rect(6, 2, 7, 6, C.blue).rect(6, 0, 1, 2, C.purple).rect(12, 0, 1, 2, C.purple);
       c.rect(7, 4, 2, 2, C.yellow).rect(10, 4, 2, 2, C.yellow);
       c.rect(7, 8, 5, 3, C.blue).rect(4, 10, 6, 3, C.blue).rect(2, 12, 4, 3, C.blue).rect(1, 14, 2, 1, C.purple).rect(7, 9, 1, 2, C.purple).rect(4, 12, 3, 1, C.purple);
-      break;
-    case 'yuki_jijii': // ゆきじじい: 雪の のった わらの かさ ＋ 白い ひげ ＋ 青い 目
-      c.disc(8, 11, 5, C.sand).rect(5, 9, 2, 1, C.blue).rect(9, 9, 2, 1, C.blue);
-      c.rect(4, 11, 8, 3, C.white).rect(6, 14, 4, 2, C.white);
-      c.map(['.....XXXX.....', '...XXXXXXXX...', '.XXXXXXXXXXXX.', 'XXXXXXXXXXXXXX'], { X: C.yellow }, 1, 4).rect(6, 2, 4, 2, C.white).rect(5, 3, 6, 2, C.white);
       break;
     case 'heart':
       c.map(

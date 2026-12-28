@@ -165,6 +165,9 @@
     "defeat.yuki_jijii.1",
     "defeat.yuki_jijii.10",
     "defeat.yuki_jijii.50",
+    "defeat.yuki_onna.1",
+    "defeat.yuki_onna.10",
+    "defeat.yuki_onna.50",
     "defeat.low.1",
     "defeat.low.5",
     "defeat.low.20",
@@ -177,6 +180,7 @@
     "defeat.with.yumi.1",
     "blade.combo3.1",
     "defeat.chain.1",
+    "yuki.pair.1",
     "guard.all.1",
     "guard.all.10",
     "guard.all.100",
@@ -1173,7 +1177,8 @@
     "ittan_momen",
     "noppera_kazekiri",
     "noppera_oowaraji",
-    "yuki_jijii"
+    "yuki_jijii",
+    "yuki_onna"
   ],
   "YOKAI_ORDER": [
     "karakasa",
@@ -1185,7 +1190,8 @@
     "noppera_kazekiri",
     "noppera_oowaraji",
     "ittan_momen",
-    "yuki_jijii"
+    "yuki_jijii",
+    "yuki_onna"
   ],
   "fuelOrder": [
     "coal_ore",

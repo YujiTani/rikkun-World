@@ -6,6 +6,7 @@ import { NOPPERA_KAZEKIRI } from './noppera_kazekiri';
 import { NOPPERA_OOWARAJI } from './noppera_oowaraji';
 import { NOPPERA_TSURUTSURU } from './noppera_tsurutsuru';
 import { YUKI_JIJII } from './yuki_jijii';
+import { YUKI_ONNA } from './yuki_onna';
 import { NURIKABE } from './nurikabe';
 import { ROKUROKUBI } from './rokurokubi';
 import { TAKO_HACHIMAKI } from './tako_hachimaki';
@@ -33,6 +34,7 @@ export const YOKAI_DEFS: Readonly<Record<YokaiKind, YokaiDef>> = {
   noppera_oowaraji: NOPPERA_OOWARAJI,
   ittan_momen: ITTAN_MOMEN,
   yuki_jijii: YUKI_JIJII,
+  yuki_onna: YUKI_ONNA,
 };
 
 /** 全種類（ids.ts の 順）から { 種類: 値 } を 作る（全件そろう） */

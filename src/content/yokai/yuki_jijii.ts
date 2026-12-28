@@ -28,6 +28,7 @@ export const YUKI_JIJII: YokaiDef = {
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
   drops: [], // PR4 で 足す
+  dama: { min: 3, max: 7 }, // こ: 二つ名なし
   // 色ちがいは しめなわと こんの 布だけ（わら・ひげ・氷は かえない = 雪の 上でも わら色で 見える）
   colors: {
     2: { 0xf3e6c4: 0x8fc4f4, 0xcdb27e: 0x5a8fd0, 0x2f4a8c: 0x6a3f98 },

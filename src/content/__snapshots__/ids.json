@@ -1147,6 +1147,9 @@
     "defeat.yuki_jijii.1",
     "defeat.yuki_jijii.10",
     "defeat.yuki_jijii.50",
+    "defeat.yuki_onna.1",
+    "defeat.yuki_onna.10",
+    "defeat.yuki_onna.50",
     "drop.first.1",
     "eat.all.1",
     "eat.all.10",
@@ -1316,7 +1319,8 @@
     "wear.kabuto.1",
     "wear.kote.1",
     "wear.suneate.1",
-    "wear.yoroi.1"
+    "wear.yoroi.1",
+    "yuki.pair.1"
   ],
   "statKeys": [
     "area:camp",
@@ -2120,6 +2124,7 @@
     "defeat:rokurokubi",
     "defeat:tako_hachimaki",
     "defeat:yuki_jijii",
+    "defeat:yuki_onna",
     "defeatLow",
     "defeatWith:bokuto",
     "defeatWith:crystal_katana",
@@ -3049,6 +3054,7 @@
     "wild:*",
     "wild:kinds",
     "yakata:found",
-    "yakata:won"
+    "yakata:won",
+    "yukiPair"
   ]
 }

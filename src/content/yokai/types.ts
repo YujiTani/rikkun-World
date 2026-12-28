@@ -60,6 +60,15 @@ interface YokaiMoves {
   snowball?: YokaiAttackMove & { aimLockStep: number; speed: number; distance: number; size: number; releaseHeight: number; releaseForward: number };
   /** 氷の 壁（攻撃ではない。数は ai/iceWallTuning.ts） */
   wall?: YokaiMoveTime;
+  /** 前の おうぎ形に 息を ふく: length = 先（ブロック）・halfAngleDeg = 左右の 開き（度）・extendSteps = 先が のびきるまで（ステップ） */
+  breath?: YokaiAttackMove & { length: number; halfAngleDeg: number; extendSteps: number };
+  /**
+   * つらら おとし: shadowStep = 影が 決まる ステップ・fallSteps = 1 本ずつ 落ちる ステップ・radius = 影の 半径・
+   * spread = 足もとから 2・3 つ目の 影まで（ブロック）・headroom = ねらう 人の 足もとから 上に いる 空き（マス）
+   */
+  icicle?: YokaiAttackMove & { shadowStep: number; fallSteps: readonly number[]; radius: number; spread: number; headroom: number };
+  /** まわりを こおらせる: radius = 輪の 半径・maxDy = 当たる 高さの 差（これ 未満）・againSteps = 次に 使えるまで（ステップ） */
+  freeze?: YokaiAttackMove & { radius: number; maxDy: number; againSteps: number };
 }
 
 /** 動きの数（体力 hp は 強さの式で 計算して YokaiStats に 入れる） */

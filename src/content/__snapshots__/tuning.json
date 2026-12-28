@@ -53,7 +53,8 @@
     "nurikabe": 16,
     "rokurokubi": 2,
     "tako_hachimaki": 2,
-    "yuki_jijii": 3
+    "yuki_jijii": 3,
+    "yuki_onna": 3
   },
   "COUNTRY_TABLE": [
     {
@@ -70,7 +71,8 @@
         "nurikabe": 20,
         "rokurokubi": 25,
         "tako_hachimaki": 20,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "はじまりの はらっぱ"
     },
@@ -88,7 +90,8 @@
         "nurikabe": 15,
         "rokurokubi": 40,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "もり"
     },
@@ -106,7 +109,8 @@
         "nurikabe": 15,
         "rokurokubi": 40,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "おおきな きの もり"
     },
@@ -124,7 +128,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "はなばたけ"
     },
@@ -142,7 +147,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 35,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "すなはま"
     },
@@ -160,7 +166,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "すすきの はら"
     },
@@ -178,7 +185,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "たけやぶ"
     },
@@ -196,7 +204,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "かっぱの ぬま"
     },
@@ -214,7 +223,8 @@
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "いわやま"
     },
@@ -232,7 +242,8 @@
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "てんぐの やま"
     },
@@ -250,7 +261,8 @@
         "nurikabe": 15,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "もみじやま"
     },
@@ -268,7 +280,8 @@
         "nurikabe": 35,
         "rokurokubi": 20,
         "tako_hachimaki": 15,
-        "yuki_jijii": 0
+        "yuki_jijii": 0,
+        "yuki_onna": 0
       },
       "yomi": "ゆきやま"
     }
@@ -363,6 +376,15 @@
       "radius": 0.6,
       "stepUp": 1,
       "turnDegPerSec": 240
+    },
+    "yuki_onna": {
+      "eyeHeight": 1.2,
+      "flies": false,
+      "height": 1.5,
+      "marksHeight": 1.95,
+      "radius": 0.35,
+      "stepUp": 1,
+      "turnDegPerSec": 240
     }
   },
   "LEVEL_DEFAULTS": {
@@ -378,7 +400,8 @@
       "nurikabe": 6,
       "rokurokubi": 3,
       "tako_hachimaki": 3,
-      "yuki_jijii": 27
+      "yuki_jijii": 27,
+      "yuki_onna": 18
     }
   },
   "NINJA_TUNING": {
@@ -533,6 +556,11 @@
         "giveUp": 24,
         "shinobi": true,
         "sight": 18
+      },
+      "yuki_onna": {
+        "giveUp": 24,
+        "shinobi": true,
+        "sight": 18
       }
     },
     "loseSightSteps": 60,
@@ -647,6 +675,15 @@
       "hp": 24,
       "reach": 2.2,
       "speed": 1.2
+    },
+    "yuki_onna": {
+      "attackSeconds": 3.9,
+      "avoidsWater": true,
+      "cooldownSeconds": 0.8,
+      "hitSeconds": 0.9,
+      "hp": 16,
+      "reach": 5,
+      "speed": 1.6
     }
   },
   "gashaBig": {

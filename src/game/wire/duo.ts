@@ -1,5 +1,6 @@
 // main.ts の 流れ 9: 2 人で あそぶ（COOP-1 作業 1。docs/design/COOP-1.md）。
 // 作業 3d から: 2 本目の ＋・`duo.join()`・つかう コントローラーは ふつうの URL でも 効く。`?duo=dev` は E2E 用（`duo.place()` と 3a の 口だけ）。
+import { ChillFx } from '../../fx/chillFx';
 import { KnockFx } from '../../fx/knockFx';
 import * as THREE from 'three';
 import { BowZoom } from '../../camera/bowZoom';
@@ -104,6 +105,7 @@ export function wireDuo(deps: WiredLoop) {
       clock: combatUi.clock,
       homeNotice: combatUi.homeNotice,
       edge: combatUi.edge,
+      frost: combatUi.frost,
       inkDim: combatUi.inkDim,
       deathScreen: combatUi.deathScreen,
       buff: deps.buffIcons,
@@ -234,6 +236,7 @@ export function wireDuo(deps: WiredLoop) {
   /** 2P の シャイニング中の 手の 物の 固定（1P は createStep の selLock。1P と 同じく dig.update の 前に 呼ぶ） */
   const selLock2 = createSelectLock();
   const knockFx2 = new KnockFx(game.scene, deps.fxSound, () => deps.reducedMotionMq?.matches ?? false);
+  const chillFx2 = new ChillFx(game.scene);
 
   const views = new DuoViews({
     game,
@@ -293,6 +296,7 @@ export function wireDuo(deps: WiredLoop) {
       body.hide();
       body.setKnock(null); // NOPPERA-1: ダウン中に 抜けても 星と 寝た 形を のこさない
       knockFx2.reset();
+      chillFx2.step(false, false, controller.state.position, true); // YUKI-1: 抜けたら 氷を のこさない
       ui.setJoined(false);
       aim.setJoined(false);
       halves.setJoined(false);
@@ -519,6 +523,8 @@ export function wireDuo(deps: WiredLoop) {
       const doll = p2p ? parryDollOf(p2p.state(), w2) : null;
       body.setParry(doll ? doll.cell : null);
       body.setKnock(knockFx2.step(play.knockState(), ctl2.state.position, ctl2.state.yawDeg)); // NOPPERA-1: ふっとばし
+      chillFx2.step(play.frozen(), play.slowed(), ctl2.state.position, deps.reducedMotionMq?.matches ?? false); // YUKI-1
+      halves.frost(play.frozen());
       body.setGlow(doll ? doll.glow : 0);
       body.step(ctl2.state);
       play.step(dt);

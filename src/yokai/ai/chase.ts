@@ -2,6 +2,7 @@ import type { ItemId, PlayerCombat, VoxelWorld } from '../../contracts';
 import { NINJA_GEAR } from '../../craft/config';
 import type { Rng } from '../../world/gen/random';
 import type { Rokurokubi } from '../models/rokurokubi';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { YOKAI_STATS } from '../stats';
 import { KIND_TRAITS, isCircler, isMover, isSoarer } from '../traits';
 import { syncTransform } from './body';
@@ -19,6 +20,7 @@ import { findNeckRoute, type P3 } from './neckRoute';
 import { SENSE, type KindSense } from './senseTuning';
 import { canSee } from './sight';
 import { SOAR_TUNING } from './soarTuning';
+import { YUKI_TUNING } from './yukiTuning';
 
 const tmp = { x: 0, z: 0 };
 
@@ -36,7 +38,7 @@ interface ChaseDeps {
   mover: Pick<YokaiMover, 'walk' | 'straight'>;
   fall: Pick<YokaiFall, 'speedOf'>;
   /** わざの 表を 持つ 妖怪の えらび方 */
-  moves: Pick<YokaiMoves, 'pick' | 'start'>;
+  moves: Pick<YokaiMoves, 'pick' | 'start' | 'canFreeze'>;
 }
 
 /**
@@ -239,7 +241,12 @@ export class YokaiChaser {
     if (isSoarer(e.kind)) return 0;
     let moved = 0;
     let hold = 0;
-    if (isMover(e.kind)) {
+    if (isMover(e.kind) && YOKAI_DEFS[e.kind].moves!.breath) {
+      hold = YUKI_TUNING.standAt;
+      const m = this.keepAway(e, dist, dy, speed, dt, canAttack, ux, uz);
+      if (m === null) return 0;
+      moved = m;
+    } else if (isMover(e.kind)) {
       // わざを 持つ 妖怪: 杖か 雪玉が とどけば 始め、とどかなければ まっすぐ 近づく（moves.ts）
       hold = 1.5;
       const move = canAttack ? this.d.moves.pick(e, dist, dy) : null;
@@ -334,6 +341,32 @@ export class YokaiChaser {
       e.lastProgress = f.steps;
     }
     return moved;
+  }
+
+  /**
+   * ゆきおんな（YUKI-1 §4.3）: 4 より 近いと（下がりはじめたら 5 まで）こちらを 向いた まま 下がる。下がる 間は 輪だけ 使う。
+   * 下がれない ときは その場で わざを えらぶ。遠ければ 5 まで 近づく。わざを 始めたら null（ほかは 進んだ 距離）
+   */
+  private keepAway(e: Ent, dist: number, dy: number, speed: number, dt: number, canAttack: boolean, ux: number, uz: number): number | null {
+    const { moves, mover } = this.d;
+    if (dist < YUKI_TUNING.retreatBelow || (e.state === 'retreat' && dist < YUKI_TUNING.standAt)) {
+      this.turn(e, yawToward(ux, uz), dt);
+      if (!(canAttack && moves.canFreeze(e, dist, dy))) {
+        e.state = 'retreat';
+        const walked = mover.walk(e, -ux, -uz, speed * dt);
+        if (walked > 1e-5) return walked;
+      }
+    }
+    e.state = 'chase';
+    const move = canAttack ? moves.pick(e, dist, dy) : null;
+    if (move) {
+      this.turn(e, yawToward(ux, uz), 1);
+      moves.start(e, move);
+      return null;
+    }
+    if (dist > YUKI_TUNING.standAt) return this.moveToward(e, ux, uz, speed, dt);
+    this.turn(e, yawToward(ux, uz), dt);
+    return 0;
   }
 
   private lose(e: Ent): void {

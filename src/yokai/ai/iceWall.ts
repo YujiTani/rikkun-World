@@ -130,6 +130,11 @@ export class IceWalls {
     }
   }
 
+  /** 持ち主が たおれた: のこりを とける 分だけに する */
+  melt(owner: number): void {
+    for (const w of this.walls) if (w.owner === owner) w.age = Math.max(w.age, T.lifeSteps - T.meltSteps);
+  }
+
   private end(w: Wall, why: 'melt' | 'broken'): void {
     const p = this.center(w);
     this.d.events.emit({ type: 'iceWallEnd', tick: this.d.events.tick(), id: w.id, why, position: p });
@@ -143,7 +148,13 @@ export class IceWalls {
     this.walls.splice(this.walls.indexOf(w), 1);
   }
 
-  private removeOwned(owner: number): void {
+  /** owner の 壁の ならび（列の すき間も ふくむ 外の はこ）が (x, z) の 半分の はば half の 体に かかるか */
+  covers(owner: number, x: number, z: number, half: number): boolean {
+    return this.walls.some(({ owner: o, bounds: { min, max } }) => o === owner && x + half > min.x && x - half < max.x && z + half > min.z && z - half < max.z);
+  }
+
+  /** owner の 壁を だまって 消す */
+  removeOwned(owner: number): void {
     for (let i = this.walls.length - 1; i >= 0; i--) if (this.walls[i]!.owner === owner) this.drop(this.walls[i]!);
   }
 

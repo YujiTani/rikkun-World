@@ -146,6 +146,9 @@ export interface KnockSpec {
 }
 
 /** プレイヤーの体力と戦い。担当 C が `src/combat/` で実装する */
+/** YUKI-1 §4.6: 足が おそい・こおる */
+export type ChillEffect = 'slow' | 'freeze';
+
 export interface PlayerCombat {
   hp(): number;
   maxHp(): number;
@@ -154,7 +157,8 @@ export interface PlayerCombat {
   invincibleTicks(): number;
   /** 妖怪の攻撃が当たった。むてきなどで受けなかったら false */
   /** knock を 渡すと ふっとばす（渡さなければ 今の 怯み） */
-  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind, knock?: KnockSpec): boolean;
+  /** effect（YUKI-1）= 当たって 体力が へった ときだけ 足が おそい・こおる */
+  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind, knock?: KnockSpec, effect?: ChillEffect): boolean;
   /** M7: 体力を もどす（ハート半分 = 1）。最大をこえない。やられている間は 0。実際に もどった量を返す */
   heal(amount: number): number;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */

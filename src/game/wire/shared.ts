@@ -220,6 +220,8 @@ export interface Shared {
   townCarpenterStep: (() => void) | null;
   achievementsRef: { feedWorn(n: number): void };
   onDefeatAch: (kind: YokaiKind, who: 1 | 2) => void;
+  /** YUKI-1: ペアの 雪の 2 人を たおした（当てた 人） */
+  onPairDefeatAch: (info: { hit1: boolean; hit2: boolean }) => void;
   domeEraseThisStep: boolean;
   // #293 試作: 間欠泉の 中・あと は 落下ダメージなし（?proto=gashaBig）
   protoNoFall: boolean;
@@ -337,6 +339,7 @@ export function createShared(): Shared {
     townCarpenterStep: null,
     achievementsRef: { feedWorn: () => {} },
     onDefeatAch: () => {},
+    onPairDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,
     gashaCarried: () => false,

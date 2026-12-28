@@ -40,6 +40,20 @@ interface FireballDeps {
 }
 
 /**
+ * 雪玉が 人の 体（箱）に 当たるか（YUKI-1 §4.4）: 玉の まん中が 人の よこを 通る ステップに、横の ずれが 半径 ＋ 体の 半分（0.8）より 近い とき。
+ * ななめに 飛んでも 箱の かどでは 当たらない。高さは 箱の 重なり
+ */
+function snowTouch(f: LiveFireball, body: Aabb, dt: number): boolean {
+  const p = f.fb.position;
+  if (p.y + f.half <= body.minY || p.y - f.half >= body.maxY) return false;
+  const dx = (body.minX + body.maxX) / 2 - p.x;
+  const dz = (body.minZ + body.maxZ) / 2 - p.z;
+  const along = dx * f.fb.dir.x + dz * f.fb.dir.z;
+  const side = Math.abs(dx * f.fb.dir.z - dz * f.fb.dir.x);
+  return Math.abs(along) <= f.fb.speed * dt && side < f.half + (body.maxX - body.minX) / 2;
+}
+
+/**
  * 飛んで くる 玉の係（火の玉と 雪玉を 同じ 列で）: ちょうちんが出した火の玉を 妖怪から離して管理する（ちょうちんが消えても飛びつづける）、
  * 飛ぶ・当たる・消える、パリィ・はね返し（WEAPON-5）。
  */
@@ -60,6 +74,7 @@ export class YokaiFireballs {
   private readonly boxList: OBox[] = [];
   private readonly splashes = new SnowSplashes();
   private readonly from = { x: 0, y: 0, z: 0 };
+  private readonly edge = { x: 0, y: 0, z: 0 };
 
   constructor(private readonly d: FireballDeps) {
     d.group.add(this.splashes.mesh);
@@ -86,7 +101,7 @@ export class YokaiFireballs {
     ball.start(tmpVec.set(e.x + fx * m.releaseForward, e.y + m.releaseHeight, e.z + fz * m.releaseForward), tmpDir.set(fx, 0, fz));
     ball.speed = m.speed;
     ball.range = m.distance;
-    this.fireballs.push({ id: ++this.fireballSeq, fb: ball, shot: 'snow', kind: e.kind, half: m.size / 2, owner: e.id, damage: this.d.moves.attackOf(e, 'snowball'), reflected: false, who: e.target });
+    this.fireballs.push({ id: ++this.fireballSeq, fb: ball, shot: 'snow', kind: e.kind, half: m.size / 2, owner: e.id, damage: this.d.moves.attackOf(e, 'snowball'), reflected: false, who: e.target, back: m.releaseForward });
     return { x: ball.position.x, y: ball.position.y, z: ball.position.z };
   }
 
@@ -104,16 +119,29 @@ export class YokaiFireballs {
     }
   }
 
-  /** この ステップに 飛んだ 線が 氷の 壁に かかったか。はね返した 玉は 壁を わる（妖怪の 玉は 止まるだけ） */
+  /** `from` を 進む 向きの 横へ off ずらした 点 */
+  private beside(dir: { x: number; z: number }, off: number): Vec3 {
+    this.edge.x = this.from.x - dir.z * off;
+    this.edge.y = this.from.y;
+    this.edge.z = this.from.z + dir.x * off;
+    return this.edge;
+  }
+
+  /** この ステップに 飛んだ 線（玉の 前の はしまで）が 氷の 壁に かかったか。はね返した 玉は 壁を わる（妖怪の 玉は 止まるだけ） */
   private hitWall(f: LiveFireball, dt: number): boolean {
     const p = f.fb.position;
-    const len = f.fb.speed * dt;
+    // 投げた はじめの 1 回は、投げた 子の 体の まん中から 見る（手の 先が 壁の むこうに 出て いても すりぬけない）
+    const len = f.fb.speed * dt + (f.back ?? 0);
+    f.back = 0;
     this.from.x = p.x - f.fb.dir.x * len;
     this.from.y = p.y - f.fb.dir.y * len;
     this.from.z = p.z - f.fb.dir.z * len;
-    const hit = this.d.walls.ray(this.from, f.fb.dir, len);
+    // 当たりの 箱は 前へ half 出て いる。前の はしが 壁に ついたら 止める（うすい 壁の むこうの 人に 当たらない）
+    let hit = this.d.walls.ray(this.from, f.fb.dir, len + f.half);
+    // 雪玉は はばが 1: まん中が よこを ぬけても、玉の 左右の はしが 壁の はしに かかれば 止まる
+    if (f.shot !== 'fire') for (let side = -1; side <= 1 && !hit; side += 2) hit = this.d.walls.ray(this.beside(f.fb.dir, f.half * side), f.fb.dir, len + f.half);
     if (!hit) return false;
-    p.set(this.from.x, this.from.y, this.from.z).addScaledVector(f.fb.dir, hit.distance);
+    p.set(this.from.x, this.from.y, this.from.z).addScaledVector(f.fb.dir, Math.max(0, hit.distance - f.half));
     if (f.reflected) this.d.walls.hit(hit.id, 'reflect');
     return true;
   }
@@ -170,7 +198,7 @@ export class YokaiFireballs {
         if (f.reflected) {
           // はね返した 火の玉: 妖怪に 当たる（プレイヤーには もう 当たらない）
           if (this.reflectedHit(f, tmpBox2)) end = true;
-        } else if (aabbOverlap(tmpBox2, playerBox(field, tmpBox))) {
+        } else if (f.shot !== 'fire' ? snowTouch(f, playerBox(field, tmpBox), dt) : aabbOverlap(tmpBox2, playerBox(field, tmpBox))) {
           // WEAPON-5: 受けの間なら はね返す（火の玉は のこる）。おしいは 半分で 消える
           const v = askParry(opts.parry, field, 'fireball', f.owner, { x: p.x, y: p.y, z: p.z }, f.damage);
           if (v?.result === 'success') {

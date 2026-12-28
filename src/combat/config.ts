@@ -21,6 +21,16 @@ export interface CombatConfig {
   knockCliffDepth: number;
   /** 「とばされにくさ」の 防具が この 倍率 以下なら ふっとばず ダウンしない（倍） */
   knockResistMul: number;
+  /** 足が おそい（YUKI-1 §4.6）の 長さ（ステップ。120 = 2 秒） */
+  slowTicks: number;
+  /** 足が おそい ときの 歩き・走り（倍） */
+  slowMoveMul: number;
+  /** こおる 長さ（ステップ。60 = 1 秒） */
+  freezeTicks: number;
+  /** とけた あとの むてき（ステップ。60 = 1 秒） */
+  thawInvincibleTicks: number;
+  /** とけてから この 間は もう こおらない（ステップ。300 = 5 秒） */
+  noRefreezeTicks: number;
   /** パンチが当たるまで（始めたステップを 1 として、このステップ目に当たり判定） */
   punchTicks: number;
   /** とどく距離（目から当たりの箱まで） */
@@ -81,6 +91,11 @@ export const COMBAT_DEFAULTS: Readonly<CombatConfig> = {
   knockAirMaxTicks: 180,
   knockCliffDepth: 3,
   knockResistMul: 0.5,
+  slowTicks: 120,
+  slowMoveMul: 0.6,
+  freezeTicks: 60,
+  thawInvincibleTicks: 60,
+  noRefreezeTicks: 300,
   punchTicks: 30,
   punchReach: 3.5,
   punchDamage: 1,

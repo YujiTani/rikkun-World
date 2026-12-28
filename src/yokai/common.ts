@@ -547,7 +547,7 @@ export abstract class YokaiBase {
     this.baseMotion = m;
   }
   /** わざの 表の ある 妖怪（content の moves）: 次の attack() が どの わざか。ほかは 何も しない */
-  setMove(_name: 'staff' | 'snowball' | 'wall'): void {}
+  setMove(_name: 'staff' | 'snowball' | 'wall' | 'breath' | 'icicle' | 'freeze'): void {}
   attack(): void {
     if (this.dying || this.attackT >= 0) return;
     this.attackT = 0;

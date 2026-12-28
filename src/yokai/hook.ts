@@ -29,6 +29,10 @@ export function createYokaiHook(m: YokaiManager) {
       iceWalls: () => m.iceWalls(),
       /** YUKI-1: 氷の 壁を たたく */
       hitIceWall: (id: number, by: IceWallHitBy) => m.hitIceWall(id, by),
+      /** YUKI-1: 雪じじいと ゆきおんなを ペアで 出す */
+      spawnPair: (...a: Parameters<YokaiManager['spawnPair']>) => m.spawnPair(...a),
+      /** YUKI-1: ようかいに ダメージ（ゲームの 当たりと 同じ 口。テスト用） */
+      damage: (id: number, amount: number, from: Vec3) => m.damage(id, amount, from),
       /** WEAPON-5: 飛んでいる 火の玉（はね返した分も） */
       fireballList: () => m.fireballList(),
       /** COUNTRY-1 §8: その場所で 使う 国の行 × 全体の倍率 */

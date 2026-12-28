@@ -1,6 +1,6 @@
-import type { KnockSpec, PlayerCombat } from '../../contracts';
+import type { ChillEffect, KnockSpec, PlayerCombat } from '../../contracts';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
-import { KIND_TRAITS } from '../traits';
+import { KIND_TRAITS, isMover } from '../traits';
 import { boxesOf, localOverlap, playerBox } from './body';
 import { AI_CONST, type YokaiConfig } from './config';
 import { dashOf, markDashHit } from './dash';
@@ -8,12 +8,15 @@ import type { Ent, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { aabbOverlap, obbBounds, toWorldXZ, type Aabb, type OBox } from './geometry';
 import type { YokaiFireballs } from './fireballs';
-import type { YokaiMoves } from './moves';
+import type { YokaiMoves, YokaiStrikeName } from './moves';
 import type { YokaiManagerOptions } from './managerTypes';
 import { askParry } from './parry';
 import type { YokaiReeler } from './reeler';
 import { aim, aimAt } from './target';
 import type { YokaiStone } from './stone';
+
+/** 丸い 体の ふちの 上（ちょうど）は ふれて いない ことに する ための ゆとり（ブロック） */
+const TOUCH_EPS = 1e-6;
 
 const tmp = { x: 0, z: 0 };
 const tmpBox: Aabb = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
@@ -29,7 +32,7 @@ interface ContactDeps {
   reeler: Pick<YokaiReeler, 'applyStagger'>;
   stone: Pick<YokaiStone, 'crush'>;
   fireballs: Pick<YokaiFireballs, 'take' | 'throwSnow'>;
-  moves: Pick<YokaiMoves, 'onHit'>;
+  moves: Pick<YokaiMoves, 'onHit' | 'attackOf'>;
 }
 
 /**
@@ -59,6 +62,8 @@ export class YokaiContact {
       aimAt(f, e);
       if (combat.dead()) continue;
       const pb = playerBox(f, tmpBox);
+      // YUKI-1 §4.4: 雪の 2 人の 体に ふれるのは 丸い 体（半径 ＋ 体の 半分。雪じじい 0.9・雪女 0.65）。箱の かどでは ふれない
+      if (isMover(e.kind) && Math.hypot(f.px - e.x, f.pz - e.z) >= e.dims.radius + AI_CONST.playerWidth / 2 - TOUCH_EPS) continue;
       for (const b of boxesOf(e, this.boxList)) {
         if (aabbOverlap(obbBounds(b, e.x, e.y, e.z, e.yaw, tmpBox2), pb) && localOverlap(f, e, b)) {
           if (combat.damage(dmg * KIND_TRAITS[e.kind].contactMul, e.kind, { x: e.x, y: e.y, z: e.z })) {
@@ -128,6 +133,19 @@ export class YokaiContact {
     const padXZ = AI_CONST.attackPad;
     const padY = AI_CONST.attackPadY;
     return aabbOverlap(obbBounds(ob, e.x, e.y, e.z, e.yaw, tmpBox), playerBox(f, tmpBox2, padXZ, padY)) && localOverlap(f, e, ob, padXZ, padY);
+  }
+
+  /** YUKI-1: 氷の わざが ねらって いる 人に 当たった。パリィは 防ぐだけ（成功 = なにも つかない・よろけない）。おしいは 半分で おそい・こおるは つく */
+  iceStrike(e: Ent, move: YokaiStrikeName, effect?: ChillEffect): void {
+    const { f, combat, events } = this.d;
+    if (combat.dead()) return;
+    const at = { x: e.x, y: e.y, z: e.z };
+    let dmg = this.d.moves.attackOf(e, move);
+    const v = askParry(this.d.opts.parry, f, 'attack', e.id, at, dmg);
+    if (v?.result === 'success') return;
+    if (v?.result === 'early') dmg = v.amount;
+    events.emit({ type: 'attackHit', tick: events.tick(), id: e.id, kind: e.kind, hitPlayer: true, position: at });
+    if (combat.damage(dmg, e.kind, at, 'normal', undefined, effect)) events.cues.hurt.push(e.id);
   }
 
   /** 当たりを 見た あと: パリィ・つぶす・出来事・ダメージ */

@@ -80,7 +80,7 @@ function attackFrom(kind: YokaiKind, base: number, m: number, title: YokaiTitle,
 }
 
 /** わざの 攻撃力（上限 込み。わざの 表が ない 妖怪は ふつうの 攻撃力） */
-export function yokaiMoveAttack(kind: YokaiKind, move: 'staff' | 'snowball', m = 1, title: YokaiTitle = 'none', level: StrengthLevel = 'normal'): number {
+export function yokaiMoveAttack(kind: YokaiKind, move: 'staff' | 'snowball' | 'breath' | 'icicle' | 'freeze', m = 1, title: YokaiTitle = 'none', level: StrengthLevel = 'normal'): number {
   return attackFrom(kind, YOKAI_DEFS[kind].moves?.[move]?.attack ?? BASIS[kind].attack, m, title, level);
 }
 

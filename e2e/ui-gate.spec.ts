@@ -398,6 +398,101 @@ const BAL_SCREENS: Screen[] = [
 SCREENS.push(...BAL_SCREENS);
 
 /**
+ * YUKI-1 AC42: 雪の 2 人の 長い 名前が ならぶ・おそいの アイコンで バフの 板が いっぱい・こおった 霜（1 人・2 人プレイ）。
+ * 手で 出した ゆきおんなの わざを 本当に 当てて 状態を 作る
+ */
+async function yukiStage(page: Page): Promise<void> {
+  await boot(page, true);
+  await page.evaluate(() => {
+    const h = window.__rikkun! as any;
+    const p = h.player.get().position;
+    const x = Math.floor(p.x);
+    const y = Math.floor(p.y);
+    const z = Math.floor(p.z);
+    h.world.fill(x - 2, y - 1, z - 5, x + 9, y - 1, z + 5, 'stone');
+    h.world.fill(x - 2, y, z - 5, x + 9, y + 10, z + 5, 'air');
+    h.settings.set('yokaiAutoSpawn', false);
+    h.settings.set('animalAutoSpawn', false);
+    h.yokai.clear();
+    h.player.set({ position: { x: x + 0.5, y, z: z + 0.5 }, velocity: { x: 0, y: 0, z: 0 }, yaw: 90, pitch: 0 });
+    h.time.set(20000);
+  });
+}
+const yukiAttack = (move: 'breath' | 'freeze') => async (page: Page): Promise<void> => {
+  await yukiStage(page);
+  const ok = await page.evaluate((move) => {
+    const h = window.__rikkun! as any;
+    h.inventory.clear();
+    h.inventory.setSlot(0, { item: 'tenshi_yumi', count: 1 }); // 足の わらじと 合わせて 板が いちばん 多い
+    h.inventory.select(0);
+    h.armor.set(null, null, null, 'waraji');
+    const p = h.player.get().position;
+    const id = h.yokai.spawn('yuki_onna', p.x + 2.5, p.y, p.z, { ai: false, yawDeg: 270 });
+    h.step(20);
+    h.yokai.attackNow(id, move);
+    const done = () => (move === 'breath' ? h.combat.state().chill.slow > 0 : h.combat.state().chill.frozen > 0);
+    for (let i = 0; i < 120 && !done(); i++) h.step(1);
+    h.step(move === 'breath' ? 20 : 4);
+    return done();
+  }, move);
+  expect(ok, move === 'breath' ? 'おそくなった' : 'こおった').toBe(true);
+};
+SCREENS.push(
+  // layoutOnly: 重なり・はみ出しだけ（色・字の きまりは 今の HUD の 場面で 見て いる）
+  {
+    id: 'yuki-nameplate',
+    roots: ['#hud'],
+    layoutOnly: true,
+    open: async (page) => {
+      await yukiStage(page);
+      await page.evaluate(() => {
+        const h = window.__rikkun! as any;
+        const p = h.player.get().position;
+        h.yokai.spawn('yuki_onna', p.x + 5, p.y, p.z + 1.2, { ai: false, yawDeg: 270, title: 'taisho', m: 1 });
+        h.yokai.spawn('yuki_jijii', p.x + 5, p.y, p.z - 1.2, { ai: false, yawDeg: 270, title: 'oyabun', m: 1 });
+        h.step(20);
+      });
+    },
+  },
+  { id: 'yuki-slow', roots: ['#hud'], layoutOnly: true, freeze: true, open: yukiAttack('breath') },
+  { id: 'yuki-frost', roots: ['#hud'], layoutOnly: true, freeze: true, open: yukiAttack('freeze') },
+);
+// 2 人プレイ: 2 人とも こおった とき。霜は それぞれの 半分の 中だけ
+SCREENS.push({
+  id: 'duo-yuki-frost',
+  roots: ['#hud'],
+  layoutOnly: true,
+  freeze: true,
+  open: async (page) => {
+    await openDuoHalfAll(page);
+    const frozen = await page.evaluate(() => {
+      const h = window.__rikkun! as any;
+      h.yokai.clear();
+      for (const who of [1, 2] as const) {
+        const p = h.duo.pos(who);
+        h.world.fill(Math.floor(p.x), Math.floor(p.y) - 1, Math.floor(p.z), Math.floor(p.x) + 3, Math.floor(p.y) - 1, Math.floor(p.z), 'stone');
+        h.world.fill(Math.floor(p.x) + 1, Math.floor(p.y), Math.floor(p.z), Math.floor(p.x) + 3, Math.floor(p.y) + 3, Math.floor(p.z), 'air');
+        const id = h.yokai.spawn('yuki_onna', p.x + 1.8, p.y, p.z, { ai: false, yawDeg: 270 });
+        h.yokai.attackNow(id, 'freeze');
+      }
+      for (let i = 0; i < 100; i++) h.step(1);
+      return [1, 2].map((who) => !(document.querySelector(`[data-testid="duo-frost-edge-p${who}"]`) as HTMLElement | null)?.hidden);
+    });
+    expect(frozen, '2 人とも こおった').toEqual([true, true]);
+  },
+  extra: (page) =>
+    page.evaluate(() => {
+      const mid = Math.floor(innerWidth / 2);
+      return ([1, 2] as const).flatMap((who) => {
+        const el = document.querySelector(`[data-testid="duo-frost-edge-p${who}"]`) as HTMLElement;
+        const b = el.getBoundingClientRect();
+        const ok = who === 1 ? Math.abs(b.left) <= 2 && Math.abs(b.right - mid) <= 2 : Math.abs(b.left - mid) <= 2 && Math.abs(b.right - innerWidth) <= 2;
+        return ok ? [] : [{ kind: 'half', target: `duo-frost-edge-p${who}`, detail: `その 半分の 矩形に ぴったり では ない（${b.left.toFixed(0)}〜${b.right.toFixed(0)}）` }];
+      });
+    }),
+});
+
+/**
  * LIVE-4 AC19: マッチョ が ねらった 妖怪 の 頭の 上 の 力こぶ の しるし（体力バー・二つ名の 名札 の 上）と、マッチョ の 「！」。
  * 妖怪 に こうげき させて りっくん が たたかれた ステップ に ねらわせる（`machoTarget`）。
  */

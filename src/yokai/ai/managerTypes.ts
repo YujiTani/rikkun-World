@@ -64,6 +64,8 @@ export interface YokaiManagerOptions {
   lightMin?: number;
   /** プレイヤーが妖怪をたおした（経験値用。xp = 場所の倍率 M と二つ名を入れた数） */
   onDefeat?: (kind: YokaiKind, info: DefeatInfo) => void;
+  /** YUKI-1: ペアの 雪の 2 人を 2 人とも たおした（2 人目の ときに 1 回。どちらかに 当てた 人） */
+  onPairDefeat?: (info: { hit1: boolean; hit2: boolean }) => void;
   /** TOWN-1 1A: プレイヤーが たおした（ようかいダマ用。当てた 人は 人ごと。だれも 当てずに 消えた ときは 呼ばない） */
   onDama?: (info: DefeatDama) => void;
   /**

@@ -206,6 +206,11 @@ export interface Ent {
   stagPhase: number;
   /** TAKO-1: およぐ 妖怪（traits.swims）だけ。ほかは null */
   swim: SwimState | null;
+  /** YUKI-1: ペアで 出た 相手（1 人ずつ 出た 子は null）・たおされた・ひるみの のこり（ステップ）・相手を なくした */
+  mate: Ent | null;
+  felled: boolean;
+  daze: number;
+  widow: boolean;
   /** YUKI-1: わざの 表の ある 妖怪（content の moves）が はじめて 使う ときに 入る。ほかは null */
   moves: MoveState | null;
   /** さいごに 体力を へらした 人（氷の 壁の 向き）。まだ なければ 0 */
@@ -239,6 +244,8 @@ interface Projectile {
 }
 
 export interface LiveFireball {
+  /** 雪玉: はじめの 壁の 確かめで 後ろへ のばす 長さ（ブロック） */
+  back?: number;
   id: number;
   fb: Projectile;
   shot: ProjectileShot;
