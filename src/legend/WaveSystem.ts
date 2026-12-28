@@ -29,7 +29,7 @@ export interface WaveView3D {
 
 export interface WaveDeps {
   world: Pick<VoxelWorld, 'isSolid'>;
-  yokai: () => Pick<YokaiWorld, 'list' | 'damage'>;
+  yokai: () => Pick<YokaiWorld, 'list' | 'damage' | 'hasIceWall' | 'iceWallRay' | 'hitIceWall'>;
   settings: Pick<W2Settings, 'legendary'>;
   tick: () => number;
   emit: (e: WaveEvent | SpiralEvent) => void;
@@ -254,7 +254,8 @@ export function createWaveSystem(deps: WaveDeps): WaveSystem {
         const nx = from.x + w.dir.x * d;
         const ny = from.y + w.dir.y * d;
         const nz = from.z + w.dir.z * d;
-        if (blockedAt({ x: nx, y: ny, z: nz })) {
+        // YUKI-1: 真空波は 氷の 壁で 止まる（ふつうの わざの 波。壁は へらさない）
+        if (blockedAt({ x: nx, y: ny, z: nz }) || deps.yokai().iceWallRay?.(from, w.dir, d)) {
           remove(waves, i, 'block');
           continue;
         }
@@ -281,6 +282,11 @@ export function createWaveSystem(deps: WaveDeps): WaveSystem {
           spiralPoint(w, w.age + 1, w.position);
           remove(spirals, i, 'block');
           continue;
+        }
+        // YUKI-1 §4.5: らせん（ためわざ）は 氷の 壁を わって 進む
+        if (deps.yokai().hasIceWall?.() !== false) {
+          const wall = deps.yokai().iceWallRay?.(from, { x: w.position.x - from.x, y: w.position.y - from.y, z: w.position.z - from.z }, w.speed / 60);
+          if (wall) deps.yokai().hitIceWall?.(wall.id, 'legend');
         }
         sweep(w, from, w.speed / 60);
         w.traveled = (w.speed / 60) * w.age;

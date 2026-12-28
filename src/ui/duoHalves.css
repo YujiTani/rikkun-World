@@ -34,12 +34,14 @@ html[data-duo] .title-announce--p2 {
 
 /* ---- #15 ふち・#16 倒れた 画面・#22b すみの 暗さ: 1P は 左半分、2P は 右半分 ---- */
 html[data-duo] #damage-edge,
+html[data-duo] #frost-edge,
 html[data-duo] #death-screen,
 html[data-duo] #ink-dim {
   right: 50%;
 }
 
 html[data-duo] .damage-edge--p2,
+html[data-duo] .frost-edge--p2,
 html[data-duo] .ink-dim--p2 {
   position: fixed;
   inset: 0 0 0 50%;

@@ -9,6 +9,8 @@ import { NopperaTsurutsuru } from './noppera_tsurutsuru';
 import { Nurikabe } from './nurikabe';
 import { Rokurokubi } from './rokurokubi';
 import { TakoHachimaki } from './tako_hachimaki';
+import { YukiJijii } from './yuki_jijii';
+import { YukiOnna } from './yuki_onna';
 
 /** 種類 → 形を 作る。ここ 1 か所（createYokai と 出現の 係が 読む。足し忘れは 型エラー） */
 export const YOKAI_MODELS = {
@@ -21,4 +23,6 @@ export const YOKAI_MODELS = {
   noppera_kazekiri: () => new NopperaKazekiri(),
   noppera_oowaraji: () => new NopperaOowaraji(),
   ittan_momen: () => new IttanMomen(),
+  yuki_jijii: () => new YukiJijii(),
+  yuki_onna: () => new YukiOnna(),
 } satisfies Record<YokaiKind, () => YokaiBase>;

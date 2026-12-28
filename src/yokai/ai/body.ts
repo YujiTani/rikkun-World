@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
 import type { VoxelWorld, YokaiKind } from '../../contracts';
 import type { Rokurokubi } from '../models/rokurokubi';
-import { isCircler, isSoarer } from '../traits';
+import { isCircler, isMover, isSoarer } from '../traits';
 import { AI_CONST, KIND_AI, type KindAi } from './config';
 import type { Ent, YokaiField } from './entity';
 import { SOAR_HURT_BOXES } from './soarTuning';
@@ -46,8 +46,8 @@ export function boxesOf(e: Ent, out: OBox[]): OBox[] {
     // 回りこむ 妖怪は 大きさが 種類ごとに ちがうので 登録表の circle.hitBox から（書き忘れは traits.test.ts が 落とす）
     const { halfWidth, height } = YOKAI_DEFS[e.kind].circle!.hitBox;
     out.push({ cx: 0, cy: height / 2, cz: 0, hx: halfWidth, hy: height / 2, hz: halfWidth });
-  } else if (isSoarer(e.kind)) {
-    // 空を 飛ぶ 妖怪: 体の 当たりは ai の はば・高さ（見た目の 布は もっと 長い）
+  } else if (isSoarer(e.kind) || isMover(e.kind)) {
+    // 空を 飛ぶ 妖怪・わざを 持つ 妖怪: 体の 当たりは ai の はば・高さ（見た目の 布・杖は もっと 長い）
     const { radius, height } = KIND_AI[e.kind];
     out.push({ cx: 0, cy: height / 2, cz: 0, hx: radius, hy: height / 2, hz: radius });
   } else {

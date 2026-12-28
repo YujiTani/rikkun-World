@@ -1,7 +1,8 @@
+import { lookDirection } from '../../dig/raycast';
 // main.ts の 流れ 9 の つづき: 2P の あそび（COOP-1 作業 3a。docs/design/COOP-1.md §2.5・§2.6・§9.5）。
 // 2P の ほる・おく・こうげき・ハート・たおれて もどる・けいけんち。歩く・カメラ・えらびは wire/duo.ts。
 // 2P が 参加する たびに 一式を 作り、やめる たびに 片づける（倒れたまま やめても 次は 元気）。
-import { createKnockdownWatch, noKnockdownOf, noMoveInputFor } from '../../combat/knockStop';
+import { chillMulOf, createKnockdownWatch, noKnockdownOf, noMoveInputFor } from '../../combat/knockStop';
 import { withTownTalk } from './townTalkPort';
 import { createTenshiWire, type TenshiWire } from './tenshiWire';
 import { applyTenshiMotion, tenshiNoFall } from '../../player/tenshiMove';
@@ -29,7 +30,7 @@ import { KokuryuInkFx } from '../../fx/kokuryuInkFx';
 import { YatagarasuFx } from '../../fx/yatagarasuFx';
 import { HammerSlamFx } from '../../fx/hammerSlamFx';
 import { createP2Hammer, type P2Hammer } from '../../duo/p2Hammer';
-import { buffsOf } from '../../ui/buffIconsModel';
+import { buffsOf, withSlow } from '../../ui/buffIconsModel';
 import { createBuffSources } from '../../ui/buffSources';
 import { anyCraftNow } from '../../ui/craftModel';
 import { lifeUiOf } from '../../fx/combatFxModel';
@@ -193,6 +194,14 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   shared.duoMate = () => live?.mate ?? null;
   shared.duoDropMate = () => pickableMate(live?.mate ?? null, live?.life.down ?? false);
   shared.duoYokai = () => live?.yokai ?? null;
+  const bowAim2 = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 } };
+  shared.duoBowAim = () => {
+    if (!live || !live.tools.bow().state().drawing) return null;
+    const st = c.ctl2().state;
+    c.shoulder2(bowAim2.origin);
+    lookDirection(st.yawDeg, st.pitchDeg, bowAim2.dir);
+    return bowAim2;
+  };
   shared.p2LoadReset = () => live?.kodachi.clear(); // セーブを 読んだ とき 前の 世界の 妖怪 id に 追い打ちが 当たらない ように
   shared.p2LevelUp = () => live?.life.fill();
   shared.p2Hp = () => live?.life.hp ?? 0;
@@ -472,7 +481,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     const hm = l.hammer.motion(); // LEGEND-4: 大地のハンマー（1P の step.ts と 同じ かけ合わせ）
     const bm = l.blade.motion(); // WEAPON-2: 刀の わざ（1P の step.ts と 同じ）
     const wm = l.tools.bow().motion(); // WEAPON-2: 弓を 引いて いる
-    m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul; // 風神剣・はやてわらじの 速さも
+    m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul * chillMulOf(l.combat); // 風神剣・はやてわらじの 速さも
     m.jumpLocked = p2JumpLocked(pm.jumpLocked, lm.jumpLocked, hm.jumpLocked, wm.jumpLocked) || bm.jumpLocked;
     m.noRun = lm.noRun || hm.noRun; m.hoverY = lm.hoverY ?? hm.hoverY; m.stopNow = hm.stopNow;
     m.noMoveInput = noMoveInputFor(2, l.combat); // NOPPERA-1: ふっとび〜起き上がり
@@ -599,7 +608,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     yk.nameplates(halves.plates2, 2);
     if (open2) halves.plates2.length = 0;
     const show = hudNoticeShow(2, true, anyCraftNow(c.craft2(), p2.inventory), 0, hudShow);
-    halves.step(dt, yk.inkDim(2), buffsOf(p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), buffSrc2), deps.reducedMotionMq?.matches ?? false, show.craft, open2 ? halvesCoveredBy(2, true) : NO_HALVES);
+    halves.step(dt, yk.inkDim(2), withSlow(buffsOf(p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), buffSrc2), live?.combat.moveMul() ?? 1), deps.reducedMotionMq?.matches ?? false, show.craft, open2 ? halvesCoveredBy(2, true) : NO_HALVES);
   }
 
   let thunder1: ThunderHook | null = null;
@@ -715,6 +724,9 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     down: (): boolean => live?.life.down ?? false,
     /** NOPPERA-1: 2P の ふっとばしの 区間（2P が いなければ なし） */
     knockState: () => live?.combat.knockState() ?? { phase: 'none' as const, left: 0 },
+    /** YUKI-1: 2P の 足が おそい・こおる（見た目用） */
+    frozen: (): boolean => live?.combat.frozen() ?? false,
+    slowed: (): boolean => (live?.combat.moveMul() ?? 1) < 1,
     legendLocked: (): boolean => (live?.legend.p2.locked() ?? false) || (live?.combat.knockedDown() ?? false), // 4d-2: シャイニング中 true（2P の もちもの画面・持ちかえの 止め）
     mayOpenInv, // 2P が もちもの画面を 開いて よいか（Y の 開き口。AC105）
     stepLegend: (): void => live?.legend.step(), // 2P の わざ: 毎ステップ 1 回。パリィの よせの あとに 呼ぶ（わざが 勝つ）

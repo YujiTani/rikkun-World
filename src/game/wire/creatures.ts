@@ -27,11 +27,12 @@ import { createDamaService, screenOpenOf, walletOf } from './dama';
 import { createShopService } from './shopService';
 import { createVendorServices } from './vendorService';
 import { townNote, wireTownRepair } from './townRepair';
+import { lookDirection } from '../../dig/raycast';
 
 export function wireYokai(deps: WiredFighters) {
   const {
     shared, world, time, controller, combat, inventory, drops, game, seed, harapanRoll, armor,
-    strengthLevel, renderer, island, w2, legend, parry, parryFx, sparkAt, reducedMotionMq, fxSound, level,
+    strengthLevel, renderer, island, w2, legend, parry, parryFx, sparkAt, reducedMotionMq, fxSound, level, tools, rig,
   } = deps;
   // TOWN-1 1A: ようかいダマ（妖怪を たおすと 当てた 人 ぜんいんへ。実績・がしゃどくろは ほかの つなぎ）
   const dama = createDamaService({
@@ -90,11 +91,21 @@ export function wireYokai(deps: WiredFighters) {
   const parrySide = (who: 1 | 2) => (who === 1 ? side1 : shared.p2Parry());
   const parryNote = createParryEventSink((who) => (who === 1 ? parry : shared.p2Parry()));
   const domeList: ({ x: number; y: number; z: number; r: number } | null)[] = [null, null];
+  /** YUKI-1: 弓を 引いて いる 1P の ねらい（＋マークの 線）。毎ステップ 読むので 入れ物は 使いまわす */
+  const bowAim1 = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: -1 } };
   shared.yokaiManager = new YokaiManager({
     world,
     time,
     getPlayer: () => controller.state,
     partner: () => shared.duoYokai(),
+    bowAim: (who) => {
+      if (who === 2) return shared.duoBowAim();
+      if (!tools.bow().state().drawing) return null;
+      rig.aimOrigin(bowAim1.origin);
+      lookDirection(controller.state.yawDeg, controller.state.pitchDeg, bowAim1.dir);
+      return bowAim1;
+    },
+    animalAt,
     combat,
     inventory,
     drops,
@@ -151,6 +162,7 @@ export function wireYokai(deps: WiredFighters) {
       if (shared.duoJoined()) shared.impactFor(info.who).hit(impactOf({ kind: 'defeat' }));
     },
     onDama: (info) => { dama.fromYokai(info); }, // TOWN-1 1A: 当てた 人 ぜんいんに ようかいダマ
+    onPairDefeat: (info) => shared.onPairDefeatAch(info), // YUKI-1: 実績「ゆきの ふたり」（2 人で 1 つ）
     // ぬりかべ: たおれこみでこわす・みず で石になる（くだけるつぶと音。fx はあとで作るので関数で包む）
     onBlocks: (cells, why) => {
       for (const c of cells) townNote(c.x, c.y, c.z); // TOWN-1 1.4: 街の マスが かわったら 記録（2 日で もどる）
@@ -158,6 +170,9 @@ export function wireYokai(deps: WiredFighters) {
       fxSound.play('break');
     },
   });
+  // YUKI-1: 氷の 壁の マスは プレイヤーが 通れない（1P・2P とも isSolidForPlayer を 読む）
+  const solidForPlayer = world.isSolidForPlayer.bind(world);
+  world.isSolidForPlayer = (x, y, z) => solidForPlayer(x, y, z) || (shared.yokaiManager?.iceWallAt(x, y, z) ?? false);
   game.scene.add(shared.yokaiManager!.group);
   const yokaiM = shared.yokaiManager;
   shared.yokaiM = yokaiM;

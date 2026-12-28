@@ -1,6 +1,7 @@
 // 毎ステップの 本体（main.ts から 移した）。順番は そのまま。まとまりは 最初に 1 回だけ 作る。
+import { ChillFx } from '../fx/chillFx';
 import { KnockFx } from '../fx/knockFx';
-import { createKnockdownWatch, noMoveInputFor } from '../combat/knockStop';
+import { chillMulOf, createKnockdownWatch, noMoveInputFor } from '../combat/knockStop';
 import { applyTenshiMotion } from '../player/tenshiMove';
 import { isBladeItem } from '../tools/blade/BladeSystem';
 import { isGnomeAxe } from '../dig/gnomeChop';
@@ -13,7 +14,7 @@ import { parryCellOf } from '../char/parryCells';
 import { bladeColorsOf } from '../fx/bladeTrailModel';
 import { playCombat } from '../fx/combatSounds';
 import { playLegend } from '../fx/legendSounds';
-import { buffsOf } from '../ui/buffIconsModel';
+import { buffsOf, withSlow } from '../ui/buffIconsModel';
 import { createBuffSources } from '../ui/buffSources';
 import { SAMURAI_GEAR } from '../craft/config';
 import { moveMulOf, chargeOf } from '../legend/defs';
@@ -63,6 +64,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   const buffSrc1 = createBuffSources(w2, () => controller.settings.jumpHeight);
   /** シャイニング中は 手の 物を かえさせない（1P も 2P も 同じ 部品〔selectLock.ts〕） */
   const selLock = createSelectLock();
+  const chillFx = new ChillFx(game.scene);
   const knockFx = new KnockFx(game.scene, fxSound, () => reducedMotionMq?.matches ?? false);
   const knockWatch = createKnockdownWatch({
     knocked: () => combat.knockedDown(),
@@ -110,7 +112,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const pmOn = !parry.startedNow();
       const lm = legend.motion();
       const hm = hammer.motion(); // LEGEND-4: 大地のハンマー（振る間は 歩けない・急降下は その場で 止まって まっすぐ 落ちる）
-      controller.motion.speedMul = bm.speedMul * wm.speedMul * (pmOn ? pm.speedMul : 1) * lm.speedMul * hm.speedMul * moveMulOf(w2, inventory.held()?.item ?? null, armor.equipped('legs'));
+      controller.motion.speedMul = bm.speedMul * wm.speedMul * (pmOn ? pm.speedMul : 1) * lm.speedMul * hm.speedMul * moveMulOf(w2, inventory.held()?.item ?? null, armor.equipped('legs')) * chillMulOf(combat);
       controller.motion.jumpLocked = bm.jumpLocked || wm.jumpLocked || pm.jumpLocked || lm.jumpLocked || hm.jumpLocked;
       controller.motion.noRun = lm.noRun || hm.noRun;
       applyTenshiMotion(controller.motion, inventory.held()?.item ?? null); // LEGEND-4: 天使の弓（空中ジャンプ・ゆっくり 落ちる）
@@ -220,6 +222,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const gnomeSwing = isGnomeAxe(held) ? gnomeSpriteBlade(blade.sweep?.()) : null; // LEGEND-4: ノームの斧（刀の 絵の 組に スキン gnome）
       const weapon = bs.item !== null || hammerHeld || gnomeSwing !== null ? 'katana' : isBowItem(held) ? 'bow' : 'none';
       sprite?.setKnock(knockFx.step(combat.knockState(), st.position, st.yawDeg));
+      chillFx.step(combat.frozen(), combat.moveMul() < 1, st.position, reducedMotionMq?.matches ?? false);
+      combatUi.frost.set(combat.frozen());
       sprite?.step({
         position: st.position,
         velocity: st.velocity,
@@ -421,7 +425,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       }
       // WEAPON-8 §2.4・LEGEND-4: バフの アイコン（速さ = 手に 持つ 物の 倍率が 1 より 大きい 間。ジャンプ力アップ = 黒龍を 持つ 間・わらじを はいて いる 間）
       const heldNow = inventory.held()?.item ?? null;
-      buffIcons.sync(buffModel.step(buffsOf(heldNow, armor.equipped('legs'), buffSrc1), reducedNow));
+      buffIcons.sync(buffModel.step(withSlow(buffsOf(heldNow, armor.equipped('legs'), buffSrc1), combat.moveMul()), reducedNow));
     }
     for (const n of parry.sounds()) if (isParrySound(n)) playParry(fxSound, n);
     {

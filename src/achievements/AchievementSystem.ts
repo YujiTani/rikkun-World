@@ -317,6 +317,11 @@ export class AchievementSystem implements AchievementShowSource {
     });
   }
 
+  /** YUKI-1: ペアの 雪の 2 人を 2 人とも たおした（持ち主は 呼ぶ 側が withWho で 決める） */
+  feedYukiPair(): void {
+    this.run(() => this.bump('yukiPair', 1));
+  }
+
   feedStorage(events: readonly StorageEvent[]): void {
     if (events.length === 0) return;
     this.run(() => applyStorageEvents(this.sink, events));

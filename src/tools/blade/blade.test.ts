@@ -4,7 +4,7 @@ import { createW2Settings } from '../../contracts';
 import { ArrayVoxelWorld } from '../../world/VoxelWorld';
 import { createBladeSystem, techDamage } from './BladeSystem';
 
-const R: Record<YokaiKind, [number, number]> = { karakasa: [0.6, 1.6], chochin: [0.4, 1.7], nurikabe: [0.9, 3.0], rokurokubi: [0.4, 2.9], tako_hachimaki: [0.5, 1.7], noppera_tsurutsuru: [0.35, 1.08], noppera_kazekiri: [0.4, 1.8], noppera_oowaraji: [0.55, 1.6], ittan_momen: [0.5, 1.0] };
+const R: Record<YokaiKind, [number, number]> = { karakasa: [0.6, 1.6], chochin: [0.4, 1.7], nurikabe: [0.9, 3.0], rokurokubi: [0.4, 2.9], tako_hachimaki: [0.5, 1.7], noppera_tsurutsuru: [0.35, 1.08], noppera_kazekiri: [0.4, 1.8], noppera_oowaraji: [0.55, 1.6], ittan_momen: [0.5, 1.0], yuki_jijii: [0.6, 1.8], yuki_onna: [0.35, 1.5] };
 
 class FakeYokai implements YokaiWorld {
   items: YokaiInfo[] = [];

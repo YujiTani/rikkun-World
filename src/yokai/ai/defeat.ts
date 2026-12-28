@@ -21,6 +21,8 @@ interface DefeatDeps {
   rng: Rng;
   nushiRng: Rng;
   settings: W2Settings;
+  /** YUKI-1: たおされた（ペアの 係） */
+  onFelled?: (e: Ent) => void;
 }
 
 /**
@@ -36,6 +38,7 @@ export class YokaiDefeat {
     d.stag.remove(e.id);
     e.state = 'dying';
     e.model.die();
+    d.onFelled?.(e);
     if (byPlayer) d.opts.onDefeat?.(e.kind, { who, xp: e.xp, title: e.title, m: e.m });
     if (byPlayer && (e.hit1 || e.hit2)) d.opts.onDama?.({ id: e.id, kind: e.kind, title: e.title, hit1: e.hit1, hit2: e.hit2 });
     // 水の 中の 妖怪の ドロップは 水にういて ひろいにくいので、たおした ときに そのまま 持ち物に 入る（子どもが 追いかけなくていい）

@@ -111,7 +111,7 @@ export class CombatFx {
           d.onPunchHit?.(ev.yokaiId);
           break;
         case 'punchMiss':
-          playCombat(sound, 'miss');
+          if (!ev.wall) playCombat(sound, 'miss');
           break;
         case 'playerHit':
           playCombat(sound, 'hurt');
@@ -140,6 +140,10 @@ export class CombatFx {
       } else if (ev.type === 'defeat') {
         playCombat(sound, 'defeat');
         d.onDefeat?.();
+      } else if (ev.type === 'iceWallHit') {
+        sound.play('clink'); // YUKI-1: 専用の 音が できるまで かたい物の 音
+      } else if (ev.type === 'iceWallEnd' && ev.why === 'broken') {
+        sound.play('break');
       } else if (ev.type === 'titleSound') {
         this.playTitleSound(ev.title);
       }

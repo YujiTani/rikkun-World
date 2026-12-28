@@ -1,6 +1,6 @@
 import { longestAttackSteps } from './dash';
 import type * as THREE from 'three';
-import type { TimeOfDay, VoxelWorld, YokaiKind, YokaiState } from '../../contracts';
+import type { TimeOfDay, Vec3, VoxelWorld, YokaiKind, YokaiState } from '../../contracts';
 import { COUNTRY_TABLE } from '../../world/gen/countryTable';
 import type { Rng } from '../../world/gen/random';
 import { bodyInWall } from '../../world/wall';
@@ -21,6 +21,7 @@ import type { YokaiPlacement } from './placement';
 import { SOAR_TUNING } from './soarTuning';
 import { swimOf, swimTarget, waterDepthBelow, swimYAt } from './swimTerrain';
 import { collectFloors, groundSupport, isRoofed, isUnderground } from './terrain';
+import { findOnnaSpot } from './yukiSpawn';
 import { isDeepWater } from '../../world/blocks/water';
 
 /** 水の 列で 出る 確率の 分母（重み ÷ 100） */
@@ -39,6 +40,9 @@ interface SpawnerDeps {
   rng: Rng;
   /** どこの国でも の くじ（yokai/everywhere.ts）の 乱数。出現の 列（rng）を ずらさないように べつに 持つ */
   lotRng: Rng;
+  /** YUKI-1: 雪の 出方・ゆきおんなの 場所の 乱数（ほかの 列を ずらさない） */
+  yukiRng: Rng;
+  pairs: { link: (jijii: Ent, onna: Ent) => void };
   stag: Pick<StaggerBook, 'get'>;
   placement: Pick<YokaiPlacement, 'decidePlace'>;
   /** 妖怪の攻撃が「当たりを見る」瞬間に 呼ぶ（model.onHit に つなぐ） */
@@ -71,6 +75,8 @@ const FREE: SpawnHow = { appear: true, auto: false };
 export class YokaiSpawner {
   private nextId = 1;
   private spawnCountdown = 0;
+  /** この ためしで 出せる 数（ペアは 2 つ いる） */
+  private freeSlots = 0;
   private readonly floorScratch: number[] = [];
 
   constructor(private readonly d: SpawnerDeps) {}
@@ -92,8 +98,8 @@ export class YokaiSpawner {
     return e.id;
   }
 
-  private create(kind: YokaiKind, x: number, y: number, z: number, yaw: number, how: SpawnHow): Ent {
-    const { f, group, rng } = this.d;
+  private create(kind: YokaiKind, x: number, y: number, z: number, yaw: number, how: SpawnHow, rng: Rng = this.d.rng): Ent {
+    const { f, group } = this.d;
     const model = YOKAI_MODELS[kind]();
     if (model instanceof Chochin) model.fireLayer = group;
     const hp = YOKAI_STATS[kind].hp;
@@ -158,6 +164,12 @@ export class YokaiSpawner {
       stag: false,
       stagPhase: 0,
       swim: null,
+      mate: null,
+      felled: false,
+      daze: 0,
+      widow: false,
+      moves: null,
+      hurtBy: 0,
       circle: null,
       soar: null,
       // 自動で 出た 妖怪だけ 見つけられない まま 去る（MINE-1A §4.3。ふくらんで 出てくるのも 自動の 出現だけ）
@@ -208,7 +220,10 @@ export class YokaiSpawner {
     const { f, config, opts } = this.d;
     // やかたの 二つ名〔free〕は 上限に 数えない（MINE-1F §4.5）。挑戦して いる 人〔quietFor〕の まわりには 出さない
     const quiet1 = opts.quietFor?.(1) === true;
-    if (!f.p2.on) return quiet1 || this.countOrdinary() >= (this.isUnder(f.p1) ? config.yokaiMaxUnder : config.yokaiMax) ? 0 : 1;
+    if (!f.p2.on) {
+      this.freeSlots = (this.isUnder(f.p1) ? config.yokaiMaxUnder : config.yokaiMax) - this.countOrdinary();
+      return quiet1 || this.freeSlots <= 0 ? 0 : 1;
+    }
     if (this.countOrdinary() >= config.yokaiMaxTotal) return 0;
     let n1 = 0;
     let n2 = 0;
@@ -217,10 +232,13 @@ export class YokaiSpawner {
       if (nearestWho(f, e.x, e.y, e.z) === 2) n2++;
       else n1++;
     }
-    const ok1 = !quiet1 && n1 < (this.isUnder(f.p1) ? config.yokaiMaxUnder : config.yokaiMax);
-    const ok2 = opts.quietFor?.(2) !== true && n2 < (this.isUnder(f.p2) ? config.yokaiMaxUnder : config.yokaiMax);
-    if (ok1 && ok2) return n2 < n1 ? 2 : 1;
-    return ok1 ? 1 : ok2 ? 2 : 0;
+    const max1 = this.isUnder(f.p1) ? config.yokaiMaxUnder : config.yokaiMax;
+    const max2 = this.isUnder(f.p2) ? config.yokaiMaxUnder : config.yokaiMax;
+    const ok1 = !quiet1 && n1 < max1;
+    const ok2 = opts.quietFor?.(2) !== true && n2 < max2;
+    const who = ok1 && ok2 ? (n2 < n1 ? 2 : 1) : ok1 ? 1 : ok2 ? 2 : 0;
+    this.freeSlots = Math.min(config.yokaiMaxTotal - this.countOrdinary(), who === 2 ? max2 - n2 : max1 - n1);
+    return who;
   }
 
   /** やかたの 二つ名〔free〕を のぞいた 妖怪の 数 */
@@ -296,8 +314,32 @@ export class YokaiSpawner {
       if (Number.isNaN(feet)) continue;
       // NOPPERA-1 §4.6: 出せると 分かった あとで「どこの国でも」の くじを 1 回。当たった 体が 入らなければ もとの 妖怪の まま
       let out: YokaiKind = kind;
-      const other = rollEverywhere(config.yokaiWeights, lotRng);
-      if (other) {
+      let mate: Vec3 | null = null;
+      const other = rollEverywhere(config.yokaiWeights, lotRng, this.d.yukiRng);
+      // YUKI-1 §4.2: ペアは 空きが 2 つ・2 人とも 立てる 所が ある ときだけ。だめなら もとの 妖怪
+      if (other === 'yuki_pair') {
+        const jijiiFeet = this.freeSlots >= 2 ? this.standAt('yuki_jijii', x, z, top, night) : NaN;
+        if (!Number.isNaN(jijiiFeet)) {
+          mate = findOnnaSpot({
+            world,
+            opts,
+            config,
+            rng: this.d.yukiRng,
+            center: c,
+            minDist: minD,
+            maxDist: maxD,
+            p1: this.d.f.p1,
+            jijii: { x, y: jijiiFeet, z },
+            lo,
+            hi,
+            standAt: (ox, oz, otop) => this.standAt('yuki_onna', ox, oz, otop, night),
+          });
+          if (mate) {
+            out = 'yuki_jijii';
+            feet = jijiiFeet;
+          }
+        }
+      } else if (other) {
         const otherFeet = KIND_TRAITS[other].soars ? this.skyAt(other, x, z, top, c.y, night) : this.standAt(other, x, z, top, night);
         if (!Number.isNaN(otherFeet)) {
           out = other;
@@ -306,9 +348,20 @@ export class YokaiSpawner {
       }
       const e = this.create(out, x, feet, z, rng() * Math.PI * 2, BY_AUTO);
       events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind: out, position: { x, y: feet, z } });
-      this.d.placement.decidePlace(e, null);
+      if (mate) this.spawnMate(e, mate);
+      else this.d.placement.decidePlace(e, null);
       return;
     }
+  }
+
+  /** YUKI-1: 雪じじいの あとに ゆきおんなを 出して つなぐ。二つ名は 別々に（雪じじいが 先）・場所の 倍率は 同じ */
+  private spawnMate(jijii: Ent, at: Vec3): void {
+    const { events, placement, yukiRng, pairs } = this.d;
+    const onna = this.create('yuki_onna', at.x, at.y, at.z, yukiRng() * Math.PI * 2, BY_AUTO, yukiRng);
+    events.emit({ type: 'spawn', tick: events.tick(), id: onna.id, kind: onna.kind, position: at });
+    placement.decidePlace(jijii, null);
+    placement.decidePlace(onna, null, jijii.m);
+    pairs.link(jijii, onna);
   }
 
   /** 陸の 妖怪 kind が (x, z) の 床 top に 出られるなら 足の 高さ、だめなら NaN */

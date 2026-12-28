@@ -621,6 +621,8 @@ export function wireAchievements(deps: WiredWeaponFx) {
     // COOP-1 5f-2: 実績の 持ち主は たおした 人（帯は その 人の 半分に 出る）
     achievements.withWho(who, () => achievements.feedDefeat({ kind, tick: game.tick, with: defeatWith(who === 2 ? shared.p2.inventory : inventory), hp: who === 2 ? shared.p2Hp() : combat.hp() }));
   };
+  // YUKI-1: 「ゆきの ふたり」は 2 人で 1 つ。持ち主は 1P（1P が 当てて いない ときだけ 2P）
+  shared.onPairDefeatAch = (info) => achievements.withWho(info.hit1 ? 1 : 2, () => achievements.feedYukiPair());
   return {
     achievements, countryWatch, newCountryWatch, legendBook, ninjaBook, ninjaHave, samuraiBook, samuraiHave, eyePos,
     sparkle, sparkleView, waterFx, sprayFx, farmFx, pageModel, achievementsPage, toItemsTab, syncPages,

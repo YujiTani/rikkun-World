@@ -1,7 +1,7 @@
 import './buffIcons.css';
 import { selfCluster } from './levelHud';
 import { halfId } from './duoHalfIds';
-import { BUFF_ORDER, type BuffRow } from './buffIconsModel';
+import { buffRank, type BuffRow } from './buffIconsModel';
 
 /** 16×16 の 絵（相対パス。GitHub Pages の ため 絶対パスに しない）。字は 入れない */
 const ICON_URL: Record<BuffRow['id'], string> = {
@@ -10,6 +10,7 @@ const ICON_URL: Record<BuffRow['id'], string> = {
   airJump: './models/fx/buff_air_jump.png',
   slowFall: './models/fx/buff_slow_fall.png',
   safeLand: './models/fx/buff_safe_land.png',
+  slow: './models/fx/buff_slow.png',
 };
 
 /**
@@ -55,7 +56,7 @@ export class BuffIcons {
         img.draggable = false;
         el.append(img);
         this.icons.set(r.id, el);
-        const later = [...this.icons].find(([id]) => id !== r.id && BUFF_ORDER.indexOf(id as BuffRow['id']) > BUFF_ORDER.indexOf(r.id));
+        const later = [...this.icons].find(([id]) => id !== r.id && buffRank(id as BuffRow['id']) > buffRank(r.id));
         if (later) this.plate.insertBefore(el, later[1]); // 並び順 = BUFF_ORDER
         else this.plate.append(el);
       }

@@ -89,6 +89,8 @@ export interface Shared {
   p2LoadReset: () => void;
   /** COOP-1 3a: 妖怪が ねらう 仲間（参加していなければ null。wireDuo が 差しかえる） */
   duoYokai: () => YokaiPartner | null;
+  /** YUKI-1: 弓を 引いて いる 2P の ねらい（引いて いなければ null。wireDuoPlay が 差しかえる） */
+  duoBowAim: () => { origin: Vec3; dir: Vec3 } | null;
   /** COOP-1 3a: 2P の レベルアップ（ハートを 満タンに。wireDuo が 差しかえる） */
   p2LevelUp: () => void;
   /** COOP-1 3a: 2P の 今の ハート（たおした ときの 実績の hp 用。wireDuo が 差しかえる） */
@@ -218,6 +220,8 @@ export interface Shared {
   townCarpenterStep: (() => void) | null;
   achievementsRef: { feedWorn(n: number): void };
   onDefeatAch: (kind: YokaiKind, who: 1 | 2) => void;
+  /** YUKI-1: ペアの 雪の 2 人を たおした（当てた 人） */
+  onPairDefeatAch: (info: { hit1: boolean; hit2: boolean }) => void;
   domeEraseThisStep: boolean;
   // #293 試作: 間欠泉の 中・あと は 落下ダメージなし（?proto=gashaBig）
   protoNoFall: boolean;
@@ -268,6 +272,7 @@ export function createShared(): Shared {
     p2Gasha: () => null,
     duoDropMate: () => null,
     duoYokai: () => null,
+    duoBowAim: () => null,
     p2Delivered: () => {},
     p2DropPicked: () => {},
     p2LoadReset: () => {},
@@ -334,6 +339,7 @@ export function createShared(): Shared {
     townCarpenterStep: null,
     achievementsRef: { feedWorn: () => {} },
     onDefeatAch: () => {},
+    onPairDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,
     gashaCarried: () => false,

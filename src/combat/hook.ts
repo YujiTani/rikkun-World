@@ -5,6 +5,8 @@ import type { PlayerCombatImpl } from './PlayerCombat';
 export function createCombatHook(combat: PlayerCombatImpl) {
   return {
     get: () => combat.hookState(),
+    /** YUKI-1: 足が おそい・こおる の のこりと、体の まわりの 氷を 見せて いるか（1P） */
+    state: () => ({ ...combat.hookState(), chill: combat.chill(), iceShown: combat.frozen() }),
     /** NOPPERA-1: ふっとばしの 区間（none・fly・fall・down・getup）と のこり ステップ */
     knock: () => combat.knockState(),
     setHp: (n: number) => combat.setHp(n),

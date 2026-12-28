@@ -6,6 +6,7 @@ import type {
   LightField,
   PlayerCombat,
   PlayerState,
+  ProjectileShot,
   TimeOfDay,
   ItemStack,
   Vec3,
@@ -63,6 +64,8 @@ export interface YokaiManagerOptions {
   lightMin?: number;
   /** プレイヤーが妖怪をたおした（経験値用。xp = 場所の倍率 M と二つ名を入れた数） */
   onDefeat?: (kind: YokaiKind, info: DefeatInfo) => void;
+  /** YUKI-1: ペアの 雪の 2 人を 2 人とも たおした（2 人目の ときに 1 回。どちらかに 当てた 人） */
+  onPairDefeat?: (info: { hit1: boolean; hit2: boolean }) => void;
   /** TOWN-1 1A: プレイヤーが たおした（ようかいダマ用。当てた 人は 人ごと。だれも 当てずに 消えた ときは 呼ばない） */
   onDama?: (info: DefeatDama) => void;
   /**
@@ -88,6 +91,10 @@ export interface YokaiManagerOptions {
   armor?: { equipped(slot: ArmorSlot): ItemId | null };
   /** SAMURAI-1 §4.2: 侍帳（手に 入れた ことの ある 侍装備）と 今 持って いる 物。ヌシの 表で 選べない 侍装備の 行を とばす ため。なければ 帳は 空・何も 持って いない */
   samurai?: () => { book: readonly ItemId[]; have: readonly ItemId[] };
+  /** YUKI-1: 弓を 引いて いる 人の ねらい（引いて いなければ null）。氷の 壁の きっかけ。なければ いつも null */
+  bowAim?: (who: 1 | 2) => { origin: Vec3; dir: Vec3 } | null;
+  /** YUKI-1: その マスに 動物が いるか（氷の 壁の 列を 出さない）。なければ いつも false */
+  animalAt?: (x: number, y: number, z: number) => boolean;
   /** WEAPON-5: 設定の入れ物（よろけ・はね返し。WEAPON-7: ヌシの ドロップ表 `nushiDrops`。なければ 初期値） */
   settings?: W2Settings;
   /**
@@ -136,6 +143,8 @@ export interface FireballView {
   speed: number;
   reflected: boolean;
   owner: number;
+  /** 火の玉か 雪玉か */
+  shot: ProjectileShot;
 }
 
 /** たおした妖怪の 経験値・二つ名（onDefeat に渡す） */

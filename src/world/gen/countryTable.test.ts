@@ -68,6 +68,6 @@ describe('国の表（AC1〜AC3）', () => {
       expect(w.reduce((a, b) => a + b, 0)).toBe(100);
       for (const v of w) expect(v).toBeGreaterThanOrEqual(15);
     }
-    expect(createYokaiConfig().yokaiWeights).toEqual({ karakasa: 1, chochin: 1, rokurokubi: 1, nurikabe: 1, tako_hachimaki: 1, noppera_tsurutsuru: 1, noppera_kazekiri: 1, noppera_oowaraji: 1, ittan_momen: 1 });
+    expect(createYokaiConfig().yokaiWeights).toEqual({ karakasa: 1, chochin: 1, rokurokubi: 1, nurikabe: 1, tako_hachimaki: 1, noppera_tsurutsuru: 1, noppera_kazekiri: 1, noppera_oowaraji: 1, ittan_momen: 1, yuki_jijii: 1, yuki_onna: 1 });
   });
 });

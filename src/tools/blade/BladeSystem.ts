@@ -17,6 +17,7 @@ import type {
 } from '../../contracts';
 import { TECH_PHASES } from '../../char/techCurves';
 import { boxOf, capsuleDist, normDeg, thrustTilt, wallBetween } from '../../combat/attackFacing';
+import { iceWallBetween, iceWallInFan, strikeIceWall } from '../../combat/iceWallStrike';
 import { bladeReachOf, techAdvance } from './advance';
 import { BLADE_ITEMS } from '../bladeSets';
 import { isGnomeAxe } from '../../dig/gnomeChop';
@@ -57,6 +58,9 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
   let shapeInfo: BladeShapeInfo | null = null;
   let hitSet = new Set<number>();
   let hitReported = false;
+  /** YUKI-1: この 1 振りで 氷の 壁を たたいたか・その 壁の うしろで 当てない 妖怪 */
+  let wallStruck = false;
+  const shielded = new Set<number>();
   /** CHAR-2: わざの ふみこみ（わざの あいだだけ）。向き u・始めた足もと O・ねらいの向き（突きの線）は 始めたステップで 固定 */
   let move: BladeState['move'] = null;
   /** WEAPON-3: 突きの 線の 向き（u と かたむき）と 出どころ B。始めたステップで 固定 */
@@ -154,6 +158,8 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
     switchFrom = null;
     hitSet = new Set<number>();
     hitReported = false;
+    wallStruck = false;
+    shielded.clear();
     reach = bladeReachOf(S, item);
     const u = normDeg(ctx.attackDirDeg);
     const tiltDeg = tech === 'thrust' && ctx.attackTarget ? thrustTilt(ctx.body, ctx.attackTarget, S.thrustTiltMaxDeg) : 0;
@@ -195,7 +201,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
     if (phase !== 'active') return;
     const c = curLen;
     shapeInfo = makeShape(tech, ctx, fx, fz);
-    const hits = evalHits(tech, ctx, fx, fz);
+    const hits = strikeWall(tech, ctx) + evalHits(tech, ctx, fx, fz);
     if (hits > 0 && !hitReported) {
       hitReported = true;
       deps.onHit({ tech, count: hits });
@@ -228,9 +234,32 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
     };
   }
 
-  /** B から 箱の 中心への 線が 固いブロックに さえぎられるか */
+  /** B から 箱の 中心への 線が 固いブロックか 氷の 壁に さえぎられるか */
   function blocked(ctx: BladeStepContext, cx: number, cy: number, cz: number): boolean {
-    return wallBetween(deps.world, ctx.body, cx, cy, cz);
+    if (wallBetween(deps.world, ctx.body, cx, cy, cz)) return true;
+    const yw = deps.yokai();
+    return yw.hasIceWall?.() !== false && iceWallBetween(yw, ctx.body, { x: cx, y: cy, z: cz }) !== null;
+  }
+
+  /**
+   * YUKI-1 §4.5: とどく 所に 氷の 壁が あれば 1 振りで 1 回だけ たたく。たたいたら 1。
+   * この 振りでは 壁の うしろの 妖怪に 当てない（たたいて われた あとも）
+   */
+  function strikeWall(t: BladeTech, ctx: BladeStepContext): number {
+    if (wallStruck || !move) return 0;
+    const yw = deps.yokai();
+    if (yw.hasIceWall?.() === false) return 0;
+    const id =
+      t === 'thrust'
+        ? (yw.iceWallRay?.(bodyStart, aimDir, reach)?.id ?? null)
+        : iceWallInFan(yw, ctx.body, move.dirDeg, (t === 'kesa' ? S.bladeShape.kesa : S.bladeShape.kiriage).halfAngleDeg, reach);
+    if (id === null) return 0;
+    wallStruck = true;
+    for (const y of yw.list()) {
+      if (iceWallBetween(yw, ctx.body, { x: y.position.x, y: y.position.y + boxOf(y).h / 2, z: y.position.z }) !== null) shielded.add(y.id);
+    }
+    strikeIceWall(yw, id, item);
+    return 1;
   }
 
   /** 扇形の 柱に 当たるか（箱は 円柱で 近づける） */
@@ -280,7 +309,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       let best: YokaiInfo | null = null;
       let bestD = Infinity;
       for (const y of list) {
-        if (y.state === 'dying' || y.state === 'leaving') continue;
+        if (y.state === 'dying' || y.state === 'leaving' || shielded.has(y.id)) continue;
         // WEAPON-4 §4.2: ＋マークの 線で 当てる近道は なくす（当たり判定の 箱が 絵の 半径より 広く R を こえて とどくため）。カプセルだけ
         const d = capsuleDist(bodyStart, aimDir, reach, S.bladeShape.thrust.radius, y);
         if (d < 0) continue;
@@ -299,7 +328,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
     }
     for (const y of list) {
       if (y.state === 'dying' || y.state === 'leaving') continue;
-      if (hitSet.has(y.id)) continue;
+      if (hitSet.has(y.id) || shielded.has(y.id)) continue;
       if (!inFan(t, ctx, fx, fz, y)) continue;
       const { h } = boxOf(y);
       if (blocked(ctx, y.position.x, y.position.y + h / 2, y.position.z)) continue;

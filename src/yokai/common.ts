@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { shellGeometry, shellMaterial } from './focusShell';
 import type { YokaiKind, YokaiTitle } from '../contracts';
 import { buildNickMarks, createNushiFlames, updateNushiFlames, type NickMarkKind, type NickMarks } from './nickMarks';
 
@@ -96,6 +97,8 @@ export function makeBlinkRows(
 /** 箱の形は大きさごとに使いまわす */
 /** ねらわれたときの ふちどり: 黄色（--rk-accent に近い）・裏面だけ・ライトなし・点滅なし */
 export const FOCUS_MAT = new THREE.MeshBasicMaterial({ color: 0xffd23f, side: THREE.BackSide, fog: false });
+/** 箱で ない 形の ふちどり（focusShell.ts） */
+const FOCUS_SHELL_MAT = shellMaterial(FOCUS_MAT);
 const FOCUS_TMP = new THREE.Vector3();
 const FOCUS_MIN_DIM = 0.05;
 /** ふちの太さ（ブロック何こ分）: 距離 × 0.010 を、細すぎ・太すぎにならない範囲に */
@@ -123,6 +126,8 @@ interface Part {
   normal: THREE.Material | THREE.Material[];
   /** 見えている色（ふつうのとき）。テクスチャつきは代表色 */
   baseColor: number;
+  /** 箱で ない 形で、ふちどりを 面の 向きに 作る（registerPart。addPart の 形は 作らない） */
+  shell?: boolean;
 }
 
 export interface YokaiSize {
@@ -262,10 +267,20 @@ export abstract class YokaiBase {
   /** 各箱の子として作る。子なので 首・手足・傘の動きにそのまま付いてくる。新しい妖怪にも finish() で自動で付く */
   private buildFocusHulls(): void {
     for (const p of this.parts) {
-      const g = p.mesh.geometry as THREE.BoxGeometry;
+      const g = p.mesh.geometry as THREE.BufferGeometry & { parameters?: { width: number; height: number; depth: number } };
       const q = g.parameters;
+      // 箱で ない 形（registerPart）は 面の 向きに そって ふくらませる（focusShell.ts）
+      if (!q) {
+        if (!p.shell) continue; // addPart の 形は 自分で ふちどりを 持つ（一反木綿の 布）
+        const shell = new THREE.Mesh(shellGeometry(g), FOCUS_SHELL_MAT);
+        shell.visible = false;
+        shell.userData.focusHull = true;
+        p.mesh.add(shell);
+        this.focusHulls.push({ hull: shell, src: p.mesh, w: 0, h: 0, d: 0 });
+        continue;
+      }
       // 顔の板のような うすい箱には付けない（ふくらませると 大きくなりすぎる）
-      if (!q || Math.min(q.width, q.height, q.depth) < FOCUS_MIN_DIM) continue;
+      if (Math.min(q.width, q.height, q.depth) < FOCUS_MIN_DIM) continue;
       const hull = new THREE.Mesh(g, FOCUS_MAT);
       hull.visible = false;
       hull.userData.focusHull = true;
@@ -301,7 +316,12 @@ export abstract class YokaiBase {
     this.extraHull?.build(wd);
     for (const e of this.focusHulls) {
       e.src.getWorldScale(FOCUS_TMP);
-      const k = (2 * wd) / Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
+      const scale = Math.max(1e-4, (FOCUS_TMP.x + FOCUS_TMP.y + FOCUS_TMP.z) / 3);
+      if (e.hull.morphTargetInfluences) {
+        e.hull.morphTargetInfluences[0] = wd / scale;
+        continue;
+      }
+      const k = (2 * wd) / scale;
       e.hull.scale.set(1 + k / e.w, 1 + k / e.h, 1 + k / e.d);
     }
   }
@@ -391,6 +411,11 @@ export abstract class YokaiBase {
     parent.add(mesh);
     this.parts.push({ mesh, normal: material, baseColor });
     return mesh;
+  }
+
+  /** 箱では ない 形の 部品を 登録する（白く 光る・かげ絵・ふちどりの 対象。材料の dispose も ここから） */
+  protected registerPart(mesh: THREE.Mesh, material: THREE.Material, baseColor: number): void {
+    this.parts.push({ mesh, normal: material, baseColor, shell: true });
   }
 
   /** 箱で ない 部品（形は 呼ぶ 側の 物）。白く光る・かげ の 差しかえは 箱と 同じ */
@@ -521,6 +546,8 @@ export abstract class YokaiBase {
     if (m === 'move' && this.baseMotion !== 'move') this.moveT = 0;
     this.baseMotion = m;
   }
+  /** わざの 表の ある 妖怪（content の moves）: 次の attack() が どの わざか。ほかは 何も しない */
+  setMove(_name: 'staff' | 'snowball' | 'wall' | 'breath' | 'icicle' | 'freeze'): void {}
   attack(): void {
     if (this.dying || this.attackT >= 0) return;
     this.attackT = 0;

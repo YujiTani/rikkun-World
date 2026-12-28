@@ -26,6 +26,7 @@
     "dropBagTicks": 36000,
     "dropChance": 0.5,
     "fallDamagePerBlock": 1,
+    "freezeTicks": 60,
     "hurtFlinchTicks": 24,
     "hurtInvincibleTicks": 90,
     "knockAirMaxTicks": 180,
@@ -39,6 +40,7 @@
     "knockUp": 7,
     "knockback": 1.8,
     "knockbackUp": 4.5,
+    "noRefreezeTicks": 300,
     "pickupRadius": 1.5,
     "playerMaxHp": 20,
     "punchDamage": 1,
@@ -49,7 +51,10 @@
     "regenMaxRatio": 0.5,
     "respawnDelayTicks": 120,
     "respawnInvincibleTicks": 180,
-    "safeFallHeight": 3
+    "safeFallHeight": 3,
+    "slowMoveMul": 0.6,
+    "slowTicks": 120,
+    "thawInvincibleTicks": 60
   },
   "craft": {
     "armorValue": {
@@ -3400,7 +3405,9 @@
       "noppera_tsurutsuru": 1,
       "nurikabe": 1,
       "rokurokubi": 1,
-      "tako_hachimaki": 1
+      "tako_hachimaki": 1,
+      "yuki_jijii": 1,
+      "yuki_onna": 1
     }
   }
 }

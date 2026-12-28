@@ -68,9 +68,14 @@ function forced<T>(f: () => T): T {
   EVERYWHERE_SPAWN.chance = 0;
   band.from = 0;
   band.to = 1;
+  // YUKI-1: 雪の はば（0.10〜0.20）も 外す
+  const yuki = (EVERYWHERE_SPAWN as unknown as { yuki?: { from: number; to: number } }).yuki;
+  const was = yuki && { from: yuki.from, to: yuki.to };
+  if (yuki) Object.assign(yuki, { from: 0, to: 0 });
   try {
     return f();
   } finally {
+    if (yuki) Object.assign(yuki, was);
     EVERYWHERE_SPAWN.chance = chance;
     band.from = from;
     band.to = to;

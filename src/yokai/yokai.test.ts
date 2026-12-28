@@ -23,6 +23,8 @@ describe('妖怪の大きさ（AC2）', () => {
     noppera_kazekiri: { w: NaN, h: 1.8 },
     noppera_oowaraji: { w: NaN, h: 1.6 },
     ittan_momen: { w: NaN, h: NaN }, // MOMEN-1: 長い 布（仕様は「約」の 数）。見た目は オーナー確認
+    yuki_jijii: { w: NaN, h: 2.48 }, // YUKI-1: 杖こみの 背（見本 2 版）
+    yuki_onna: { w: NaN, h: 1.6 }, // YUKI-1: 雪女 B の てっぺんまで
   };
   for (const id of YOKAI_ORDER) {
     it(`${id} は表の大きさ ±0.05`, () => {
@@ -109,8 +111,8 @@ describe('動き（AC4）', () => {
       expect(y.attackPhase()).not.toBeNull();
     }
   });
-  it('こうげきの長さ: 1.2 / 0.8 / 4.0 / 1.6 秒（つるつるこぞう 2.8・かぜきり 2.1〔区間を 渡さない とき〕・大わらじ 3.5 秒）', () => {
-    const lens: Record<string, number> = { karakasa: 1.2, chochin: 0.8, nurikabe: 4.0, rokurokubi: 1.6, tako_hachimaki: 0.8, noppera_tsurutsuru: 2.8, noppera_kazekiri: 2.1, noppera_oowaraji: 3.5 };
+  it('こうげきの長さ: 1.2 / 0.8 / 4.0 / 1.6 秒（つるつるこぞう 2.8・かぜきり 2.1〔区間を 渡さない とき〕・大わらじ 3.5・ゆきじじいの 杖 3.2 秒）', () => {
+    const lens: Record<string, number> = { karakasa: 1.2, chochin: 0.8, nurikabe: 4.0, rokurokubi: 1.6, tako_hachimaki: 0.8, noppera_tsurutsuru: 2.8, noppera_kazekiri: 2.1, noppera_oowaraji: 3.5, yuki_jijii: 3.2, yuki_onna: 3.9 };
     for (const id of MODEL_ATTACKERS) {
       const y = createYokai(id);
       y.attack();
@@ -190,10 +192,10 @@ function stepsToHit(y: YokaiBase): number {
 }
 
 describe('攻撃（AC4〜AC7）', () => {
-  it('AC4: 当たりまで からかさ・ちょうちん・ろくろくびは 30、ぬりかべは 90、つるつるこぞうは 36、かぜきりは 21、大わらじは 48 ステップ', () => {
+  it('AC4: 当たりまで からかさ・ちょうちん・ろくろくびは 30、ぬりかべは 90、つるつるこぞうは 36、かぜきりは 21、大わらじは 48、ゆきじじいの 杖は 60 ステップ', () => {
     for (const id of MODEL_ATTACKERS) {
       const steps = stepsToHit(createYokai(id));
-      const want = id === 'nurikabe' ? 90 : id === 'tako_hachimaki' ? 18 : id === 'noppera_tsurutsuru' ? 36 : id === 'noppera_kazekiri' ? 21 : (id as string).startsWith('noppera_') ? 48 : 30; // TAKO-1: ぺちんは 0.3 秒
+      const want = id === 'nurikabe' ? 90 : id === 'tako_hachimaki' ? 18 : id === 'noppera_tsurutsuru' ? 36 : id === 'noppera_kazekiri' ? 21 : (id as string).startsWith('noppera_') ? 48 : id === 'yuki_jijii' ? 60 : (id as string) === 'yuki_onna' ? 54 : 30; // TAKO-1: ぺちんは 0.3 秒
       expect(Math.abs(steps - want)).toBeLessThanOrEqual(1);
     }
   });
@@ -208,7 +210,7 @@ describe('攻撃（AC4〜AC7）', () => {
       while (y.hitCount === 0) y.update(STEP);
       expect(y.attackPhase()!.phase).toBe('hit');
       run(y, 0.2);
-      if (id !== 'chochin') expect(y.attackPhase()!.phase).toBe('recover');
+      if (id !== 'chochin' && (id as string) !== 'yuki_onna') expect(y.attackPhase()!.phase).toBe('recover'); // 雪女の 息は 当たりが 長い
     }
   });
   it('当たり判定の箱: からかさ 1.2×1.0×1.2 / ちょうちん 0.5 角 / ぬりかべ 2.6×1.0×3.0 / ろくろくび 0.6 角', () => {
@@ -221,8 +223,10 @@ describe('攻撃（AC4〜AC7）', () => {
       noppera_tsurutsuru: [1.6, NaN, YOKAI_STATS.noppera_tsurutsuru?.reach], // NOPPERA-1: はば 1.6・前は motion.reach（高さは きめて いない）
       noppera_kazekiri: [2.4, NaN, 2.0], // ダッシュの 当たり（左右 1.2・前後 1.0）
       noppera_oowaraji: [1.6, NaN, 2.2],
+      yuki_jijii: [1.2, NaN, 2.4], // YUKI-1: 杖（はば 1.2・前 2.4）
     };
     for (const id of MODEL_ATTACKERS) {
+      if ((id as string) === 'yuki_onna') continue; // 当たりは 箱で ない（息・つらら・輪。yukiOnna.test.ts が 見る）
       const y = createYokai(id);
       stepsToHit(y);
       const b = y.lastHitBox!;

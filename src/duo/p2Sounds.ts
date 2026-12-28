@@ -36,7 +36,7 @@ export function createP2Sounds(sound: Pick<SoundFx, 'play' | 'playTones'>, armor
       for (const e of events) {
         if (e.type === 'punchStart') playCombat(sound, 'punch');
         else if (e.type === 'punchHit') playCombat(sound, 'hit');
-        else if (e.type === 'punchMiss') playCombat(sound, 'miss');
+        else if (e.type === 'punchMiss' && !e.wall) playCombat(sound, 'miss');
       }
     },
     swings(swings, held) {

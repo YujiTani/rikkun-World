@@ -59,6 +59,9 @@ export function stageOf(drawTicks: number, stageTicks: readonly number[]): BowSt
   return 0;
 }
 
+/** 黒龍の や が 通った 氷の 壁を hitIds に おぼえる 番号（妖怪の id と かさならない） */
+const WALL_KEY = -1_000_000_000;
+
 export function createBowSystem(deps: BowDepsX): BowSystem {
   const s = deps.settings;
 
@@ -185,6 +188,12 @@ export function createBowSystem(deps: BowDepsX): BowSystem {
   function stepStraight(a: Arrow, yokai: YokaiWorld, blockDist: number | null, L: number): boolean {
     const p = a.position;
     const hitIds = a.hitIds!;
+    // YUKI-1 §4.5: 氷の 壁は 1 回と 数えて 通りぬける（1 本は 同じ 壁に 1 回）
+    const wall = yokai.iceWallRay?.(origin, rayDir, blockDist ?? L);
+    if (wall && !hitIds.includes(WALL_KEY - wall.id)) {
+      hitIds.push(WALL_KEY - wall.id);
+      yokai.hitIceWall?.(wall.id, 'pierce');
+    }
     const hits = yokai.raycastAll ? yokai.raycastAll(origin, rayDir, L) : singleHit(yokai, L);
     for (let k = 0; k < hits.length; k++) {
       const yh = hits[k]!;
@@ -254,7 +263,13 @@ export function createBowSystem(deps: BowDepsX): BowSystem {
           continue;
         }
         const yh = yokai.raycast(origin, rayDir, L);
-        if (yh && (!blk || yh.distance < blk.distance)) {
+        const wall = yokai.iceWallRay?.(origin, rayDir, blk ? blk.distance : L);
+        if (wall && (!yh || wall.distance <= yh.distance)) {
+          // YUKI-1 §4.5: 氷の 壁で 止まり 1 回と 数える（ささらず 消える）
+          yokai.hitIceWall?.(wall.id, 'arrow');
+          emit({ type: 'arrowEnd', tick: deps.tick(), position: { x: p.x + rayDir.x * wall.distance, y: p.y + rayDir.y * wall.distance, z: p.z + rayDir.z * wall.distance } });
+          alive = false;
+        } else if (yh && (!blk || yh.distance < blk.distance)) {
           const hit = { x: p.x + rayDir.x * yh.distance, y: p.y + rayDir.y * yh.distance, z: p.z + rayDir.z * yh.distance };
           const st = a.stage;
           const dmg = a.damage;

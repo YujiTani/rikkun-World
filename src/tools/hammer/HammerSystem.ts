@@ -2,6 +2,7 @@ import { LEGEND4_ID } from '../../content/items/ids';
 import { LEGEND4_TUNING } from '../../content/items/legend4Tuning';
 import type { ItemId, Vec3, VoxelWorld, YokaiInfo, YokaiWorld } from '../../contracts';
 import { boxOf, centerOfYokai, inFanColumn, wallBetween } from '../../combat/attackFacing';
+import { iceWallBetween, iceWallInFan, strikeIceWall } from '../../combat/iceWallStrike';
 import { diveCells, diveDamage, facingDir4OfYaw, faceCells, isBreakable, type Cell } from './hammerModel';
 
 /**
@@ -123,6 +124,7 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
   let acted = false; // この 振りで 何か こわした／当てた（たいきゅう 1 回・ゴンの 判定）
   let slammed = false;
   const hitSet = new Set<number>();
+  let wallStruck = false; // YUKI-1: この 振りで 氷の 壁を たたいた
   // 出来事の 入れ物は 2 本を 入れかえて 使う（毎ステップ 新しく 作らない）。返した 配列は 次の 次の drainEvents まで 有効
   let events: HammerEvent[] = [];
   let spare: HammerEvent[] = [];
@@ -144,6 +146,7 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
     diveFrom = null;
     buffered = false;
     hitSet.clear();
+    wallStruck = false;
   }
 
   function standing(p: Vec3): boolean {
@@ -168,6 +171,7 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
     acted = false;
     slammed = false;
     hitSet.clear();
+    wallStruck = false;
     buffered = false;
     d.sound('hammerSwing');
   }
@@ -181,6 +185,7 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
     acted = false;
     slammed = false;
     hitSet.clear();
+    wallStruck = false;
     buffered = false;
     d.sound('hammerDive');
   }
@@ -261,6 +266,19 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
     hitPointInto(pt, p, fx, fz);
     const sh = T.shape;
     let hits = 0;
+    // YUKI-1 §4.5: 氷の 壁。とびこみ（ためわざ）は 当たる 広さの 壁を 1 回で わる。ふつうの 1 振りは 1 回と 数え、うしろに 当てない
+    if (curDive) yw.breakIceWalls?.(p, T.diveRadius);
+    else if (!wallStruck) {
+      const wall = iceWallInFan(yw, body, yaw, sh.halfAngleDeg, sh.rMax);
+      if (wall !== null) {
+        for (const y of yw.list() as readonly YokaiInfo[]) {
+          if (iceWallBetween(yw, body, { x: y.position.x, y: y.position.y + boxOf(y).h / 2, z: y.position.z }) !== null) hitSet.add(y.id);
+        }
+        strikeIceWall(yw, wall, null);
+        wallStruck = true;
+        hits++;
+      }
+    }
     for (const y of yw.list() as readonly YokaiInfo[]) {
       if (y.state === 'dying' || y.state === 'leaving' || hitSet.has(y.id)) continue;
       if (curDive) {

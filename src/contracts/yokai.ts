@@ -52,8 +52,13 @@ export type YokaiEvent =
   | { type: 'spawn'; tick: number; id: number; kind: YokaiKind; position: Vec3 }
   | { type: 'attackStart'; tick: number; id: number; kind: YokaiKind }
   | { type: 'attackHit'; tick: number; id: number; kind: YokaiKind; hitPlayer: boolean; position: Vec3 }
-  | { type: 'fireball'; tick: number; id: number; position: Vec3 }
-  | { type: 'fireballEnd'; tick: number; position: Vec3; hitPlayer: boolean }
+  /** shot 省略 = 火の玉（'snow' = ゆきじじいの 雪玉） */
+  | { type: 'fireball'; tick: number; id: number; position: Vec3; shot?: ProjectileShot }
+  | { type: 'fireballEnd'; tick: number; position: Vec3; hitPlayer: boolean; shot?: ProjectileShot }
+  /** YUKI-1: 氷の 壁が 出た・ひびが ふえた・なくなった（音と かけらの 合図）。iceWall* の id は 壁の id */
+  | { type: 'iceWall'; tick: number; id: number; owner: number; position: Vec3 }
+  | { type: 'iceWallHit'; tick: number; id: number; hitsLeft: number; position: Vec3 }
+  | { type: 'iceWallEnd'; tick: number; id: number; why: 'melt' | 'broken'; position: Vec3 }
   /** LIVE-4: `by` = 体力 を へらした の は だれ か（落下 など は 省略） */
   | { type: 'hurt'; tick: number; id: number; kind: YokaiKind; position: Vec3; by?: YokaiHurtBy }
   | { type: 'defeat'; tick: number; id: number; kind: YokaiKind; position: Vec3; reward: number; title: YokaiTitle }
@@ -67,6 +72,24 @@ export interface YokaiRayHit {
   kind: YokaiKind;
   /** 線の始まりから当たりの箱の面まで */
   distance: number;
+}
+
+/** 飛んで くる 玉の 種類 */
+export type ProjectileShot = 'fire' | 'snow';
+
+/** 氷の 壁を たたいた もの。hand（すで・刀・ほかの 道具）・arrow・pierce（黒龍）は 1 回、pickaxe・legend・reflect は 1 回で われる */
+export type IceWallHitBy = 'hand' | 'pickaxe' | 'arrow' | 'pierce' | 'legend' | 'reflect';
+
+/** 出て いる 氷の 壁（写し） */
+export interface IceWallView {
+  id: number;
+  owner: number;
+  cells: { x: number; y: number; z: number }[];
+  box: { min: Vec3; max: Vec3 };
+  /** 板が 向いて いる じく */
+  faces: 'x' | 'z';
+  hitsLeft: number;
+  ageSteps: number;
 }
 
 /** 妖怪たち。担当 B が `src/yokai/`（モデルは既存）と `src/yokai/ai/` で実装する */
@@ -87,6 +110,16 @@ export interface YokaiWorld {
   damage(id: number, amount: number, from: Vec3, knock?: YokaiKnock, by?: YokaiHurtBy, /** COOP-1: たおした 人（省くと 1P） */ who?: 1 | 2): number | void;
   /** そのマスに妖怪の当たりの箱が重なっているか（ブロックを置けない） */
   occupies(x: number, y: number, z: number): boolean;
+  /** YUKI-1: 線が 当たる いちばん 近い 氷の 壁（なければ null） */
+  /** 出て いる 氷の 壁が 1 まい 以上 あるか（false なら 線の 計算を とばせる） */
+  hasIceWall?(): boolean;
+  iceWallRay?(origin: Vec3, dir: Vec3, max: number): { id: number; distance: number } | null;
+  /** YUKI-1: その マスに 氷の 壁が あるか（置けない・通れない） */
+  iceWallAt?(x: number, y: number, z: number): boolean;
+  /** YUKI-1: 氷の 壁を たたく。もう ない 壁は null */
+  hitIceWall?(id: number, by: IceWallHitBy): 'crack' | 'broken' | null;
+  /** YUKI-1: 球に ふれる 氷の 壁を 全部 わる（ためわざ） */
+  breakIceWalls?(center: Vec3, radius: number): void;
   /** WEAPON-9: (x, z) の ほうへ 水平に dist だけ すいよせる（ふだんの 当たり判定の 中で。上下は かえない） */
   pull?(id: number, x: number, z: number, dist: number): void;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */
@@ -96,7 +129,7 @@ export interface YokaiWorld {
 export type CombatEvent =
   | { type: 'punchStart'; tick: number; /** WEAPON-3: パンチの向き u と えらんだ 妖怪 */ dirDeg?: number; targetId?: number | null }
   | { type: 'punchHit'; tick: number; yokaiId: number }
-  | { type: 'punchMiss'; tick: number }
+  | { type: 'punchMiss'; tick: number; /** YUKI-1: 氷の 壁を たたいた（音は 壁の 出来事で 鳴らすので からぶりの 音は 出さない） */ wall?: boolean }
   /** NINJA-1: 忍びの手甲の 追い打ち（小太刀）が 妖怪に 当たった（音・絵・テスト用） */
   | { type: 'kodachiHit'; tick: number; yokaiId: number; damage: number }
   | { type: 'playerHit'; tick: number; by: YokaiKind; amount: number; /** 防具でカットした（カキン） */ blocked?: boolean }
@@ -113,6 +146,9 @@ export interface KnockSpec {
 }
 
 /** プレイヤーの体力と戦い。担当 C が `src/combat/` で実装する */
+/** YUKI-1 §4.6: 足が おそい・こおる */
+export type ChillEffect = 'slow' | 'freeze';
+
 export interface PlayerCombat {
   hp(): number;
   maxHp(): number;
@@ -121,7 +157,8 @@ export interface PlayerCombat {
   invincibleTicks(): number;
   /** 妖怪の攻撃が当たった。むてきなどで受けなかったら false */
   /** knock を 渡すと ふっとばす（渡さなければ 今の 怯み） */
-  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind, knock?: KnockSpec): boolean;
+  /** effect（YUKI-1）= 当たって 体力が へった ときだけ 足が おそい・こおる */
+  damage(amount: number, by: YokaiKind, from: Vec3, kind?: DamageKind, knock?: KnockSpec, effect?: ChillEffect): boolean;
   /** M7: 体力を もどす（ハート半分 = 1）。最大をこえない。やられている間は 0。実際に もどった量を返す */
   heal(amount: number): number;
   /** 画面と音用（呼ぶと空になる）。テストの窓口用の列は別に持つ */

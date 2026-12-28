@@ -1,0 +1,16 @@
+/* こおって いる 間の 霜（YUKI-1 §4.6）。ふちから 画面の 1 割まで・不透明度 0.25 まで。2P の 分の 位置は duoHalves.css */
+#frost-edge {
+  position: fixed;
+  inset: 0;
+}
+#frost-edge,
+.frost-edge--p2 {
+  pointer-events: none;
+  box-shadow: inset 0 0 8vmin 4vmin #fff;
+  opacity: 0.25;
+  z-index: 4;
+}
+#frost-edge[hidden],
+.frost-edge--p2[hidden] {
+  display: none;
+}

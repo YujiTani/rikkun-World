@@ -37,6 +37,7 @@ export class YokaiHurt {
     if (wasDouble) d.opts.onParryEvent?.({ type: 'staggerDouble', yokaiId: id, damage: amount }, who);
     e.hp = Math.max(0, Math.round((e.hp - amount) * 100 + 1e-7) / 100); // WEAPON-4: 0.01 の位に まるめる（小数の 誤差で のこさない）
     if (amount > 0) {
+      e.hurtBy = who;
       if (who === 2) e.hit2 = true;
       else e.hit1 = true; // TOWN-1 1A: 1 回でも 当てた 人（たおした とき ようかいダマを わたす）
     }
@@ -49,7 +50,8 @@ export class YokaiHurt {
     d.events.emit({ type: 'hurt', tick: d.events.tick(), id: e.id, kind: e.kind, position: { x: e.x, y: e.y, z: e.z }, by: by === 'macho' ? 'macho' : by === 'kodachi' ? 'kodachi' : 'player' });
     // LIVE-4: りっくん が たたいた（ぶき・や・わざ）。パリィ で はね返した 火の玉 と マッチョ の パンチ は きっかけ に しない
     if (by === 'player') d.events.cues.hit.push(e.id);
-    if (!kodachi && (!KIND_TRAITS[e.kind].knockOnlyHeavy || knock?.heavy)) {
+    // YUKI-1: のこされて ひるんで いる 間は 押されない（90 ステップ 動かない）
+    if (!kodachi && e.daze <= 0 && (!KIND_TRAITS[e.kind].knockOnlyHeavy || knock?.heavy)) {
       let dx = e.x - from.x;
       let dz = e.z - from.z;
       const dist = Math.hypot(dx, dz);

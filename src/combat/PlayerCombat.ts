@@ -1,5 +1,6 @@
 import type {
   ArmorSlot,
+  ChillEffect,
   CombatEvent,
   DamageKind,
   Inventory,
@@ -15,6 +16,8 @@ import type {
   YokaiKind,
   YokaiWorld,
 } from '../contracts';
+import { bodyFree } from './bodyFree';
+import { Chill, type ChillState } from './chill';
 import { MAGMA_TUNING } from '../world/blocks/liquids';
 import { createW2Settings } from '../contracts';
 import { isBladeItem } from '../tools/blade';
@@ -22,12 +25,11 @@ import { takeDropBag } from '../duo/p2Bag';
 import { DropField, type DropView } from '../drops';
 import { createRng, type Rng } from '../world/gen/random';
 import { knockbackMulOf } from '../craft/samuraiPower';
-import { centerOfYokai, inPunchFan, wallBetween, type AttackDecision } from './attackFacing';
+import { bearingDeg, centerOfYokai, inPunchFan, wallBetween, type AttackDecision } from './attackFacing';
+import { iceWallAimed, iceWallBetween, strikeIceWall } from './iceWallStrike';
 import { GHOST_ID_MIN } from './ghostIds';
 import { Knockdown, type KnockPhase } from './knockdown';
 import {
-  BODY_HALF,
-  BODY_HEIGHT,
   KNOCKBACK_TICKS,
   fallDamage,
   createCombatConfig,
@@ -146,20 +148,6 @@ export interface CombatHookState {
   lastDamageTick: number;
 }
 
-/** 体の箱が固いブロックと重ならないか */
-function bodyFree(world: VoxelWorld, x: number, y: number, z: number): boolean {
-  const eps = 1e-4;
-  const x0 = Math.floor(x - BODY_HALF + eps);
-  const x1 = Math.floor(x + BODY_HALF - eps);
-  const z0 = Math.floor(z - BODY_HALF + eps);
-  const z1 = Math.floor(z + BODY_HALF - eps);
-  const y0 = Math.floor(y + eps);
-  const y1 = Math.floor(y + BODY_HEIGHT - eps);
-  for (let yy = y0; yy <= y1; yy++)
-    for (let zz = z0; zz <= z1; zz++) for (let xx = x0; xx <= x1; xx++) if (world.isSolid(xx, yy, zz)) return false;
-  return true;
-}
-
 /** プレイヤーの戦い・体力・やられる（M3 §2.6〜§2.8・§4.5・§4.6） */
 export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   readonly config: CombatConfig;
@@ -179,6 +167,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   private kbX = 0;
   private kbZ = 0;
   private readonly knockdown: Knockdown;
+  private readonly chillNow: Chill;
   /** 落ちているあいだの いちばん高かった y（地面・水にいるあいだは今の y） */
   private fallPeak = 0;
   private fallPrevY = 0;
@@ -212,6 +201,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.w2 = d.settings ?? createW2Settings();
     this.hpNow = this.config.playerMaxHp;
     this.knockdown = new Knockdown({ world: d.world, player: d.player, config: this.config });
+    this.chillNow = new Chill(this.config);
     this.drops =
       d.drops ??
       new DropField({
@@ -248,7 +238,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
 
   /** HURT-1: 怯み中か（やられたのとはちがう。ためわざは怯みで消さない） */
   flinching(): boolean {
-    return (this.flinch > 0 || this.knockdown.active()) && !this.isDead;
+    return (this.flinch > 0 || this.knockdown.active() || this.chillNow.frozen()) && !this.isDead;
   }
 
   /** NOPPERA-1: ふっとび〜起き上がりの あいだ */
@@ -261,8 +251,19 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     return { phase: this.knockdown.phase(), left: this.knockdown.left() };
   }
 
-  damage(amount: number, by: YokaiKind, from: Vec3, kind: DamageKind = 'normal', knock?: KnockSpec): boolean {
-    return this.hurt(amount, by, from, false, kind, knock);
+  damage(amount: number, by: YokaiKind, from: Vec3, kind: DamageKind = 'normal', knock?: KnockSpec, effect?: ChillEffect): boolean {
+    return this.hurt(amount, by, from, false, kind, knock, effect);
+  }
+
+  /** YUKI-1: こおって いるか・のこり・歩き走りの 倍率 */
+  frozen(): boolean {
+    return this.chillNow.frozen();
+  }
+  chill(): ChillState {
+    return this.chillNow.state();
+  }
+  moveMul(): number {
+    return this.chillNow.moveMul();
   }
 
   /** M7: 体力を もどす（食べもの）。最大をこえない。やられている間は 0。実際に もどった量を返す */
@@ -329,7 +330,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   // ---------------------------------------------------------- パンチ（DigSystem から）
 
   blocksInput(): boolean {
-    return this.isDead || this.flinch > 0 || this.knockdown.active();
+    return this.isDead || this.flinch > 0 || this.knockdown.active() || this.chillNow.frozen();
   }
 
   placeBlocked(x: number, y: number, z: number): boolean {
@@ -392,12 +393,18 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     const reach = tp ? tp.reach : cfg.punchReach;
     // WEAPON-3: 向きの決まり（attack）が わたされたら (1)(2) の とき だけ パンチ。わたされなければ 今までどおり 線で 見る
     if (attack !== undefined) {
-      if (attack === null || attack.use !== 'attack' || attack.dirDeg === null) return false;
-      this.pDir = attack.dirDeg;
-      this.pTarget = attack.targetId;
+      if (attack?.use === 'attack' && attack.dirDeg !== null) {
+        this.pDir = attack.dirDeg;
+        this.pTarget = attack.targetId;
+      } else {
+        // YUKI-1: 妖怪が いなくても、＋マークの 先の 氷の 壁は たたける
+        if (attack?.use === 'none' || this.aimedWall(eye, dir, blockDistance, reach) === null) return false;
+        this.pDir = bearingDeg(dir.x, dir.z);
+        this.pTarget = null;
+      }
     } else {
-      // とどく距離内で いちばん手前が妖怪ならパンチ（遠い妖怪は無視。ブロックはふつうにほれる）
-      if (this.pickYokai(eye, dir, blockDistance, reach) === null) return false;
+      // とどく距離内で いちばん手前が妖怪（か 氷の 壁）ならパンチ（遠い妖怪は無視。ブロックはふつうにほれる）
+      if (this.pickYokai(eye, dir, blockDistance, reach) === null && this.aimedWall(eye, dir, blockDistance, reach) === null) return false;
       this.pDir = null;
       this.pTarget = null;
     }
@@ -421,6 +428,37 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     return this.punchTickNow > 0 ? this.pDir : null;
   }
 
+  /** YUKI-1: ＋マークの 線で 届く 氷の 壁 */
+  private aimedWall(eye: Vec3, dir: Vec3, blockDistance: number | null, reach: number): number | null {
+    const ro = this.d.reachOrigin ? this.d.reachOrigin(this.reachTmp) : null;
+    return iceWallAimed(this.d.yokai(), eye, dir, blockDistance, ro, reach);
+  }
+
+  /** 体の点 B（扇の 当たりと 壁ごしの 見わけに 使う） */
+  private bodyNow(): Vec3 {
+    if (this.d.bodyPoint) return this.d.bodyPoint(this.bodyTmp);
+    const P = this.d.player.get().position;
+    this.bodyTmp.x = P.x;
+    this.bodyTmp.y = P.y + 1.4;
+    this.bodyTmp.z = P.z;
+    return this.bodyTmp;
+  }
+
+  /** YUKI-1: この 1 振りを 止める 氷の 壁: えらんだ 妖怪 id との あいだ。妖怪が いなければ 振った 先か ＋マークの 先 */
+  private wallInPunch(id: number | null, eye: Vec3, dir: Vec3, blockDistance: number | null): number | null {
+    const yw = this.d.yokai();
+    if (id !== null) {
+      const y = yw.list().find((q) => q.id === id);
+      return y ? iceWallBetween(yw, this.bodyNow(), centerOfYokai(y, this.centerTmp)) : null;
+    }
+    if (this.pDir !== null) {
+      const u = (this.pDir * Math.PI) / 180;
+      const hit = yw.iceWallRay?.(this.bodyNow(), { x: Math.sin(u), y: 0, z: -Math.cos(u) }, this.pReach);
+      if (hit) return hit.id;
+    }
+    return this.aimedWall(eye, dir, blockDistance, this.pReach);
+  }
+
   /** 当たる ステップ: その時の P から 扇の柱（§4.5）で 1 体。T が 扇の中なら T、なければ 扇の中で P に いちばん 近い 1 体 */
   private pickInFan(): number | null {
     const st = this.d.player.get();
@@ -429,7 +467,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     // 仮の id（体の 箱・燃えかす）を ねらって 始めた パンチは そのまま その 相手に（一覧に いないので 扇では 探せない）
     if (this.pTarget !== null && this.pTarget >= GHOST_ID_MIN) return this.pTarget;
     const shape = this.w2.punchShape;
-    const body = this.d.bodyPoint ? this.d.bodyPoint(this.bodyTmp) : ((this.bodyTmp.x = P.x), (this.bodyTmp.y = P.y + 1.4), (this.bodyTmp.z = P.z), this.bodyTmp);
+    const body = this.bodyNow();
     let best: number | null = null;
     let bestD = Infinity;
     for (const y of this.d.yokai().list()) {
@@ -450,6 +488,14 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   private resolvePunch(eye: Vec3, dir: Vec3, blockDistance: number | null): void {
     const yw = this.d.yokai();
     const id = this.pDir !== null ? this.pickInFan() : this.pickYokai(eye, dir, blockDistance, this.pReach);
+    const wall = this.wallInPunch(id, eye, dir, blockDistance);
+    if (wall !== null) {
+      // YUKI-1: 壁を たたく（同じ 1 振りは 壁の うしろの 妖怪に 当たらない）。道具は 妖怪に 1 回 当てた ときと 同じに へる
+      strikeIceWall(yw, wall, this.pItem);
+      this.wearForPunch();
+      this.emit({ type: 'punchMiss', tick: this.tickCount, wall: true });
+      return;
+    }
     if (id !== null) {
       this.emit({ type: 'punchHit', tick: this.tickCount, yokaiId: id });
       yw.damage(id, this.pDamage, { ...this.d.player.get().position });
@@ -482,6 +528,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     const cfg = this.config;
     if (this.invincible > 0) this.invincible--;
     if (this.flinch > 0) this.flinch--;
+    this.chillNow.tick();
 
     if (this.isDead) {
       this.fallPeak = this.d.player.get().position.y;
@@ -598,8 +645,9 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
 
   // ---------------------------------------------------------- ダメージ・やられる・復活
 
-  private hurt(amount: number, by: YokaiKind | null, from: Vec3 | null, ignoreInvincible = false, kind: DamageKind = 'normal', knock?: KnockSpec): boolean {
-    if (this.isDead || (this.invincible > 0 && !ignoreInvincible) || !(amount > 0)) return false;
+  private hurt(amount: number, by: YokaiKind | null, from: Vec3 | null, ignoreInvincible = false, kind: DamageKind = 'normal', knock?: KnockSpec, effect?: ChillEffect): boolean {
+    // こおって いる 間は 何からも 受けない（落下も）
+    if (this.isDead || this.chillNow.frozen() || (this.invincible > 0 && !ignoreInvincible) || !(amount > 0)) return false;
     const cfg = this.config;
     // 防具でふせぐ（M4 §2.7）: 妖怪の攻撃だけ。ふせいだ回も むてき・押されるは ふつうどおり
     // 受けるダメージ = max(体力 1〈ハート半分〉, 元 − カット)。カットが 1 以上ならカキン（blocked）
@@ -622,7 +670,12 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
       if (blocked) ev.blocked = true;
       this.emit(ev);
     }
-    const still = (this.d.holdStill?.() ?? false) || (knock !== undefined && (this.d.noKnockdown?.() ?? false));
+    const froze = effect !== undefined && this.hpNow > 0 && this.chillNow.apply(effect);
+    if (froze) {
+      this.invincible = cfg.freezeTicks + cfg.thawInvincibleTicks;
+      this.kbTicks = 0; // 氷は すべらない
+    }
+    const still = froze || (this.d.holdStill?.() ?? false) || (knock !== undefined && (this.d.noKnockdown?.() ?? false));
     if (from && !still && this.hpNow > 0) this.push(from, knock);
     if (this.hpNow <= 0) this.die();
     return true;
@@ -664,8 +717,8 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     const p = this.d.player.get().position;
     let x = p.x;
     let z = p.z;
-    if (bodyFree(this.d.world, x + dx, p.y, z)) x += dx;
-    if (bodyFree(this.d.world, x, p.y, z + dz)) z += dz;
+    if (bodyFree(this.d.world, this.d.yokai(), x + dx, p.y, z)) x += dx;
+    if (bodyFree(this.d.world, this.d.yokai(), x, p.y, z + dz)) z += dz;
     if (x !== p.x || z !== p.z) this.d.player.set({ position: { x, y: p.y, z } });
   }
 
@@ -676,6 +729,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.punchTickNow = 0;
     this.kbTicks = 0;
     this.knockdown.clear();
+    this.chillNow.clear();
     this.d.closeInventory?.();
     this.d.inventory.returnCursor();
     const pos = this.d.player.get().position;
@@ -710,6 +764,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.invincible = this.config.respawnInvincibleTicks;
     this.flinch = 0;
     this.knockdown.clear();
+    this.chillNow.clear();
     this.sinceDamage = 0;
     this.emit({ type: 'respawn', tick: this.tickCount });
   }

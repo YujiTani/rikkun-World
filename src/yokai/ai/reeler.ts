@@ -24,27 +24,30 @@ export class YokaiReeler {
 
   /** 攻撃を 取り消して よろける（パリィの 成功・はね返しが 当たった）。できたら true。who = パリィした 人（COOP-1 4d-1。出来事の 行き先） */
   applyStagger(id: number, by: StaggerBy, who: 1 | 2 = 1): boolean {
-    const { f } = this.d;
-    const e = f.ents.find((q) => q.id === id);
+    const e = this.d.f.ents.find((q) => q.id === id);
     if (!e || e.state === 'dying' || e.state === 'leaving' || e.remove) return false;
-    if (e.state === 'attack') {
-      // 攻撃は 取り消し（このあと 当たらない）。つぎの 攻撃までを はかり直す
-      e.model.setMotion('wait');
-      e.motion = 'wait';
-      e.state = 'chase';
-      e.attackSteps = 0;
-      e.bestDist = Infinity;
-      e.lastProgress = f.steps;
-    } else if (e.motion === 'move') {
-      e.model.setMotion('wait');
-      e.motion = 'wait';
-    }
+    this.cancel(e);
     e.cool = this.coolTicks(e.kind);
     this.d.stag.stagger(id, by);
     e.stag = true;
     e.stagPhase = 0;
     this.d.opts.onParryEvent?.({ type: 'stagger', yokaiId: id, by }, who);
     return true;
+  }
+
+  /** 攻撃は 取り消し（このあと 当たらない）・歩くのを やめる */
+  cancel(e: Ent): void {
+    if (e.state === 'attack') {
+      e.model.setMotion('wait');
+      e.motion = 'wait';
+      e.state = 'chase';
+      e.attackSteps = 0;
+      e.bestDist = Infinity;
+      e.lastProgress = this.d.f.steps;
+    } else if (e.motion === 'move') {
+      e.model.setMotion('wait');
+      e.motion = 'wait';
+    }
   }
 
   /** よろけている 間の すがた（ふらふら）。歩かない・向きを かえない・攻撃しない。次の攻撃までを 数えはじめない */

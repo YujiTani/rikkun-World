@@ -28,10 +28,47 @@ export interface YokaiBasis {
   projectile?: boolean;
   /** 前にしか攻撃しないか（書かない = false） */
   frontOnly?: boolean;
+  /** こわさの式だけで ×2 の とびどうぐ（書かない = false）。projectile と ちがい、当たりは 火の玉に ならない（ゆきじじい） */
+  ranged?: boolean;
   /** 遠くから 飛んできて 当てるか（書かない = false）。こわさの式で ×2（MOMEN-1。projectile の たまは 飛ばさない） */
   fromFar?: boolean;
   /** ふだんは 刀が とどかないか（書かない = false）。こわさの式で ×2（MOMEN-1） */
   outOfReach?: boolean;
+}
+
+/** わざの 3 つの 区間（ステップ。60 = 1 秒）と 当たり・投げる・壁が 出る ステップ */
+interface YokaiMoveTime {
+  windup: number;
+  active: number;
+  recover: number;
+  /** 始めてから 当たる・投げる・壁が 出る まで */
+  hitStep: number;
+}
+
+/** 攻撃の わざ（attack = 攻撃力。range = えらぶ 距離。ブロック） */
+interface YokaiAttackMove extends YokaiMoveTime {
+  attack: number;
+  range: { min: number; max: number };
+}
+
+/** わざの 表（YUKI-1）。書かない 妖怪は 今の 1 つの 攻撃の まま */
+interface YokaiMoves {
+  // どの わざも ある 物だけ 書く（書かない わざは えらばない。壁は wall の ある 妖怪だけが 出す）
+  /** 前を なぐる: forward = 前への 長さ・width = はば（ブロック） */
+  staff?: YokaiAttackMove & { forward: number; width: number };
+  /** 雪玉を 水平に 投げる。aimLockStep = 向きが 決まる・speed = ブロック/秒・distance = 飛ぶ きょり・size = 大きさ・release* = 出る 所 */
+  snowball?: YokaiAttackMove & { aimLockStep: number; speed: number; distance: number; size: number; releaseHeight: number; releaseForward: number };
+  /** 氷の 壁（攻撃ではない。数は ai/iceWallTuning.ts） */
+  wall?: YokaiMoveTime;
+  /** 前の おうぎ形に 息を ふく: length = 先（ブロック）・halfAngleDeg = 左右の 開き（度）・extendSteps = 先が のびきるまで（ステップ） */
+  breath?: YokaiAttackMove & { length: number; halfAngleDeg: number; extendSteps: number };
+  /**
+   * つらら おとし: shadowStep = 影が 決まる ステップ・fallSteps = 1 本ずつ 落ちる ステップ・radius = 影の 半径・
+   * spread = 足もとから 2・3 つ目の 影まで（ブロック）・headroom = ねらう 人の 足もとから 上に いる 空き（マス）
+   */
+  icicle?: YokaiAttackMove & { shadowStep: number; fallSteps: readonly number[]; radius: number; spread: number; headroom: number };
+  /** まわりを こおらせる: radius = 輪の 半径・maxDy = 当たる 高さの 差（これ 未満）・againSteps = 次に 使えるまで（ステップ） */
+  freeze?: YokaiAttackMove & { radius: number; maxDy: number; againSteps: number };
 }
 
 /** 動きの数（体力 hp は 強さの式で 計算して YokaiStats に 入れる） */
@@ -250,6 +287,10 @@ export interface YokaiDef {
   titleSpeedFixed?: boolean;
   /** 攻撃力の 上限（体力。M・二つ名・つよさを ぜんぶ かけた あとで 見る）。normal = ふつう〜たいしょう。書かない = stats.ts の ATTACK_CAP */
   attackCap?: { normal: number; nushi: number };
+  /** 次の 攻撃まで（ステップ。毎回 この 間の 乱数）。書かない = motion.cooldownSeconds */
+  cooldownSteps?: { min: number; max: number };
+  /** わざの 表（ai/moves.ts） */
+  moves?: YokaiMoves;
   /** 二つ名なしの ときに 落とす ようかいダマ（こ。min〜max を 同じ わりあいで）。書かない = dama/damaTuning.ts の DAMA.normal */
   dama?: { min: number; max: number };
 }

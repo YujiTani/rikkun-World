@@ -1,5 +1,6 @@
 import type { BladeEvent, PlayerMotionMod, Vec3, VoxelWorld, YokaiWorld } from '../../contracts';
 import { boxOf, inFanColumn, normDeg, wallBetween } from '../../combat/attackFacing';
+import { iceWallBetween, iceWallInFan, strikeIceWall } from '../../combat/iceWallStrike';
 import { LEGEND4_TUNING } from '../../content/items/legend4Tuning';
 
 /**
@@ -64,7 +65,19 @@ export function createGnomeSweep(d: GnomeSweepDeps): GnomeSweep {
     const fx = Math.sin(dirDeg * DEG);
     const fz = -Math.cos(dirDeg * DEG);
     let count = 0;
-    for (const y of d.yokai().list()) {
+    const yw = d.yokai();
+    // YUKI-1 §4.5: 氷の 壁は 1 振りで 1 回。うしろの 妖怪には 当てない
+    const wall = iceWallInFan(yw, body, dirDeg, T.arcHalfDeg, T.reach);
+    const behind = new Set<number>();
+    if (wall !== null) {
+      for (const y of yw.list()) {
+        if (iceWallBetween(yw, body, { x: y.position.x, y: y.position.y + boxOf(y).h / 2, z: y.position.z }) !== null) behind.add(y.id);
+      }
+      strikeIceWall(yw, wall, null);
+      count++;
+    }
+    for (const y of yw.list()) {
+      if (behind.has(y.id)) continue;
       if (y.state === 'dying' || y.state === 'leaving') continue;
       if (!inFanColumn(origin, fx, fz, T.arcHalfDeg, T.reach, T.arcY[0], T.arcY[1], y)) continue;
       const dx = y.position.x - origin.x;

@@ -36,6 +36,7 @@ export type StatKey =
   | `obtain:${string}`
   | `defeat:${string}`
   | `defeatWith:${DefeatWith}`
+  | 'yukiPair' // YUKI-1: ペアの 雪の 2 人を たおした
   | `wear:${string}`
   | `visit:${string}`
   | `country:${string}` // COUNTRY-1: `country:<kind>`（0 か 1）・`country:all`（見つけた国の数）
