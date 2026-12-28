@@ -143,3 +143,23 @@
 ## 直す テスト
 `yokai/ai/nopperaDash.test.ts` の かぜきりの AC10・11・12・14（大わらじは そのまま）、`content/yokai/noppera3.test.ts`・`yokai/models/noppera3.test.ts`・`yokai/yokai.test.ts` の かぜきりの 行、`content/__snapshots__/`。「歩けば よけられる」の 期待は「歩くと 当たる」に 変わる（オーナーの 指示）。E2E は AC47 の 1 本。
 
+## PR3b の 窓口の 名前（tester 確定。テストは これを 読む）
+
+**ふっとばし（`PlayerCombatImpl`）**
+- `damage(amount, by, from, kind, knock?)`。`knock = { dir?: {x, z}; distance?: number }`。渡さなければ 今の 怯み（24・1.8・むてき 90）。`{}` は 相手から 遠い方へ 6。
+- `knockState(): { phase: 'none'|'fly'|'fall'|'down'|'getup'; left: number }`、`knockedDown(): boolean`。
+- ふっとび〜起き上がりの あいだは `flinching()`・`blocksInput()`・`knockedDown()` が true、`flinchTicks() > 0`（`game/step.ts` は 今の `noMoveInput = flinchTicks() > 0` の まま。テストは `controller.update → combat.update` の 順で 回す）。
+- `CombatDeps.noKnockdown?: () => boolean` = 乗り物・ロープ・体が ういて いる・運ばれて いる。true なら ダメージと 怯み・むてき 90 だけで、位置は 変えない（`holdStill` と 同じ）。`game/wire/combat.ts`・`duoPlay.ts` の 両方で 渡す。
+- `PunchGate.knockedDown?()`。`dig/digInput.ts` の レジェンダリーの ためは、怯みでは 続き、`knockedDown()` なら `active=false`。
+- 2P: `YokaiPartner.hurt(amount, kind, from, damageKind?, knock?)`、`currentTarget` も `knock` を そのまま 渡す。`P2Life.damage` の yokai の `HitSource` に `knock?`。
+- テスト窓口 `__rikkun.combat.knock()` = `knockState()`（`combat/hook.ts`）。
+
+**かぜきり（妖怪の 側）**
+- `YokaiManager.dashInfo(id): { part: 'cue'|'dash'|'gap'|'roll'|'recover'|'stop'; step; dash; total; end } | null`。`step` は 区間の 中で 1 から、`dash` は 何回目（合図は 1）、`end` は 攻撃の おわりの `attackTick`。攻撃を 始めた つぎの ステップまでに null で なくなる。攻撃中で ないと null。
+- 形: `NopperaKazekiri.setDash(info | null)`（上と 同じ 形）を 毎ステップ `update` の 前に 呼ぶ。呼ばない 単体の model は `attackSeconds`（2.1 秒）・当たり 0.35 秒。
+- 回数: `yokai/ai/dash.ts` の `dashCount(rng, strike): 1|2|3`（rng は `createRng` の 関数。出現の 乱数と 別）。
+- `circle.strike` の 項目名: `halfWidth`・`halfDepth`（プレイヤーの 中心まで）・`distance`・`dashSteps`・`countMax`・`gapSteps`・`hopSteps`・`hopDistance`・`curveDegPerSec`・`rollDistance`・`rollSteps`・`recoverSteps`・`hitStopSteps`・`knockbackDistance`。
+- 当てた ときの `damage` は `knock = { dir: ダッシュの 向き, distance: 6 }`。おしい パリィは `knock` を 渡さない。
+
+**デザインへの 確認（軽微）**: AC40 の「妖怪から 見て 真横」は、**妖怪の 向きに 直角**（§4.4 の 計算の u）と して テストした。「目と 目を むすぶ 線に 直角（円を えがいて 走る）」と 読むと、D = 5 前後の 2 回目で 横の ずれが 約 1.16 に なり 当たる（試しの 実装で 確認）。
+

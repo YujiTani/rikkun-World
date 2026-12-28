@@ -122,7 +122,7 @@ const EXPECT: Record<YokaiKind, Expect> = {
   noppera_kazekiri: {
     name: 'かぜきりこぞう',
     basis: { target: 2.5, attack: 4, xp: 8, projectile: false, frontOnly: false },
-    motion: { hitSeconds: 0.8, attackSeconds: 3.9, reach: 6, speed: 5.2, cooldownSeconds: 0.5, avoidsWater: true },
+    motion: { hitSeconds: 0.35, attackSeconds: 2.1, reach: 8, speed: 5.2, cooldownSeconds: 0.5, avoidsWater: true },
     ai: {
       stepUp: 1, radius: 0.4, height: 1.8, flies: false,
       eyeHeight: YOKAI_DEFS['noppera_kazekiri' as YokaiKind]?.ai.eyeHeight,

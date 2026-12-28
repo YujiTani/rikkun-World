@@ -38,14 +38,29 @@ describe('AC1: 強さ', () => {
     expect(YOKAI_STATS[k].attackSeconds + YOKAI_STATS[k].cooldownSeconds).toBeLessThan(4.8);
   });
 
-  it('かぜきり: 合図 0.8・合計 3.9・次まで 0.5・始める 距離 3〜6・背 1.8・半分の はば 0.4・わざは ダッシュ', () => {
+  it('かぜきり（PR3b）: 合図 0.35・当てた ときの 長さ 2.1・次まで 0.5・始める 距離 7〜8・背 1.8・半分の はば 0.4・わざは ダッシュ', () => {
     const d = def(KAZE);
-    expect(d.motion).toEqual({ hitSeconds: 0.8, attackSeconds: 3.9, reach: 6, speed: 5.2, cooldownSeconds: 0.5, avoidsWater: true });
+    expect(d.motion).toEqual({ hitSeconds: 0.35, attackSeconds: 2.1, reach: 8, speed: 5.2, cooldownSeconds: 0.5, avoidsWater: true });
     expect(d.ai).toMatchObject({ height: 1.8, radius: 0.4, stepUp: 1, flies: false });
     expect(d.sense).toEqual({ sight: 18, giveUp: 24, shinobi: true });
-    expect(d.circle).toMatchObject({
-      attackRangeMin: 3,
-      strike: { kind: 'dash', halfWidth: 0.8, halfDepth: 0.5, distance: 6.5, dashSteps: 39, rollDistance: 1, rollSteps: 27, turnLockStep: 24, nushiTurnLockStep: 18 },
+    expect(d.circle!.attackRangeMin).toBe(7);
+    // ぜんぶ そのまま（古い turnLockStep・nushiTurnLockStep は なくす）
+    expect(d.circle!.strike).toEqual({
+      kind: 'dash',
+      halfWidth: 1.2, // 左右（プレイヤーの 中心まで）
+      halfDepth: 1.0, // 前後
+      distance: 9,
+      dashSteps: 45,
+      countMax: 3,
+      gapSteps: 30,
+      hopSteps: 18,
+      hopDistance: 5,
+      curveDegPerSec: 30,
+      rollDistance: 1,
+      rollSteps: 27,
+      recoverSteps: 180,
+      hitStopSteps: 60,
+      knockbackDistance: 6,
     });
     expect(d.titleSpeedFixed).toBe(true);
     expect(d.attackCap).toEqual({ normal: 6, nushi: 8 });
@@ -92,7 +107,7 @@ describe('AC2: 二つ名の 数', () => {
 });
 
 describe('AC3: 安全のきまりの 例外は §4.2 の 太字だけ', () => {
-  it('かぜきり = 速さ・やられる 回数（5）、大わらじ = 速さ・すでの 回数（16）', () => {
+  it('かぜきり = 速さ・やられる 回数（5）・合図 0.35、大わらじ = 速さ・すでの 回数（16）', () => {
     const hits = (k: YokaiKind, t: YokaiTitle = 'none') => Math.ceil(20 / yokaiStrength(k, 1, t).attack);
     expect(yokaiStrength(KAZE).hp).toBeLessThanOrEqual(12);
     expect(hits(KAZE)).toBe(5);
@@ -100,7 +115,8 @@ describe('AC3: 安全のきまりの 例外は §4.2 の 太字だけ', () => {
     expect(hits(OOWA)).toBeGreaterThanOrEqual(8);
     for (const k of [KAZE, OOWA]) {
       expect(hits(k, 'nushi')).toBeGreaterThanOrEqual(4);
-      expect(YOKAI_STATS[k].hitSeconds).toBeGreaterThanOrEqual(0.5);
+      if (k === KAZE) expect(YOKAI_STATS[k].hitSeconds).toBe(0.35); // §4.2 の 例外（オーナー決定 2026-12-28）
+      else expect(YOKAI_STATS[k].hitSeconds).toBeGreaterThanOrEqual(0.5);
       expect(YOKAI_STATS[k].attackSeconds).toBeGreaterThanOrEqual(2);
       for (const m of M) for (const t of TITLES) expect(yokaiStrength(k, m, t).attack).toBeLessThanOrEqual(16);
     }

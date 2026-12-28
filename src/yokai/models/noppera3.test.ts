@@ -20,8 +20,26 @@ function stats(root: THREE.Object3D) {
   return { tris, draws };
 }
 
+/** かぜきりの 区間（係が 毎ステップ 渡す 物。約束「PR3b」）。parts = [区間, ステップ数, 何回目] */
+type Part = readonly ['cue' | 'dash' | 'gap' | 'roll' | 'recover' | 'stop', number, number];
+const DODGED3: readonly Part[] = [['cue', 21, 1], ['dash', 45, 1], ['gap', 30, 1], ['dash', 45, 2], ['gap', 30, 2], ['dash', 45, 3], ['roll', 27, 3], ['recover', 180, 3]]; // 423
+const HIT1: readonly Part[] = [['cue', 21, 1], ['dash', 45, 1], ['stop', 60, 1]]; // 126
+
+/** 1 ステップ進める 関数。かぜきりは 区間を 渡してから update（ほかの 妖怪は update だけ） */
+function driver(m: ReturnType<typeof createYokai>, id: YokaiId, parts: readonly Part[] = DODGED3) {
+  const total = parts.reduce((a, p) => a + p[1], 0);
+  const dashes = Math.max(...parts.map((p) => p[2]));
+  const table = id === KAZE ? parts.flatMap(([part, n, dash]) => Array.from({ length: n }, (_, i) => ({ part, step: i + 1, dash, total: dashes, end: total }))) : [];
+  let tick = 0;
+  return () => {
+    if (id === KAZE) (m as unknown as { setDash?(x: unknown): void }).setDash?.(table[tick] ?? null);
+    tick++;
+    m.update(1 / 60);
+  };
+}
+
 for (const [id, seconds] of [
-  [KAZE, 3.9],
+  [KAZE, 423 / 60],
   [OOWA, 3.5],
 ] as const) {
   describe(`${id} の 三角形・描画回数`, () => {
@@ -51,9 +69,10 @@ for (const [id, seconds] of [
       let tris = 0;
       let draws = 0;
       let frames = 0;
+      const step = driver(m, id);
       while (m.motion === 'attack' && frames < 600) {
         frames++;
-        m.update(1 / 60);
+        step();
         const s = stats(m.root);
         tris = Math.max(tris, s.tris);
         draws = Math.max(draws, s.draws);
@@ -72,7 +91,7 @@ describe('AC39: 隙の あいだ ひとだまを うすくする', () => {
   // [id, 隙が 始まる コマ, 攻撃が おわる コマ]
   for (const [id, rest, end] of [
     ['noppera_tsurutsuru' as YokaiId, 48, 168],
-    [KAZE, 114, 234],
+    [KAZE, 243, 423],
     [OOWA, 60, 210],
   ] as const) {
     for (const title of ['taisho', 'nushi'] as const) {
@@ -80,9 +99,10 @@ describe('AC39: 隙の あいだ ひとだまを うすくする', () => {
         const m = createYokai(id);
         m.setNickMarks(title);
         const mats = () => m.nickInfo().glow!.children.map((f) => f.userData.mat as THREE.MeshBasicMaterial);
+        const step = driver(m, id);
         let tick = 0;
         const to = (t: number) => {
-          for (; tick < t; tick++) m.update(1 / 60);
+          for (; tick < t; tick++) step();
         };
         const check = (opacity: number, label: string) => {
           expect(mats().length).toBeGreaterThan(0);
@@ -107,6 +127,23 @@ describe('AC39: 隙の あいだ ひとだまを うすくする', () => {
       });
     }
   }
+
+  it('かぜきりが 当てた あとの 60 ステップでは ひとだまを うすくしない', () => {
+    const m = createYokai(KAZE);
+    m.setNickMarks('nushi');
+    const mat = () => m.nickInfo().glow!.children[0]!.userData.mat as THREE.MeshBasicMaterial;
+    m.attack();
+    const step = driver(m, KAZE, HIT1);
+    for (let i = 1; i <= 125; i++) {
+      step();
+      expect(mat().opacity, `${i}`).toBe(1);
+    }
+    expect(m.motion).toBe('attack');
+    step();
+    step();
+    expect(m.motion).not.toBe('attack');
+    m.dispose();
+  });
 
   it.each(['noppera_tsurutsuru' as YokaiId, KAZE, OOWA])('%s: よろけ（合図が とりけされる）の あいだは 1 の まま', (id) => {
     const m = createYokai(id);
