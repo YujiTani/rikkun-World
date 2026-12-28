@@ -118,6 +118,7 @@ describe('BAL-A AC6: たおす回数 56 こ（WEAPON-4 で 切り上げの 3 行
       noppera_oowaraji: [10, 20],
       ittan_momen: [5, 20], // MOMEN-1（やられる 回数の 例外は content/yokai/ittan_momen.test.ts）
       yuki_jijii: [7, 20], // YUKI-1（例外は content/yokai/yuki_jijii.test.ts）
+      yuki_onna: [7, 20], // YUKI-1 PR2
     };
     for (const k of KINDS) {
       const a = yokaiStrength(k).attack;

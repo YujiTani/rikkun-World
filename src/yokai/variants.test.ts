@@ -38,6 +38,7 @@ const T: Record<YokaiId, Record<2 | 3, Record<number, number>>> = {
   // MOMEN-1: 色は アートが きめる ので 登録表から 読む
   ittan_momen: YOKAI_DEFS.ittan_momen?.colors ?? { 2: {}, 3: {} },
   yuki_jijii: YOKAI_DEFS.yuki_jijii?.colors ?? { 2: {}, 3: {} },
+  yuki_onna: YOKAI_DEFS.yuki_onna?.colors ?? { 2: {}, 3: {} },
 };
 const KINDS = Object.keys(T) as YokaiId[];
 

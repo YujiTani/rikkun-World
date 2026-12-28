@@ -14,7 +14,12 @@ interface Hit {
   amount: number;
   by: YokaiKind;
   kind: DamageKind | undefined;
+  /** PR2: 足が おそい・こおる（`damage` の 6 つ目） */
+  effect?: 'slow' | 'freeze';
 }
+
+/** ゆきおんな（PR2 で 種類に 入る までは 型を ひろげる） */
+export const ONNA = 'yuki_onna' as YokaiKind;
 
 export function yukiRig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; extra?: Partial<YokaiManagerOptions> } = {}) {
   const hits: Hit[] = [];
@@ -23,15 +28,16 @@ export function yukiRig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Ve
     maxHp: () => 20,
     dead: () => false,
     invincibleTicks: () => 0,
-    damage: (amount, by, _from, kind) => (hits.push({ amount, by, kind }), true),
+    // 6 つ目（effect）は PR2 で 型に 入る
+    damage: ((amount: number, by: YokaiKind, _from: Vec3, kind?: DamageKind, _knock?: unknown, effect?: Hit['effect']) => (hits.push({ amount, by, kind, ...(effect ? { effect } : {}) }), true)) as PlayerCombat['damage'],
     heal: () => 0,
     drainEvents: () => [],
   };
   const r = rig({ seed: o.seed, world: o.world, player: o.player ?? { x: OX + 2, y: FEET, z: CENTER }, extra: { combat, ...o.extra } });
   // 係は プレイヤーの 足もとを update で おぼえる。1 回も 進めずに `attackNow` すると 原点の 方を 向くので、先に 1 ステップ
   r.step(1);
-  const spawn = (s: { ai?: boolean; title?: YokaiTitle; x?: number; z?: number } = {}): number =>
-    r.m.spawn(KIND, s.x ?? OX, FEET, s.z ?? CENTER, { ai: s.ai ?? false, title: s.title ?? 'none', yawDeg: 90 });
+  const spawn = (s: { kind?: YokaiKind; ai?: boolean; title?: YokaiTitle; x?: number; z?: number } = {}): number =>
+    r.m.spawn(s.kind ?? KIND, s.x ?? OX, FEET, s.z ?? CENTER, { ai: s.ai ?? false, title: s.title ?? 'none', yawDeg: 90 });
   return { ...r, hits, spawn };
 }
 
