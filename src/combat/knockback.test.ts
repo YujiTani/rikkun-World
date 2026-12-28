@@ -1,78 +1,20 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import type { LockStatus, Vec3 } from '../contracts';
-import { P2Life } from '../duo/p2Life';
-import { createP2Partner } from '../duo/p2Partner';
-import { ActionState } from '../input/actions';
+import type { ItemId } from '../contracts';
+import { createW2Settings } from '../contracts';
+import { DigSystemImpl } from '../dig/DigSystem';
+import { createDigConfig } from '../dig/config';
+import { createWaitWake } from '../duo/p2Gadgets';
+import { SeatSystem } from '../house/seat';
 import { InventoryImpl } from '../inventory/Inventory';
-import { PlayerController } from '../player/PlayerController';
-import { ArrayVoxelWorld } from '../world/VoxelWorld';
-import { PlayerCombatImpl, type CombatDeps } from './PlayerCombat';
+import { createBowSystem } from '../tools/bow/BowSystem';
+import { createHammerSystem } from '../tools/hammer/HammerSystem';
+import { furnCells } from '../world/blocks/houseBlocks';
+import { FEET, START, flat, rig, type Knock } from './knockbackTestKit';
 
 /**
  * NOPPERA-1 PR3b（docs/design/NOPPERA-1.md §4.10・AC43〜46）: プレイヤー共通の ふっとばし → ダウン → 起き上がり。
  * じっさいの PlayerController と PlayerCombatImpl を game/step.ts と 同じ 順で 回す。約束は docs/tickets/NOPPERA-1-contract.md「PR3b」。
  */
-
-interface Knock {
-  dir?: { x: number; z: number };
-  distance?: number;
-}
-interface KnockState {
-  phase: 'none' | 'fly' | 'fall' | 'down' | 'getup';
-  left: number;
-}
-
-const FEET = 9;
-const START = { x: 16.5, y: FEET, z: 16.5 };
-
-function flat(): ArrayVoxelWorld {
-  const w = new ArrayVoxelWorld({ x: 40, y: 32, z: 40 });
-  w.fill(0, 0, 0, 39, FEET - 1, 39, 'stone');
-  return w;
-}
-
-function rig(o: { world?: ArrayVoxelWorld; at?: Vec3; deps?: Partial<CombatDeps> & Record<string, unknown> } = {}) {
-  const world = o.world ?? flat();
-  const actions = new ActionState();
-  const lock = { playInputEnabled: () => true, overlayVisible: () => false } as unknown as LockStatus;
-  const controller = new PlayerController(world, actions, { consume: () => ({ dx: 0, dy: 0 }) }, lock, () => ({ ...START, yawDeg: 0, pitchDeg: 0 }));
-  const st = controller.state;
-  Object.assign(st.position, o.at ?? START);
-  const combat = new PlayerCombatImpl({
-    world,
-    player: {
-      get: () => st,
-      set: (v) => {
-        if (v.position) Object.assign(st.position, v.position);
-        if (v.velocity) Object.assign(st.velocity, v.velocity);
-        if (v.yawDeg !== undefined) st.yawDeg = v.yawDeg;
-        if (v.pitchDeg !== undefined) st.pitchDeg = v.pitchDeg;
-      },
-    },
-    inventory: new InventoryImpl(),
-    yokai: () => ({ list: () => [], raycast: () => null, damage: () => {}, occupies: () => false, drainEvents: () => [] }) as never,
-    spawn: () => ({ ...START, yawDeg: 0, pitchDeg: 0 }),
-    ...o.deps,
-  });
-  const step = (n = 1) => {
-    for (let i = 0; i < n; i++) {
-      controller.motion.noMoveInput = combat.flinchTicks() > 0; // game/step.ts と 同じ
-      controller.update(1 / 60);
-      combat.update();
-      actions.endFrame();
-    }
-  };
-  const extra = combat as unknown as { knockState?(): KnockState; knockedDown?(): boolean };
-  const state = (): KnockState => extra.knockState?.() ?? { phase: 'none', left: 0 };
-  const hit = (knock: Knock | undefined = {}, from: Vec3 = { x: st.position.x - 1, y: st.position.y, z: st.position.z }, amount = 1): boolean =>
-    (combat.damage as unknown as (...a: unknown[]) => boolean).call(combat, amount, 'karakasa', from, 'normal', knock);
-  /** むてきの 確かめ: ほかの 妖怪の 攻撃（指定なし） */
-  const poke = (): boolean => combat.damage(1, 'chochin', { x: st.position.x, y: st.position.y, z: st.position.z - 1 });
-  const land = () => step(20);
-  if (st.position.y === FEET) land();
-  return { world, actions, controller, st, combat, step, state, hit, poke, extra };
-}
 
 /** n ステップ 進め、ステップごとの 区間と 場所 */
 function run(r: ReturnType<typeof rig>, n: number) {
@@ -124,7 +66,7 @@ describe('AC43: 平らな 所', () => {
       }
     }
     expect(first).toBeGreaterThanOrEqual(100);
-    expect(first).toBeLessThanOrEqual(105);
+    expect(first).toBeLessThanOrEqual(104);
   });
 
   it('162 ステップ（±2）まで ほかの 妖怪の 攻撃でも 体力が へらず、そのあとは へる', () => {
@@ -316,31 +258,157 @@ describe('AC45: ほかの ことと いっしょの とき', () => {
     expect(r.combat.flinching()).toBe(false);
     expect(r.state().phase).toBe('none');
   });
+});
 
-  it('ロープ・乗り物などの 印は 1P と 2P の 両方の つなぎ込みで 渡して いる', () => {
-    for (const f of ['src/game/wire/combat.ts', 'src/game/wire/duoPlay.ts']) expect(readFileSync(f, 'utf8'), f).toContain('noKnockdown');
+describe('AC43: 動けない 間の たたく は ためない', () => {
+  it('ダウン中に 押して はなした たたく は、起きても 出ない（起きた あと 押せば 出る）', () => {
+    const yokai = { list: () => [], raycast: () => ({ id: 1, kind: 'karakasa', distance: 1.5 }), damage: () => {}, occupies: () => false, drainEvents: () => [] };
+    const inv = new InventoryImpl();
+    const r = rig({ yokai, inventory: inv });
+    const dig = new DigSystemImpl(r.world, () => r.st, r.actions, r.lock, inv, () => 1.62, createDigConfig(), undefined, r.combat);
+    let punches = 0;
+    const tick = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        dig.update();
+        r.step(1);
+        punches += r.combat.drainEvents().filter((e) => e.type === 'punchStart').length;
+      }
+    };
+    const tap = () => {
+      r.actions.press('primary');
+      tick(1);
+      r.actions.release('primary');
+    };
+    tap();
+    tick(60);
+    expect(punches, '当たる まえは 出る').toBe(1);
+    r.hit();
+    tick(50);
+    tap();
+    tick(90);
+    expect(punches, 'ダウン中の 分は 出ない').toBe(1);
+    tap();
+    tick(2);
+    expect(punches).toBe(2);
   });
 });
 
-describe('AC46: 1P と 2P は 同じ 部品', () => {
-  it('2P も 指定つきなら ふっとび、指定なしなら 今の 怯み。当たって いない 人は 変わらない', () => {
-    const p1 = rig();
-    const p2 = rig();
-    const life = new P2Life({ combat: p2.combat, p1Down: () => false });
-    const partner = createP2Partner({ position: () => p2.st.position, targetable: () => true, life, armor: { equipped: () => null } });
-    const hurt = partner.hurt as unknown as (...a: unknown[]) => boolean;
-    expect(hurt(2, 'karakasa', { x: START.x - 1, y: FEET, z: START.z }, 'normal', {})).toBe(true);
-    expect(p2.state().phase).toBe('fly');
-    p2.step(40);
-    p1.step(40);
-    expect(Math.abs(p2.st.position.x - START.x - 6)).toBeLessThanOrEqual(0.3);
-    expect(p1.st.position.x).toBeCloseTo(START.x, 3);
-    expect(p1.combat.hp()).toBe(20);
-    expect(p1.combat.flinching()).toBe(false);
-    const q = rig();
-    const l2 = new P2Life({ combat: q.combat, p1Down: () => false });
-    l2.damage(2, { type: 'yokai', kind: 'karakasa', from: { x: START.x - 1, y: FEET, z: START.z } });
-    expect(q.state().phase).toBe('none');
-    expect(q.combat.flinchTicks()).toBe(24);
+describe('AC45: 弓・ハンマーは 取り消し', () => {
+  it('弓: 引いて いる 途中で ふっとぶと 矢は へらない。ダウン中に 押して はなしても うたない', () => {
+    const r = rig();
+    let ya = 10;
+    const bow = createBowSystem({
+      world: r.world,
+      yokai: () => ({ raycast: () => null }) as never,
+      settings: createW2Settings(),
+      inventory: { count: () => ya, remove: (_i: ItemId, n: number) => ((ya -= n), n), add: () => 0, canAdd: () => true },
+      onShot: () => {},
+      tick: () => 0,
+    });
+    let held = false;
+    let prev = false;
+    const tick = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        bow.update({ item: 'yumi', pressed: held && !prev, held, eye: { x: START.x, y: FEET + 1.6, z: START.z }, dir: { x: 1, y: 0, z: 0 }, position: r.st.position, active: !r.combat.blocksInput() });
+        prev = held;
+        r.step(1);
+      }
+    };
+    held = true;
+    tick(20);
+    expect(bow.state().drawing).toBe(true);
+    r.hit();
+    tick(2);
+    expect(bow.state().drawing).toBe(false);
+    held = false;
+    tick(50);
+    held = true;
+    tick(20);
+    held = false;
+    tick(2);
+    expect(ya).toBe(10);
+  });
+
+  it('ハンマー: 振って いる 途中で ふっとぶと 取り消し。起き上がるまで 押しつづけても 出ない', () => {
+    const r = rig();
+    const hammer = createHammerSystem({ world: r.world, yokai: () => ({ list: () => [], damage: () => {} }) as never, breakAt: () => false, focus: () => null, wear: () => {}, sound: () => {} });
+    const tick = () => {
+      hammer.update({ item: 'daichi_hammer', active: !r.combat.flinching(), pressed: false, held: true, position: r.st.position, yawDeg: 90, onGround: r.st.onGround, inWater: false }); // game/step.ts と 同じ active
+      r.step(1);
+    };
+    for (let i = 0; i < 10; i++) tick();
+    expect(hammer.view().phase).toBe('swing');
+    r.hit();
+    for (let i = 0; i < 95; i++) {
+      tick();
+      expect(hammer.view().phase, `${i}`).toBe('idle');
+    }
+  });
+});
+
+describe('AC45: いす・ふとん', () => {
+  it('いすに 座って いて ふっとぶと 立って 飛ぶ', () => {
+    const r = rig();
+    for (const c of furnCells('chair', 0, 16, 14)) r.world.setBlock(c.x, FEET, c.z, c.id);
+    const seat = new SeatSystem({ world: r.world, controller: r.controller, actions: r.actions, combat: r.combat });
+    const tick = (n: number) => {
+      for (let i = 0; i < n; i++) {
+        seat.update();
+        r.step(1);
+        seat.afterUpdate();
+      }
+    };
+    expect(seat.use(16, FEET, 14)).toBe(true);
+    tick(5);
+    const x0 = r.st.position.x;
+    r.hit();
+    tick(32);
+    expect(seat.seat()).toBeNull();
+    expect(r.st.position.x - x0).toBeGreaterThan(4); // いすの 中からは 出だしが つかえても よい
+  });
+
+  it('ふとんで 待って いて ふっとぶと 起きる', () => {
+    const r = rig();
+    const woke: number[] = [];
+    const wake = createWaitWake({ who: 1, sleep: { waiting: () => 1, wake: (w) => woke.push(w) }, actions: r.actions, combat: r.combat });
+    wake.step();
+    expect(woke).toEqual([]);
+    r.hit();
+    wake.step();
+    expect(woke).toEqual([1]);
+  });
+});
+
+describe('AC44・AC45: 水に 落ちる・空中ジャンプ', () => {
+  it('陸で 当たって 水に 落ちると、ダウンせず すぐ 動けて むてきが つく', () => {
+    const w = flat();
+    w.fill(20, FEET - 3, 0, 39, FEET - 1, 39, 'water');
+    const r = rig({ world: w });
+    r.hit();
+    const phases: string[] = [];
+    for (let i = 0; i < 70; i++) {
+      r.step(1);
+      phases.push(r.state().phase);
+    }
+    expect(r.st.inWater).toBe(true);
+    expect(phases).not.toContain('down');
+    expect(phases).not.toContain('getup');
+    expect(r.combat.flinching()).toBe(false);
+    expect(r.poke(), 'まだ むてき').toBe(false);
+  });
+
+  it('ふっとんで いる 間は 空中ジャンプ できない（天使の弓）', () => {
+    const jumpInAir = (knock: Knock | null) => {
+      const r = rig({ at: { x: START.x, y: FEET + 8, z: START.z } });
+      r.controller.motion.tenshi = true;
+      r.step(2);
+      if (knock) r.hit(knock);
+      r.step(20);
+      r.actions.press('jump');
+      r.step(1);
+      return r.st.velocity.y;
+    };
+    expect(jumpInAir(null), '当たって いなければ 跳べる').toBeGreaterThan(0);
+    expect(jumpInAir({})).toBeLessThanOrEqual(0);
   });
 });

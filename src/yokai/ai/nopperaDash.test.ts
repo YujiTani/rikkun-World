@@ -146,7 +146,7 @@ describe('AC12: かぜきりの ダッシュ', () => {
     expect(before).toBeGreaterThanOrEqual(0);
     expect(fake.box.calls).toBe(before);
     expect(pathOf(rows, 'roll')).toBeGreaterThan(0.5);
-    expect(pathOf(rows, 'roll')).toBeLessThanOrEqual(1.2);
+    expect(pathOf(rows, 'roll')).toBeLessThanOrEqual(1.05);
   });
 });
 

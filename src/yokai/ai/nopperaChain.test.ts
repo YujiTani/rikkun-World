@@ -171,6 +171,24 @@ describe('AC49: 始める 距離', () => {
       expect(d, `seed ${seed}`).toBeLessThanOrEqual(8.1);
     }
   });
+
+  it('まわって いる とちゅうで 距離 2 に 来られても、7 以上 はなれるまで 合図を 始めない（広い 所）', () => {
+    let checked = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const r = rig({ seed });
+      const id = r.m.spawn(KAZEKIRI, CENTER + 12, FEET, CENTER, { ai: true, yawDeg: 270 });
+      expect(stepUntil(r, () => r.m.circleInfo(id)?.phase === 'circle' && r.m.circleInfo(id)!.swept > 80, 900), `seed ${seed}`).toBeGreaterThan(0);
+      if (r.info(id).state === 'attack') continue;
+      const p = r.info(id).position;
+      const q = r.player.position;
+      const len = flatDist(p, q);
+      r.player.position = { x: p.x + ((q.x - p.x) / len) * 2, y: FEET, z: p.z + ((q.z - p.z) / len) * 2 };
+      expect(stepUntil(r, () => r.info(id).state === 'attack', 900), `seed ${seed}`).toBeGreaterThan(0);
+      expect(flatDist(r.info(id).position, r.player.position), `seed ${seed}`).toBeGreaterThanOrEqual(6.9);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(4);
+  });
 });
 
 describe('AC50: 連続が やめに なる・つづく', () => {

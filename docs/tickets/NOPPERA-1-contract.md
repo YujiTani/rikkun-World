@@ -148,8 +148,12 @@
 **ふっとばし（`PlayerCombatImpl`）**
 - `damage(amount, by, from, kind, knock?)`。`knock = { dir?: {x, z}; distance?: number }`。渡さなければ 今の 怯み（24・1.8・むてき 90）。`{}` は 相手から 遠い方へ 6。
 - `knockState(): { phase: 'none'|'fly'|'fall'|'down'|'getup'; left: number }`、`knockedDown(): boolean`。
-- ふっとび〜起き上がりの あいだは `flinching()`・`blocksInput()`・`knockedDown()` が true、`flinchTicks() > 0`（`game/step.ts` は 今の `noMoveInput = flinchTicks() > 0` の まま。テストは `controller.update → combat.update` の 順で 回す）。
-- `CombatDeps.noKnockdown?: () => boolean` = 乗り物・ロープ・体が ういて いる・運ばれて いる。true なら ダメージと 怯み・むてき 90 だけで、位置は 変えない（`holdStill` と 同じ）。`game/wire/combat.ts`・`duoPlay.ts` の 両方で 渡す。
+- ふっとび〜起き上がりの あいだは `flinching()`・`blocksInput()`・`knockedDown()` が true、`flinchTicks() > 0`。テストは `controller.update → combat.update` の 順で 回す。
+- **共通の 純関数は `src/combat/knockStop.ts`**（1P・2P の つなぎで 同じ 物を 使う）:
+  - `noMoveInputFor(who: 1|2, combat: { flinchTicks(); knockedDown() }): boolean` = 1P は `flinchTicks() > 0`（今の まま）、2P は `knockedDown()` だけ（今の 怯みで 2P が 歩ける のは 変えない）。`game/step.ts` は `noMoveInput = noMoveInputFor(1, combat)`、`game/wire/duoPlay.ts` は `m.noMoveInput = noMoveInputFor(2, l.combat)`。
+  - `noKnockdownOf({ riding, onRope, hoverY, carried }): boolean`（`hoverY !== null` = ういて いる）。`wire/combat.ts`・`duoPlay.ts` が `CombatDeps.noKnockdown` に 渡す。`onRope` は `controller.onRope()`、`hoverY` は `motion.hoverY`、`carried` は ガシャドクロの 体に 乗って いる（`gashaBig.ts` の isRider）。`riding` は 一反木綿に 乗る 機能が 入るまで `false`。
+  - `createKnockdownWatch({ knocked(), dropCarried(), lowerKite() }): { step() }` = ふっとんだ ステップに 1 回、だっこを そっと おろし、たこを おろす。`game/step.ts`・`duoPlay.ts` が 毎ステップ 呼ぶ。
+- `CombatDeps.noKnockdown?: () => boolean`（中身は 上の `noKnockdownOf`）。true なら ダメージと 怯み・むてき 90 だけで、位置は 変えない（`holdStill` と 同じ）。
 - `PunchGate.knockedDown?()`。`dig/digInput.ts` の レジェンダリーの ためは、怯みでは 続き、`knockedDown()` なら `active=false`。
 - 2P: `YokaiPartner.hurt(amount, kind, from, damageKind?, knock?)`、`currentTarget` も `knock` を そのまま 渡す。`P2Life.damage` の yokai の `HitSource` に `knock?`。
 - テスト窓口 `__rikkun.combat.knock()` = `knockState()`（`combat/hook.ts`）。
