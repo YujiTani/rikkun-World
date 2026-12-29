@@ -1,0 +1,14 @@
+.gasha-hp--split {
+  /* 時計と中央の距離メーターをよけて、各画面の上部に置く。 */
+  --boss-hud-top: calc(var(--rk-sp-3) * 3 + var(--rk-sp-6) + var(--rk-sp-2));
+  --boss-clock-space: calc(var(--rk-sp-5) + max(64px, 5vw) + 2 * (var(--rk-sp-3) + var(--rk-bw)) + var(--rk-sp-2));
+  --boss-hud-width: min(40vw, calc(50vw - 2 * var(--boss-clock-space)));
+  --boss-hud-label-size: clamp(10px, 1.35vw, 21px);
+}
+
+@media (max-width: 850px) {
+  .gasha-hp--split {
+    --boss-hud-top: calc(var(--rk-clock-bottom, 190px) + var(--rk-sp-3));
+    --boss-hud-width: 40vw;
+  }
+}

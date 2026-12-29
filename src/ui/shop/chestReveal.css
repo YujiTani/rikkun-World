@@ -1,0 +1,132 @@
+.chest-reveal {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 7;
+  color: #fff4d1;
+  text-align: center;
+}
+
+.chest-reveal[hidden],
+html:not([data-duo]) .chest-reveal[data-player='2'] {
+  display: none;
+}
+
+html[data-duo] .chest-reveal[data-player='1'] {
+  right: 50%;
+}
+
+html[data-duo] .chest-reveal[data-player='2'] {
+  left: 50%;
+}
+
+.chest-reveal__content {
+  position: relative;
+  isolation: isolate;
+  width: min(90%, 720px);
+  padding: 14px 0;
+  animation: chest-reveal-in 450ms cubic-bezier(.2, .8, .3, 1) both;
+}
+
+.chest-reveal__content::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -55% -25%;
+  background: radial-gradient(ellipse, #ffe5a948, #6943aa38 35%, transparent 66%),
+    repeating-conic-gradient(from -12deg, transparent 0 22deg, #ffe3a42d 25deg 32deg, transparent 36deg 45deg);
+  mask-image: radial-gradient(ellipse, #000 14%, transparent 68%);
+  animation: chest-reveal-rays 1s ease-out both;
+}
+
+.chest-reveal__title {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto 16px;
+  padding: 5px clamp(10px, 2vw, 32px);
+  border-block: 1px solid #ffdf93;
+  background: linear-gradient(90deg, transparent, #271748 25% 75%, transparent);
+  font-size: clamp(17px, 2.3vw, 32px);
+  font-weight: 900;
+}
+
+.chest-reveal__cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: clamp(5px, 1vw, 12px);
+  max-height: 66vh;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.chest-reveal__card {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 4px;
+  box-sizing: border-box;
+  width: clamp(76px, 18%, 125px);
+  max-width: 100%;
+  padding: 9px 5px;
+  border: 1px solid var(--reward-color);
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 50% 15%, color-mix(in srgb, var(--reward-color) 26%, #211333), #100e23 75%);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--reward-color) 49%, transparent), inset 0 0 0 3px #ffffff12;
+  font-size: clamp(12px, 1.35vw, 18px);
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.chest-reveal__card img {
+  width: clamp(28px, 7vh, 64px);
+  aspect-ratio: 1;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 0 10px var(--reward-color));
+}
+
+.chest-reveal__cards--single .chest-reveal__card {
+  width: min(70%, 220px);
+  padding: 16px 10px;
+  font-size: clamp(16px, 2vw, 25px);
+}
+
+.chest-reveal__cards--single img {
+  width: clamp(52px, 12vh, 104px);
+}
+
+.chest-reveal__stars {
+  color: var(--reward-color);
+  font-size: .95em;
+  letter-spacing: .03em;
+}
+
+.chest-reveal__note {
+  width: fit-content;
+  margin: 12px auto 0;
+  padding: 3px 9px;
+  border-radius: 6px;
+  background: #100e23;
+  font-size: 14px;
+}
+
+@keyframes chest-reveal-in {
+  from { opacity: 0; transform: translateY(14px) scale(.82); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes chest-reveal-rays {
+  from { opacity: .15; transform: rotate(-18deg) scale(.65); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chest-reveal__content,
+  .chest-reveal__content::before {
+    animation: none;
+  }
+}

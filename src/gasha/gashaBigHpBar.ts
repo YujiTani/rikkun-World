@@ -9,6 +9,7 @@
  * 数は ぜんぶ gashaBigTuning.ts の hit.bar*。
  */
 import { TUNE as T } from './gashaBigTuning';
+import './gashaBigHpBar.css';
 
 export type BarStyle = 'A' | 'B' | 'C' | 'D';
 
@@ -111,9 +112,9 @@ export class HpBar {
     this.shaker = el('div', 'display:flex;flex-direction:column', this.root);
     // 上の 段: 名前（左）・どくろ（まん中）・数（右）
     const head = el('div', `position:relative;display:flex;align-items:flex-end;justify-content:space-between;height:${Math.round(skullH * 0.74)}px;padding:0 ${half}px ${p}px`, this.shaker);
-    const name = el('span', `font:900 ${H.barNameSizePx + 2}px/1.3 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:${stroke('#0a0d14', 2)};white-space:nowrap`, head);
+    const name = el('span', `font:900 var(--boss-hud-label-size,${H.barNameSizePx + 2}px)/1.3 system-ui,sans-serif;letter-spacing:.14em;color:#fff;text-shadow:${stroke('#0a0d14', 2)};white-space:nowrap`, head);
     name.textContent = 'がしゃどくろ';
-    this.count = el('div', `font:900 ${Math.round(H.barNameSizePx * 1.35)}px/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;text-shadow:${stroke('#0a0d14', 2)};letter-spacing:.04em;white-space:nowrap`, head);
+    this.count = el('div', `font:900 var(--boss-hud-label-size,${Math.round(H.barNameSizePx * 1.35)}px)/1.3 system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#fff;text-shadow:${stroke('#0a0d14', 2)};letter-spacing:.04em;white-space:nowrap`, head);
     // 枠つきの バー（左右は ひし形。外がわに 暗い ふちどり）
     const edge = el('div', `position:relative;z-index:1;filter:drop-shadow(${p}px 0 0 #0a0d14) drop-shadow(-${p}px 0 0 #0a0d14) drop-shadow(0 ${p}px 0 #0a0d14) drop-shadow(0 -${p}px 0 #0a0d14)`, this.shaker);
     const dia = (d: number): string => `polygon(0 50%,${d}px 0,calc(100% - ${d}px) 0,100% 50%,calc(100% - ${d}px) 100%,${d}px 100%)`;
@@ -245,7 +246,7 @@ export class HpBar {
 
   /**
    * COOP-1 4d-3（§3.6 (c)「体力ゲージ」）: 2 人の とき（on）は 左半分（この ゲージ。data-testid="gasha-hp-p1"）と 右半分（2 つ目）に 分けて 出す。
-   * 位置は 半分の まん中。はばは 半分の 80% より 小さく、上は 距離メーター（上）と 右上の 時計（--rk-clock-bottom）の 下。2 つ目は 最初は かくれている（呼ぶ 側が display で 出す）。1 人に もどれば 2 つ目を 消して もとの 位置
+   * 位置は 半分の まん中。上の 距離メーターと 時計を よけ、各画面の 上に 置く。2 つ目は 最初は かくれている（呼ぶ 側が display で 出す）。1 人に もどれば 2 つ目を 消して もとの 位置
    */
   halves(on: boolean): void {
     if (on === (this.twin !== null)) return;
@@ -255,6 +256,7 @@ export class HpBar {
       const shown = this.root.style.display;
       this.root.style.cssText = this.baseCss;
       this.root.style.display = shown;
+      this.root.classList.remove('gasha-hp--split');
       this.root.removeAttribute('data-testid');
       return;
     }
@@ -265,9 +267,9 @@ export class HpBar {
     const H = T.hit;
     const place = (r: HTMLElement, leftPct: number, id: string): void => {
       r.style.left = `${leftPct}%`;
-      r.style.width = `min(40vw,${H.barMaxPx}px)`;
-      // 右上の 時計の 下はし（src/ui/clock.css の --rk-clock-bottom。時計の css から 足した 高さ）+ すき間 sp-3。左右とも 同じ 高さ（時計が ない ときの 予備は 1440 の 高さ）
-      r.style.top = 'calc(var(--rk-clock-bottom, 190px) + var(--rk-sp-3, 12px))';
+      r.style.width = `min(var(--boss-hud-width, 40vw),${H.barMaxPx}px)`;
+      r.style.top = 'var(--boss-hud-top, 72px)';
+      r.classList.add('gasha-hp--split');
       r.dataset.testid = id;
     };
     place(this.root, 25, 'gasha-hp-p1');

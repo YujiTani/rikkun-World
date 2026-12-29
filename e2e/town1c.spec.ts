@@ -219,7 +219,17 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
         opened = (await shopBoxes(page))[0]?.opened ?? true;
       }
       expect(opened, '箱が あく').toBe(true);
-      await stepN(page, 20);
+      await stepN(page, 36);
+      const reveal = page.getByTestId(`chest-reveal-p${p}`);
+      await expect(reveal).toBeVisible();
+      await expect(page.getByTestId(`chest-reveal-p${p === 1 ? 2 : 1}`)).toBeHidden();
+      const revealedItems = await reveal.locator('[data-item]').evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-item')));
+      expect(revealedItems.sort()).toEqual([...items.keys()].sort());
+      const center = await reveal.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (rect.left + rect.width / 2) / innerWidth;
+      });
+      expect(center).toBe(p === 1 ? 0.25 : 0.75);
       expect(await countsOf(page, p, [...items.keys()]), '中身が もちものに ふえる').toEqual(addCounts(have0, items));
       await stepN(page, 100);
       expect((await shopBoxes(page)).length, 'あけた 箱は きえる').toBe(0);
