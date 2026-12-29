@@ -154,6 +154,8 @@ export interface ChestTable {
   placeChance: number;
   tiers: ChestTierRow[];
   legendary: number;
+  /** 1 わくで 出る アイテム数の 上限。省くと レア度ごとの 上限 */
+  maxItemsPerSlot?: number;
   lots: { id: string; chance: number }[];
 }
 export interface ChestRoll {
