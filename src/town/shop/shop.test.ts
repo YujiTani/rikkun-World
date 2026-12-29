@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { ItemId } from '../../contracts';
 import { ITEM_DEFS } from '../../content/items/registry';
 import { KONGO_IDS } from '../../content/items/ids';
 import { rarityTier } from '../../drops/rarityTable';
@@ -38,7 +37,8 @@ describe('AC13: こうかん（§4.2 の 各行）', () => {
     const rows = r.shop.rows(1);
     expect(rows.map((x) => x.id)).toEqual([...SHOP_GOODS.map((g) => g.id), 'kobako', 'obako']);
     for (const x of rows) expect(x.price).toBe(shopPrice(x.id));
-    expect(SHOP_BOXES.obako.price).toBe(shopPrice('obako'));
+    expect(shopPrice('kobako')).toBe(50);
+    expect(shopPrice('obako')).toBe(100);
   });
   it('2P が こうかんしても 1P の ダマ・もちものは かわらない', () => {
     const r = rig();
@@ -147,8 +147,8 @@ describe('AC16（1.5）: こばこ（宝箱と 同じ くじ・たねは 世界�
   });
 });
 
-describe('AC17（1.5）: おおばこ（段 4 かくてい・★7 は 1 回 あけて 10%）', () => {
-  it('ダマ −ねだん。箱の ブロックは takarabako_4。あけた 中身は 5 こで ★6 が 1 こ 以上', () => {
+describe('AC17（1.5）: おおばこ（段 4 の 箱から 1 こ）', () => {
+  it('ダマ −ねだん。箱の ブロックは takarabako_4。あけた 中身は 1 こ', () => {
     const r = rig();
     r.give(1, 300);
     const res = r.shop.buy(1, 'obako');
@@ -158,70 +158,41 @@ describe('AC17（1.5）: おおばこ（段 4 かくてい・★7 は 1 回 あ�
     const m = SPOTS[0]!.main;
     expect(r.world.getBlock(m.x, m.y, m.z)).toBe('takarabako_4');
     const items = rollBox('obako', boxSeed(SEED, 1, 'obako', 0));
-    expect(items.length).toBe(5);
-    expect(items.some((x) => x.rarity >= 6)).toBe(true);
+    expect(items).toHaveLength(1);
+    expect(items[0]!.count).toBe(1);
     for (const x of items) expect(x.rarity).toBe(rarityTier(ITEM_DEFS[x.item as keyof typeof ITEM_DEFS].rarity).stars);
     expect(gained(r, 1, () => r.openBox(1, 0))).toEqual(sum(items));
     expect(r.shop.opens(1).obako).toBe(1);
   });
-  it('10,000 回で ★7 が 1 こ 以上 出る 回の わりあい ＝ 表から 計算した 値 ±0.01（決定の 0.10 ± 0.01）', () => {
-    const T = chestTableOf(SHOP_BOXES.obako.table);
-    const row = T.tiers.find((t) => t.chance > 0)!;
-    const random = row.slots - (row.sure ? 1 : 0);
-    const want = 1 - (1 - T.legendary) ** random;
-    expect(Math.abs(want - 0.1)).toBeLessThanOrEqual(0.01);
-    const N = 10_000;
-    let hit = 0;
-    let five = 0;
-    let mythic = 0;
-    for (let n = 0; n < N; n++) {
-      const items = rollBox('obako', boxSeed(SEED, 1, 'obako', n));
-      if (items.some((x) => x.rarity === 7)) hit++;
-      if (items.length === 5) five++;
-      if (items.some((x) => x.rarity >= 6)) mythic++;
+  it('★6 は 10%・★7 は 2.6%。段 4 の 1 枠で かくてい枠は なし', () => {
+    const table = chestTableOf(SHOP_BOXES.obako.table);
+    expect(table.tiers).toMatchObject([{ tier: 4, chance: 1, slots: 1, sure: null }]);
+    const row = table.tiers[0]!;
+    const expected = { uncommon: 0.10, rare: 0.30, superRare: 0.35, epic: 0.124, mythic: 0.10 } as const;
+    for (const [rarity, chance] of Object.entries(expected)) {
+      expect(row.rarity[rarity as keyof typeof expected]! * (1 - table.legendary), rarity).toBeCloseTo(chance, 10);
     }
-    expect(Math.abs(hit / N - want)).toBeLessThanOrEqual(0.01);
-    expect(five).toBe(N);
-    expect(mythic).toBe(N);
-  });
-  it('おおばこの 表は 段 4 だけ（ほかの 段の わりあい 0）', () => {
-    const T = chestTableOf(SHOP_BOXES.obako.table);
-    for (const t of T.tiers) expect(t.chance, `段 ${t.tier}`).toBe(t.tier === 4 ? 1 : 0);
-    expect(T.tiers.find((t) => t.tier === 4)!.sure).toBe('mythic');
+    expect(table.legendary).toBe(0.026);
+    for (let n = 0; n < 100; n++) {
+      const items = rollBox('obako', boxSeed(SEED, 1, 'obako', n));
+      expect(items.map((item) => item.count)).toEqual([1]);
+    }
   });
 });
 
-describe('AC18（1.5）: もちものが いっぱいに 近い とき', () => {
-  it('あきが 2 マスで おおばこ の 箱を あける → 入らない 分は あけた 人の 足もとに 落ち、合わせて 5 こ（こうかん した 時は 何も 落ちない）', () => {
+describe('AC18（1.5）: もちものが いっぱいの とき', () => {
+  it('おおばこの 景品 1 こは あけた 人の 足もとに 落ちる', () => {
     const r = rig();
     const inv = r.inv[1];
-    const size = inv.slots().length;
-    // ダマは さいふ（1.6〔1F〕）。もちものは ほかで うめて あき 2
+    const prize = want('obako', 1, 0).items[0]!;
+    const filler = prize.item === 'dirt' ? 'stone' : 'dirt';
     r.give(1, 100);
-    for (let i = 0; i < size; i++) if (!inv.slots()[i]) inv.setSlot(i, { item: 'dirt' as ItemId, count: 1 });
-    // あき 2: うしろの 2 マスを あける
-    let freed = 0;
-    for (let i = size - 1; i >= 0 && freed < 2; i--) {
-      if (inv.slots()[i]?.item === 'dirt') {
-        inv.setSlot(i, null);
-        freed++;
-      }
-    }
-    const res = r.shop.buy(1, 'obako');
-    expect(res.status).toBe('ok');
-    expect(r.dropped.length + r.chestDrops.length, 'こうかん した 時は 何も 落ちない').toBe(0);
-    const items = want('obako', 1, 0).items;
-    expect(items.length).toBe(5);
-    const before = new Map(items.map((x) => [x.item, inv.count(x.item)]));
+    for (let i = 0; i < inv.slots().length; i++) inv.setSlot(i, { item: filler, count: 1 });
+    expect(r.shop.buy(1, 'obako').status).toBe('ok');
+    expect(r.dropped.length + r.chestDrops.length).toBe(0);
     r.openBox(1, 0);
-    // もちものに 入った 数 ＋ 足もとの 数 ＝ 中身の 数（しゅるいごと）
-    const dropped = new Map<string, number>();
-    for (const d of r.chestDrops) dropped.set(d.item, (dropped.get(d.item) ?? 0) + d.count);
-    expect(r.chestDrops.length).toBeGreaterThan(0);
-    expect(r.chestDrops.every((d) => d.who === 1)).toBe(true);
-    for (const [item, n] of sum(items)) expect(inv.count(item as ItemId) - before.get(item as ItemId)! + (dropped.get(item) ?? 0), item).toBe(n);
-    // 入った マスは 2 つ まで（かさなる 物は 同じ マスへ）
-    expect(inv.slots().filter((s) => s === null).length).toBe(0);
+    expect(inv.count(prize.item)).toBe(0);
+    expect(r.chestDrops).toEqual([{ who: 1, item: prize.item, count: 1 }]);
   });
 });
 
@@ -270,7 +241,7 @@ describe('2P が いない とき', () => {
 });
 
 describe('「こんな ものが でるかも」（§2.7 の 5）', () => {
-  it('こばこは ★1〜★6（★7 は とても すくない ので 見せない）、おおばこは ★2〜★7（★6 かくてい・★7 あり）', () => {
+  it('こばこは ★1〜★6（★7 は とても すくない ので 見せない）、おおばこは ★2〜★7', () => {
     expect(boxSample('kobako')).toEqual([1, 2, 3, 4, 5, 6]);
     expect(boxSample('obako')).toEqual([2, 3, 4, 5, 6, 7]);
   });

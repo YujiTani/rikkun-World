@@ -36,6 +36,7 @@ export async function openDuoGashaHp(page: Page): Promise<void> {
   await openDuoHud(page);
   const ok = await page.evaluate(async () => (await (window as any).__rikkun.gasha.spawn({ distance: 60, angleDeg: 0 })) as boolean);
   if (!ok) throw new Error('がしゃどくろを 出せなかった');
+  if (!await page.getByTestId('gasha-hp-p2').isVisible()) throw new Error('出現した コマに 2P の ゲージが 見えない');
   await page.evaluate((n) => (window as any).__rikkun.step(n), Math.ceil(RELEASE.spawn.checkEverySec * 60) + 30);
 }
 
@@ -60,6 +61,8 @@ export async function duoGashaHpIssues(page: Page): Promise<DuoUiIssue[]> {
     if (g2.t < -0.5 || g2.b > vh + 0.5) add('offscreen', 'gasha-hp-p2', '2P の ゲージが 画面の 上下に はみ出す');
   }
   if (g1 && g2 && overlap(g1, g2)) add('overlap', 'gasha-hp-p1/p2', '左右の ゲージが 重なる');
+  const clock = await boxOf(page, tid('duo-clock-p2'));
+  if (vw >= 1024 && g2 && clock && g2.t >= clock.b) add('position', 'gasha-hp-p2', '2P の ゲージが 時計の 下まで さがっている');
   const others = ['duo-meter', 'duo-hearts-p1', 'duo-hearts-p2', 'duo-hotbar-p1', 'duo-hotbar-p2', 'duo-levelbar-p1', 'duo-levelbar-p2', 'duo-arrow-p1', 'duo-arrow-p2'].map(tid).concat('#clock', tid('duo-clock-p2')); // 1.17: 時計は 2 つ（1P の #clock = 左上・2P の duo-clock-p2 = 右上。まだ 無い 間は 見つからない = かからない）
   for (const [name, g] of [['gasha-hp-p1', g1], ['gasha-hp-p2', g2]] as const) {
     if (!g) continue;

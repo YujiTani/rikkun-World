@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { toStance } from './helpers/blade';
 import { FUJIN, legendWorld, markLegend } from './helpers/legend';
 import { grassFloor, rec8, settle8 } from './helpers/weapon8';
 
@@ -59,6 +60,7 @@ test('風の すじ: 飛んでいない 間は 描画 0・三角形 0。1 つ �
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   await legendWorld(page, FUJIN);
+  await toStance(page, 'chudan');
   await expectHook(page);
   await markLegend(page);
   await settle8(page, 130);
@@ -121,6 +123,7 @@ test.describe('うごきを へらす 設定', () => {
 
   test('すじ 2 本・ちりなし: 弾 1 つで 描画 1・三角形 156（3 本の 246 より 少ない）。飛んでいない 間は 0', async ({ page }) => {
     await legendWorld(page, FUJIN);
+    await toStance(page, 'chudan');
     await expectHook(page);
     await markLegend(page);
     await settle8(page, 130);

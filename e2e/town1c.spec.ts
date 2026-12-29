@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { findEdgeSpot, openTown, place1P, place2P, townInfo, type P3, type TownInfo } from './helpers/town';
 import { blockAt, countOf, damaOf, hpOf, openBoxByClick1P, openBoxByPad2P, openSavedTown, shopBoxes, shopCall, shopSpots, shopState, shopStand, stepN, talkByClick1P, talkByPad2P, tid, type Who } from './helpers/shop';
 import { installFakePads, setFakePad } from './helpers/duoUi';
@@ -114,6 +114,31 @@ async function duoWorld(page: Page, extra = ''): Promise<{ info: TownInfo; spot:
   return { info, spot };
 }
 
+async function scratchWithMouse(page: Page, cover: Locator): Promise<void> {
+  const rect = (await cover.boundingBox())!;
+  for (let row = 0; row < 6 && await cover.count(); row++) {
+    const y = rect.y + rect.height * (row + 0.5) / 6;
+    await page.mouse.move(rect.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width - 2, y, { steps: 12 });
+    await page.mouse.up();
+  }
+}
+
+async function scratchWithPad(page: Page, cover: Locator): Promise<void> {
+  const hold = async (button: number, steps: number) => {
+    await setFakePad(page, 1, { buttons: [button] });
+    await stepN(page, steps);
+  };
+  await hold(14, 40);
+  await hold(12, 22);
+  for (let row = 0; row < 6 && await cover.count(); row++) {
+    await hold(row % 2 ? 14 : 15, 75);
+    if (await cover.count()) await hold(13, 9);
+  }
+  await setFakePad(page, 1, {});
+}
+
 test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
   test.describe.configure({ timeout: 300_000 });
 
@@ -179,6 +204,12 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
       expect((await shopBoxes(page)).length, 'たりない とき 箱は 出ない').toBe(0);
 
       // こばこ（AC16 1.5）: ダマ −ねだん・画面が とじる・戸の 前に 箱が 出る・あける → 中身が もちものに 入る
+      await page.evaluate(({ p, funds }) => {
+        const h = (window as any).__rikkun;
+        if (funds < 50) h.dama.give(p, 50 - funds);
+        h.step(1);
+      }, { p, funds: d1 });
+      await expect(tid(page, 'shop-card-kobako')).toHaveText('50');
       const kobako = (await shopState(page, p)).items.find((i) => i.id === 'kobako')!;
       expect(kobako.canBuy, 'こばこは 買える').toBe(true);
       const nBefore = (await shopState(page, p)).opens.kobako;
@@ -219,7 +250,39 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
         opened = (await shopBoxes(page))[0]?.opened ?? true;
       }
       expect(opened, '箱が あく').toBe(true);
-      await stepN(page, 20);
+      await stepN(page, 36);
+      const reveal = page.getByTestId(`chest-reveal-p${p}`);
+      await expect(reveal).toBeVisible();
+      await expect(page.locator('.cel-telop')).toHaveCount(0);
+      await expect(page.getByTestId(`chest-reveal-p${p === 1 ? 2 : 1}`)).toBeHidden();
+      await expect(reveal.getByText('カードを けずってね！')).toBeVisible();
+      const cover = reveal.locator('canvas');
+      await expect(cover).toBeVisible();
+      await expect(page.locator(p === 1 ? '#hotbar' : '#hotbar-p2')).toBeHidden();
+      await expect(reveal.locator('[data-item]')).toHaveCount(0);
+      const progress = reveal.locator('progress');
+      if (p === 1) {
+        await cover.click();
+        const alpha = await cover.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]);
+        expect(alpha).toBe(0);
+      } else {
+        await setFakePad(page, 1, { buttons: [14] });
+        await stepN(page, 6);
+        await setFakePad(page, 1, {});
+        await stepN(page, 1);
+      }
+      expect(await progress.evaluate((el: HTMLProgressElement) => el.value)).toBeGreaterThan(0);
+      await expect(reveal.locator('[data-item]')).toHaveCount(0);
+      if (p === 1) await scratchWithMouse(page, cover);
+      else await scratchWithPad(page, cover);
+      await expect(cover).toHaveCount(0);
+      const revealedItems = await reveal.locator('[data-item]').evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-item')));
+      expect(revealedItems.sort()).toEqual([...items.keys()].sort());
+      const center = await reveal.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return (rect.left + rect.width / 2) / innerWidth;
+      });
+      expect(center).toBe(p === 1 ? 0.25 : 0.75);
       expect(await countsOf(page, p, [...items.keys()]), '中身が もちものに ふえる').toEqual(addCounts(have0, items));
       await stepN(page, 100);
       expect((await shopBoxes(page)).length, 'あけた 箱は きえる').toBe(0);
@@ -231,8 +294,8 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
     await openTown(page, { duo: true, extra: `&seed=${WORLD_SEED}` });
     await page.evaluate(() => {
       const h = (window as any).__rikkun;
-      h.dama.give(1, 60);
-      h.dama.give(2, 60);
+      h.dama.give(1, 100);
+      h.dama.give(2, 50);
     });
     for (const p of [2, 1, 1] as const) {
       expect(await shopCall(page, 'open', p), `${p}P の 画面が 開く`).toBe(true);
@@ -270,8 +333,8 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
     await stepN(page, 30);
     await page.evaluate(() => {
       const h = (window as any).__rikkun;
-      h.dama.give(1, 30);
-      h.dama.give(2, 30);
+      h.dama.give(1, 50);
+      h.dama.give(2, 50);
     });
     for (const p of [1, 2] as const) {
       expect(await shopCall(page, 'open', p)).toBe(true);

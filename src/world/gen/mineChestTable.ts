@@ -7,7 +7,7 @@ import type { ChestTable, Tier } from './mineShaftTypes';
  * 数は【PO 案】。オーナー確認①で 直して よい（テストは 表を 読むので かわらない）。
  */
 
-/** 段ごとの めずらしさの わりあい（0〜1。合計 1）。ミラクルは くじで 出さず、4 段目の「かくてい」の わくだけ */
+/** 段ごとの めずらしさの わりあい（0〜1。合計 1）。坑道の ミラクルは 4 段目の「かくてい」の わくだけ */
 const RARITY_ROWS: Record<Tier, Partial<Record<Rarity, number>>> = {
   1: { common: 0.5, uncommon: 0.3, rare: 0.15, superRare: 0.05 },
   2: { common: 0.25, uncommon: 0.35, rare: 0.25, superRare: 0.12, epic: 0.03 },
@@ -24,14 +24,15 @@ const KODO_TIERS = [
 ] as const;
 /** レジェンダリーの くじ（わくごと。0.001%） */
 const LEGENDARY = 0.00001;
-/** TOWN-1 1C: おおばこの レジェンダリーの くじ（わくごと。0.026 ＝ くじの わく 4 つで 1 − 0.974⁴ ≒ 1 回 あけて 10%〔決定〕。TOWN-1-shop §4.3） */
+/** おおばこは 1 わく。先に ★7 を 引き、外れた 時に ★2〜★6 を 引く */
 const OBAKO_LEGENDARY = 0.026;
+const OBAKO_OTHER = 1 - OBAKO_LEGENDARY;
 
 /** 段の わりあい（段 1〜4。合計 1）から 表を 作る */
-const withChances = (placeChance: number, chances: readonly [number, number, number, number], legendary = LEGENDARY): ChestTable => ({
+const withChances = (placeChance: number, chances: readonly [number, number, number, number]): ChestTable => ({
   placeChance,
   tiers: KODO_TIERS.map((t, i) => ({ ...t, chance: chances[i]! })),
-  legendary,
+  legendary: LEGENDARY,
   lots: [],
 });
 
@@ -44,8 +45,27 @@ const CHEST_TABLES = {
   kodo_kakushi: withChances(1, [0.4, 0.35, 0.2, 0.05]),
   /** MINE-1F: ようかいの やかたの 宝箱〔かならず 段 4。7 ひき たおすと もらえる〕 */
   yakata: withChances(1, [0, 0, 0, 1]),
-  /** TOWN-1 1C: よろずやの おおばこ〔かならず 段 4（ミラクル ★6 の かくてい 1 ＋ くじ 4）・★7 わくごと 0.026。世界には 置かない〕 */
-  obako: withChances(0, [0, 0, 0, 1], OBAKO_LEGENDARY),
+  /** よろずやの おおばこ。見た目は 段 4 で、くじは 1 回 だけ */
+  obako: {
+    placeChance: 0,
+    legendary: OBAKO_LEGENDARY,
+    maxItemsPerSlot: 1,
+    tiers: [{
+      tier: 4,
+      chance: 1,
+      slots: 1,
+      sure: null,
+      // 箱 1 こ あたりの 確率を、★7 に 外れた 時の 確率に 直す
+      rarity: {
+        uncommon: 0.10 / OBAKO_OTHER,
+        rare: 0.30 / OBAKO_OTHER,
+        superRare: 0.35 / OBAKO_OTHER,
+        epic: 0.124 / OBAKO_OTHER,
+        mythic: 0.10 / OBAKO_OTHER,
+      },
+    }],
+    lots: [],
+  },
 } as const satisfies Record<string, ChestTable>;
 
 

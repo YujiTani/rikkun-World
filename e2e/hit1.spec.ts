@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { aimAtBlock, installAimHelpers } from './helpers/aim';
-import { holdItems, openBladeWorld, spawnAhead, stage, takeKatana } from './helpers/blade';
+import { holdItems, openBladeWorld, spawnAhead, stage, takeKatana, toStance } from './helpers/blade';
 import { comboWorld, mash } from './helpers/combo';
 import { impactHookShape, probe, spawnTitled, TAP, watch, type ImpactSnap } from './helpers/impact';
 import { NIJI, holdNiji } from './helpers/niji';
@@ -405,6 +405,7 @@ test.describe('HIT-1 AC10 ためわざの くり返し', () => {
 
   test('AC10: 風神剣の 真空波が 遠くの 妖怪に 当たっても 止まらない', async ({ page }) => {
     await legendWorld(page, 'fujin_ken');
+    await toStance(page, 'chudan');
     await spawnAhead(page, 'karakasa', 4, { hp: 9999 });
     const rec = await watch(page, 100, `(h, i) => { if (i === 0) h.input.press('primary'); if (i === 1) h.input.release('primary'); }`);
     const waveHits = await page.evaluate(() => (window.__rikkun as any).legend.events().filter((e: any) => e.type === 'waveHit').length as number);

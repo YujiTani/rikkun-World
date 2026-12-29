@@ -763,6 +763,7 @@ SCREENS.push({
  */
 SCREENS.push({
   id: 'duo-animal-hud',
+  slow: true,
   roots: [...DUO_HUD_ROOTS, '[data-testid="duo-split-line"]', '[data-testid="duo-animal-hint-p2"]', '[data-testid="duo-natsuki-p2"]', '[data-testid="duo-carry-ring-p2"]', '#animal-hint'],
   freeze: true,
   open: openDuoAnimalHud,

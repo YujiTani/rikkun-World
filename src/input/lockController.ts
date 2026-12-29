@@ -17,6 +17,7 @@ export class LockController implements LockStatus {
   private everLocked = false;
   private inventoryOpen = false;
   private relocking = false;
+  private scratchActive = false;
   /** GAMEPAD-1: パッド割当中はロック無しでも遊ぶ */
   private padActive = false;
   /** SETTINGS-1: スタートメニュー（Esc / ＋）。パッド中でも案内を出して遊びを止める */
@@ -48,6 +49,12 @@ export class LockController implements LockStatus {
   setInventoryOpen(open: boolean): void {
     const before = this.snapshot();
     this.inventoryOpen = open;
+    this.afterChange(before);
+  }
+
+  setScratchActive(on: boolean): void {
+    const before = this.snapshot();
+    this.scratchActive = on;
     this.afterChange(before);
   }
 
@@ -100,16 +107,16 @@ export class LockController implements LockStatus {
     return this.simulated ?? this.real;
   }
   overlayVisible(): boolean {
-    if (this.inventoryOpen || this.relocking) return false;
+    if (this.inventoryOpen || this.relocking || this.scratchActive) return false;
     if (this.pauseMenu) return true;
     return !this.locked() && !this.padActive;
   }
   realtimeAllowed(): boolean {
     if (this.pauseMenu) return false;
-    return this.locked() || this.inventoryOpen || this.relocking || this.padActive;
+    return this.locked() || this.inventoryOpen || this.relocking || this.scratchActive || this.padActive;
   }
   playInputEnabled(): boolean {
-    if (this.inventoryOpen || this.pauseMenu) return false;
+    if (this.inventoryOpen || this.pauseMenu || this.scratchActive) return false;
     return this.locked() || this.padActive;
   }
   overlayText(): string {
@@ -117,7 +124,7 @@ export class LockController implements LockStatus {
   }
 
   private snapshot(): number {
-    return (this.locked() ? 1 : 0) | (this.inventoryOpen ? 2 : 0) | (this.relocking ? 4 : 0) | (this.padActive ? 8 : 0) | (this.pauseMenu ? 16 : 0);
+    return (this.locked() ? 1 : 0) | (this.inventoryOpen ? 2 : 0) | (this.relocking ? 4 : 0) | (this.padActive ? 8 : 0) | (this.pauseMenu ? 16 : 0) | (this.scratchActive ? 32 : 0);
   }
 
   private afterChange(before: number): void {

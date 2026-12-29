@@ -55,7 +55,7 @@ describe('開く・えらぶ・こうかん・とじる', () => {
   });
   it('こばこ（1.5）: 画面が とじ、ふきだし「おいたよ」が とじた あとも 読める・画面に 出す のは saySteps の 間', () => {
     const r = rig();
-    r.wallet.add(1, 40);
+    r.wallet.add(1, SHOP_BOXES.kobako.price);
     r.s.open(1);
     r.s.select(1, 'kobako');
     expect(r.s.press(1)).toBe('ok');
@@ -73,7 +73,7 @@ describe('開く・えらぶ・こうかん・とじる', () => {
   });
   it('置き場が いっぱい → full・画面は 開いた まま・いっぱいの 文。人で 置けない ときは べつの 文', () => {
     const r = rig();
-    r.wallet.add(1, 200);
+    r.wallet.add(1, SHOP_BOXES.kobako.price * (SPOTS.length + 1));
     for (let i = 0; i < SPOTS.length; i++) {
       r.s.open(1);
       expect(r.s.buy(1, 'kobako')).toBe('ok');

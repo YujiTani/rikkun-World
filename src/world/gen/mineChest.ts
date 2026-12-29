@@ -74,7 +74,8 @@ export function rollChest(table: string | ChestTable, seed: number, tier?: Tier)
     const item = list[Math.floor(rng() * list.length)]!;
     const def = ITEM_DEFS[item as keyof typeof ITEM_DEFS];
     const cap = def.maxStack > 1 ? rarityTier(def.rarity).dropMax : 1;
-    items.push({ item, count: 1 + Math.floor(rng() * cap) });
+    const limit = Math.min(cap, T.maxItemsPerSlot ?? cap);
+    items.push({ item, count: 1 + Math.floor(rng() * limit) });
   };
   const random = row.slots - (row.sure ? 1 : 0);
   for (let i = 0; i < random; i++) {

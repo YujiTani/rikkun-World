@@ -683,6 +683,7 @@ export class BigHit {
     if (typeof document === 'undefined') return;
     this.bar?.destroy();
     this.bar = new HpBar();
+    this.bar.halves((this.env.players?.().length ?? 1) >= 2);
     this.showBar(false, true);
   }
 

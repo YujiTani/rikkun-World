@@ -56,7 +56,10 @@ export function wireInput(deps: WiredRender) {
   const keyOwner = (): 1 | 2 => (lock.overlayVisible() ? 1 : (gamepadApi?.router.keyboardOwner() ?? 1));
   const keys = new KeyboardRouter(game.input, slots.get(1), keyOwner);
   // 2P の マウス・ホイールは 1P の もちもの画面が 開いて いても 効く（lock.playInputEnabled は 1P の 画面で false）
-  const mouseEnabled = (): boolean => (keyOwner() === 2 ? lock.realtimeAllowed() : lock.playInputEnabled());
+  const mouseEnabled = (): boolean => {
+    const who = keyOwner();
+    return !shared.chestScratchActive(who) && (who === 2 ? lock.realtimeAllowed() : lock.playInputEnabled());
+  };
   const wheel = new WheelAccumulator(keys, mouseEnabled);
   // 本（BOOK-1）が 出ている間だけ Backspace を 止める（ブラウザの「前のページへ」にならないように）
   let bookRef: Book | null = null;
@@ -125,9 +128,9 @@ export function wireInput(deps: WiredRender) {
     menuOpen: () => {
       const settingsOn = settingsGate.open();
       try {
-        return settingsOn || lock.overlayVisible() || shared.screen.inventoryOpen() || book.active() || shared.houseFrozen() || shared.shop.openBy(1);
+        return settingsOn || lock.overlayVisible() || shared.screen.inventoryOpen() || book.active() || shared.houseFrozen() || shared.shop.openBy(1) || shared.chestScratchActive(1);
       } catch {
-        return settingsOn || lock.overlayVisible() || book.active() || shared.houseFrozen() || shared.shop.openBy(1);
+        return settingsOn || lock.overlayVisible() || book.active() || shared.houseFrozen() || shared.shop.openBy(1) || shared.chestScratchActive(1);
       }
     },
     hanging: () => shared.controller?.tetherBody.hanging === true,
@@ -177,7 +180,7 @@ export function wireInput(deps: WiredRender) {
     lock,
     getScreen: () => (shared as { screen?: { inventoryOpen(): boolean; closeToGuide(): void } }).screen ?? null,
     bookOpen: () => book.active(),
-    houseOpen: () => shared.houseFrozen() || shared.shop.openBy(1), // TOWN-1 1C: よろずやの Esc は よろずやを とじる（一時停止の メニューは 出さない）
+    houseOpen: () => shared.houseFrozen() || shared.shop.openBy(1) || shared.chestScratchActive(1), // TOWN-1 1C: よろずやの Esc は よろずやを とじる（一時停止の メニューは 出さない）
     coopOpen: () => shared.coopMenuIsOpen(),
     settings: settingsUi,
     dialogs,
