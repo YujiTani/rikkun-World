@@ -236,6 +236,39 @@ test.describe('たこ（AC8・AC9）', () => {
   });
 });
 
+test('ひるに たこを あげて 30 秒で、プレイヤーの 近くに 一反木綿が 1 体 出る', async ({ page }) => {
+  await open(page);
+  const result = await page.evaluate(({ day, delay }) => {
+    const h = (window as any).__rikkun;
+    h.time.set(day);
+    h.settings.set('yokaiAutoSpawn', false);
+    h.inventory.setSlot(0, { item: 'kite', count: 1 });
+    h.inventory.select(0);
+    (window as any).__aim.standForS(12.5, 12.5, 90, 0, 9);
+    h.input.press('secondary');
+    h.step(1);
+    const kiteUp = h.kite.get().up;
+    h.input.release('secondary');
+    h.yokai.events();
+    h.step(delay - 1);
+    const isMomenSpawn = (e: { type: string; kind: string }) => e.type === 'spawn' && e.kind === 'ittan_momen';
+    const before = h.yokai.events().filter(isMomenSpawn);
+    h.step(1);
+    const spawned = h.yokai.events().filter(isMomenSpawn);
+    const player = h.player.get().position;
+    const phase = h.time.get().phase;
+    h.step(120);
+    return { kiteUp, before, spawned, player, phase, later: h.yokai.events().filter(isMomenSpawn) };
+  }, { day: DAY, delay: GADGET_TUNING.kite.momenDelaySteps });
+  expect(result.kiteUp).toBe(true);
+  expect(result.phase).toBe('day');
+  expect(result.before).toHaveLength(0);
+  expect(result.spawned).toHaveLength(1);
+  const { x, z } = result.spawned[0].position;
+  expect(Math.hypot(x - result.player.x, z - result.player.z)).toBeLessThanOrEqual(9);
+  expect(result.later).toHaveLength(0);
+});
+
 test.describe('おまもり（AC11・AC12）', () => {
   test('やられても 持ち物も防具も 落とさず、おまもりは やぶれた おまもり に かわる', async ({ page }) => {
     await open(page);

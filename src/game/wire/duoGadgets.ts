@@ -3,6 +3,7 @@
 // duoPlay.ts は ここを 呼ぶ 行だけ。
 import type * as THREE from 'three';
 import type { PlayerCombatImpl } from '../../combat';
+import type { Vec3 } from '../../contracts';
 import { createP2Gadgets, createWaitWake } from '../../duo/p2Gadgets';
 import type { P2State } from '../../duo/p2State';
 import { KiteView } from '../../fx/kiteView';
@@ -19,6 +20,7 @@ export interface DuoGadgetsDeps {
   detachSeat: () => void;
   scene: THREE.Object3D;
   tick: () => number;
+  summonMomen: (position: Vec3, yawDeg: number) => boolean;
   ctl: PlayerController;
   actions: ActionState;
   combat: PlayerCombatImpl;
@@ -34,7 +36,7 @@ export type DuoGadgets = ReturnType<typeof createDuoGadgets>;
 export function createDuoGadgets(d: DuoGadgetsDeps) {
   const seat = d.attachSeat({ controller: d.ctl, actions: d.actions, combat: d.combat });
   const kiteView = new KiteView(d.scene);
-  const gad = createP2Gadgets({ body: d.ctl, held: () => d.p2.inventory.held()?.item ?? null, legs: () => d.p2.armor.equipped('legs'), tick: d.tick, view: kiteView });
+  const gad = createP2Gadgets({ body: d.ctl, held: () => d.p2.inventory.held()?.item ?? null, legs: () => d.p2.armor.equipped('legs'), tick: d.tick, summonMomen: d.summonMomen, view: kiteView });
   const wake = createWaitWake({ who: 2, sleep: d.sleep, actions: d.actions, combat: { flinching: () => d.combat.flinching(), dead: () => d.combat.dead() }, paused: d.panelOpen });
   return {
     seat,

@@ -151,7 +151,7 @@ test.describe('M3 昼と夜', () => {
 });
 
 test.describe('M3 出現と帰る', () => {
-  test('AC3(読みかえ): ひる・ゆうがたに外（空の下）には出ない。出るなら屋根の下だけ', async ({ page }) => {
+  test('AC3(読みかえ): ひる・ゆうがたは一反木綿をのぞき、屋根の下にだけ出る', async ({ page }) => {
     test.setTimeout(240_000);
     await open(page);
     const r = await page.evaluate(() => {
@@ -172,7 +172,7 @@ test.describe('M3 出現と帰る', () => {
         h.step(Math.min(60, 59399 - i));
         phases.add(h.time.get().phase);
         for (const e of h.yokai.events()) {
-          if (e.type !== 'spawn') continue;
+          if (e.type !== 'spawn' || e.kind === 'ittan_momen') continue;
           spawns++;
           // 屋根（はっぱ以外の固いブロック）が上にあるか
           let roofed = false;
@@ -188,7 +188,7 @@ test.describe('M3 出現と帰る', () => {
     expect(r.phases).toEqual(expect.arrayContaining(['day', 'dusk']));
     expect(r.tick.phase).toBe('dusk');
     expect(r.bad).toEqual([]);
-    console.log('day spawns (roofed only):', r.spawns);
+    console.log('day spawns (excluding ittan_momen):', r.spawns);
   });
 
   test('AC4/AC5: よるに出る（3 体まで〔2026-11-06 オーナー決定〕・ぬりかべ 1 体まで・12〜28・水の上でない）、同じシードで同じ並び', async ({ page }) => {

@@ -55,7 +55,7 @@ export interface YokaiManagerOptions {
   config?: YokaiConfig;
   /** 光（M4）。あれば 出現は「暗い所」、明るさは足もとの光。なければ 時刻だけで決める */
   light?: Pick<LightField, 'level'> & {
-    isDarkForSpawn(x: number, y: number, z: number): boolean;
+    isDarkForSpawn(x: number, y: number, z: number, ignoreSky?: boolean): boolean;
     brightness(x: number, y: number, z: number): number;
     /** MINE-1F: やかたの 中の 妖怪の 体の 明るさの 下限（なければ 0） */
     foeMin?(x: number, y: number, z: number): number;

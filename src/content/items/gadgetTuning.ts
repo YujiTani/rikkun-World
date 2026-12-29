@@ -13,6 +13,10 @@ export const GADGET_TUNING = {
     noSpawnRadius: 16,
   },
   kite: {
+    /** ステップ（1/60 秒）。たこを あげてから 一反木綿が 出る までの 30 秒 */
+    momenDelaySteps: 30 * 60,
+    /** 出られる 空間が ない ときに さがしなおす 間かく（1 秒） */
+    momenRetrySteps: 60,
     /** マス。プレイヤーの 足もとから 上空の 高さ */
     height: 20,
     /** マス。たこが ゆらゆら 揺れる 大きさ（高さ・よこ。±） */

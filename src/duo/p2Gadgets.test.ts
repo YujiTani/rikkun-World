@@ -81,7 +81,7 @@ function body(pos: Vec3, yawDeg = 0) {
   };
 }
 
-function gadgets(opts: { held?: ItemId | null; legs?: ItemId | null; yaw?: number } = {}) {
+function gadgets(opts: { held?: ItemId | null; legs?: ItemId | null; yaw?: number; summonMomen?: (position: Vec3, yawDeg: number) => boolean } = {}) {
   const b = body(P2_POS, opts.yaw ?? 0);
   const views: Array<{ pos: Vec3 | null; player: Vec3; tick: number }> = [];
   let held: ItemId | null = opts.held ?? GADGET_ID.kite;
@@ -92,6 +92,7 @@ function gadgets(opts: { held?: ItemId | null; legs?: ItemId | null; yaw?: numbe
     held: () => held,
     legs: () => legs,
     tick: () => tick,
+    summonMomen: opts.summonMomen,
     view: { update: (pos, player, t) => void views.push({ pos: pos ? { ...pos } : null, player: { ...player }, tick: t }) },
   });
   return {
@@ -108,6 +109,35 @@ function gadgets(opts: { held?: ItemId | null; legs?: ItemId | null; yaw?: numbe
     },
   };
 }
+
+describe('たこで 一反木綿を 呼ぶ', () => {
+  const { momenDelaySteps, momenRetrySteps } = GADGET_TUNING.kite;
+
+  it('あげて 30 秒後に、持ちかえても 使った 人の 今の 場所に 1 回だけ 出す', () => {
+    const calls: Vec3[] = [];
+    const t = gadgets({ summonMomen: (position) => (calls.push({ ...position }), true) });
+    t.g.useKite();
+    t.setHeld('dirt');
+    t.step(momenDelaySteps - 1);
+    expect(t.g.info().up).toBe(false);
+    expect(calls).toEqual([]);
+    t.b.state.position.x += 10;
+    t.step();
+    expect(calls).toEqual([{ ...P2_POS, x: P2_POS.x + 10 }]);
+    t.step(momenDelaySteps);
+    expect(calls).toHaveLength(1);
+  });
+
+  it('出る 空間が なければ、あとで さがしなおす', () => {
+    let attempts = 0;
+    const t = gadgets({ summonMomen: () => ++attempts >= 2 });
+    t.g.useKite();
+    t.step(momenDelaySteps + momenRetrySteps - 1);
+    expect(attempts).toBe(1);
+    t.step(momenRetrySteps + 1);
+    expect(attempts).toBe(2);
+  });
+});
 
 describe('AC169: 2P の たこ（1P と 同じ KiteSystem の 2 つ目）', () => {
   it('ZL（useKite）で 2P の 場所から あがる。のぼりきると 2P の 上空 表の 高さ（±sway）。1P の たこは かわらない', () => {

@@ -172,11 +172,25 @@ describe('AC10: 夜の 出方', () => {
     });
   });
 
-  it('ひるの 空の下には 何も 出ない', () => {
+  it('ひるは 屋外の 上空に 一反木綿だけ 自然に 出る', () => {
     forced(() => {
-      const r = auto({ phase: 'day' });
-      r.step(600);
-      expect(r.m.list()).toHaveLength(0);
+      const list = collect(auto({ phase: 'day' }), 10);
+      expect(list).toHaveLength(10);
+      expect(list.every((e) => e.kind === KIND && e.y === FEET + UP)).toBe(true);
+    });
+  });
+
+  it('ひるも くじに 外れた 時や、出現を 禁じた 場所には 出ない', () => {
+    const band = EVERYWHERE_SPAWN.bands[KIND]!;
+    const to = band.to;
+    try {
+      band.to = band.from;
+      expect(collect(auto({ phase: 'day' }), 1)).toEqual([]);
+    } finally {
+      band.to = to;
+    }
+    forced(() => {
+      expect(collect(auto({ phase: 'day', extra: { noSpawnAt: () => true } }), 1)).toEqual([]);
     });
   });
 

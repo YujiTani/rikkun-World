@@ -26,7 +26,7 @@ export const GADGETS = {
     maxStack: 1,
     rarity: 'uncommon',
     category: 'home',
-    info: { use: 'そら に あげて あそべる', how: 'てに もって みぎクリック で あげる。もういちど か、ほかの ものを もつと もどる', buttons: ['1-9', 'right'] },
+    info: { use: 'そら に あげて あそべる', special: 'あげてから 30びょうで、ちかくに いったんもめんが あらわれる', how: 'てに もって みぎクリック で あげる。もういちど か、ほかの ものを もつと もどる', buttons: ['1-9', 'right'] },
     wear: 'permanent',
     recipe: { count: 1, inputs: [['paper', 3], ['string', 2], ['log', 1]] },
   },

@@ -69,6 +69,17 @@ describe('ちょうちんのまわりは妖怪が湧かない（AC3）', () => {
       expect(l.isDarkForSpawn(c.x + dx * (R + 1), c.y + dy * (R + 1), c.z + dz * (R + 1)), `${dx},${dy},${dz} R+1`).toBe(true);
     }
   });
+  it('昼の空の明るさを見ない妖怪も、たいまつとちょうちんのそばには湧かない', () => {
+    const w = new ArrayVoxelWorld({ x: 48, y: 32, z: 48 });
+    const l = new WorldLight(w, new SkyDarkness());
+    w.setBlock(8, 4, 8, 'torch');
+    w.setBlock(30, 4, 30, 'lantern');
+    settle(l);
+    expect(l.isDarkForSpawn(24, 4, 8)).toBe(false);
+    expect(l.isDarkForSpawn(24, 4, 8, true)).toBe(true);
+    expect(l.isDarkForSpawn(9, 4, 8, true)).toBe(false);
+    expect(l.isDarkForSpawn(30 + R, 4, 30, true)).toBe(false);
+  });
   it('立方体の すみ（ななめ）も 範囲の内側 なら false', () => {
     const { w, l, c } = night();
     w.setBlock(c.x, c.y, c.z, 'lantern');

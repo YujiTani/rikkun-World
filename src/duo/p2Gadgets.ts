@@ -25,8 +25,10 @@ export interface P2GadgetsDeps {
   held(): ItemId | null;
   /** あしの そうび（なければ null） */
   legs(): ItemId | null;
-  /** ゆれの 時間（game.tick） */
+  /** ゆれと 一反木綿の 待ち時間（game.tick） */
   tick(): number;
+  /** たこを 使った 人の そばに 一反木綿を 出す。場所が なければ false */
+  summonMomen?(position: Vec3, yawDeg: number): boolean;
   /** たこの 絵（KiteView と 同じ 形。なければ 描かない） */
   view?: { update(pos: Vec3 | null, player: Vec3, tick: number): void };
 }
@@ -51,18 +53,30 @@ export interface P2Gadgets {
 export function createP2Gadgets(d: P2GadgetsDeps): P2Gadgets {
   const kite = new KiteSystem();
   const { body } = d;
+  let momenAt: number | null = null;
   return {
     kite,
-    useKite: () => kite.toggle(body.state.position, body.state.yawDeg),
+    useKite() {
+      const result = kite.toggle(body.state.position, body.state.yawDeg);
+      if (result === 'up' && d.summonMomen && momenAt === null) {
+        momenAt = d.tick() + GADGET_TUNING.kite.momenDelaySteps;
+      }
+      return result;
+    },
     step() {
       kite.onHeld(d.held());
       kite.update(body.state.position);
-      d.view?.update(kite.position(), body.state.position, d.tick());
+      const tick = d.tick();
+      if (momenAt !== null && tick >= momenAt) {
+        momenAt = d.summonMomen?.(body.state.position, body.state.yawDeg) ? null : tick + GADGET_TUNING.kite.momenRetrySteps;
+      }
+      d.view?.update(kite.position(), body.state.position, tick);
       // わらじ: はいている 間だけ ジャンプが 高い。LEGEND-4: 黒龍を 持つ 間も（重なったら 高い ほう）
       body.setJumpHeight(jumpHeightWith(d.legs(), body.settings.jumpHeight, d.held()));
     },
     info: () => kiteInfo(kite) as KiteInfo,
     clear() {
+      momenAt = null;
       kite.onHeld(null);
       d.view?.update(null, body.state.position, d.tick());
     },

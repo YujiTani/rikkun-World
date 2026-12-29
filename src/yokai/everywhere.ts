@@ -23,6 +23,14 @@ export const EVERYWHERE_SPAWN: {
   yuki: { from: 0.1, to: 0.2, pair: 8, onna: 1, jijii: 1 },
 };
 
+/** 昼の 屋外は 一反木綿の くじだけ。夜と 同じ はばを 使う。 */
+export function rollDayMomen(scale: YokaiScale, rng: Rng): boolean {
+  const band = EVERYWHERE_SPAWN.bands.ittan_momen;
+  if (!band || weightOf({ ittan_momen: 1 }, scale, 'ittan_momen') <= 0) return false;
+  const r = rng();
+  return r >= band.from && r < band.to;
+}
+
 /** くじの 答え。'yuki_pair' = 雪じじいと ゆきおんなを 2 人で */
 export type EverywherePick = YokaiKind | 'yuki_pair';
 

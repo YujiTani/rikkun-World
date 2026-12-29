@@ -129,6 +129,7 @@ export class YokaiManager implements YokaiWorld {
     const nushiRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x1e6e17d); // WEAPON-7 §2.3: ヌシの 表は べつの 乱数（ほかの ドロップの 列を ずらさない）
     // NOPPERA-1: どこの国でも の くじ・回りこみの 右左と 角度は べつの 乱数（出現の 列を ずらさない）
     const lotRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x40bbe2);
+    const dayMomenRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x6d0e31);
     const circleRng: Rng = createRng((opts.seed ?? 20240612) ^ 0xc19c1e);
     const yukiRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x70c1e5); // YUKI-1: 雪の 出方と ペアの 場所
     this.group.add(this.burst.group);
@@ -182,6 +183,7 @@ export class YokaiManager implements YokaiWorld {
       group: this.group,
       rng,
       lotRng,
+      dayMomenRng,
       yukiRng,
       pairs,
       stag: this.stagBook,
@@ -420,6 +422,11 @@ export class YokaiManager implements YokaiWorld {
   /** ねらい の しるし（顔）を 置く 場所: 体力 の バー の すぐ 上。二つ名 の 名前 が 出て いる ときは `titled` */
   markAnchor(id: number): { x: number; y: number; z: number; titled: boolean } | null {
     return this.presenter.markAnchor(id);
+  }
+
+  /** たこを 使った 人の そばに、時刻に かかわらず 一反木綿を 出す */
+  spawnFromKite(position: Vec3, yawDeg: number): boolean {
+    return this.spawner.spawnFromKite(position, yawDeg);
   }
 
   // ---------------------------------------------------------------- テストの窓口用
