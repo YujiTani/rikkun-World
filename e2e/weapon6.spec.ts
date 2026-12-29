@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { flat, openBladeWorld, spawnAhead, stage } from './helpers/blade';
+import { flat, holdItems, openBladeWorld, spawnAhead, stage } from './helpers/blade';
+import { installFakePads, setFakePad } from './helpers/duoUi';
 import { allSounds, comboWorld, hitsOf, holdDown, idle, mash, run, startList, starts, weaponPower, type ComboStep } from './helpers/combo';
 
 /**
@@ -13,6 +14,40 @@ test.describe.configure({ timeout: 180_000 });
 const sumDamage = (rec: ComboStep[]) => hitsOf(rec).reduce((a, e) => a + (e.damage ?? 0), 0);
 /** 2 回目以降の techStart の 位置（rec の 添え字）。step = 見たい 段 */
 const idxOfStart = (rec: ComboStep[], step: number) => rec.findIndex((s) => s.events.some((e) => e.type === 'techStart' && e.step === step));
+
+test('2 つの パッドで ZR を 1 回ずつ 押すと、それぞれの 刀が 3 連撃を 出す', async ({ page }) => {
+  await openBladeWorld(page, { query: '?nosave=1&duo=dev&town=off' });
+  await holdItems(page, [{ item: 'katana' }]);
+  await installFakePads(page, 2);
+  expect(await page.evaluate(() => {
+    const h = window.__rikkun!;
+    return h.duo.setPadChoice({ p1: 0, p2: 1 }) && h.duo.join();
+  })).toBe(true);
+  await page.evaluate(() => {
+    const h = window.__rikkun!;
+    h.duo.give(2, 'katana', 1);
+    h.duo.select(2, 0);
+    h.step(2);
+  });
+
+  for (const index of [0, 1]) await setFakePad(page, index, { buttons: [7] });
+  await page.evaluate(() => window.__rikkun!.step(1));
+  for (const index of [0, 1]) await setFakePad(page, index, {});
+  const starts = await page.evaluate(() => {
+    const h = window.__rikkun!;
+    const first: string[] = [];
+    const second: string[] = [];
+    for (let i = 0; i < 160; i++) {
+      const p1 = h.blade.state();
+      const p2 = h.duo.blade2();
+      if (p1.frame === 1 && p1.tech) first.push(p1.tech);
+      if (p2?.frame === 1 && p2.tech) second.push(p2.tech);
+      h.step(1);
+    }
+    return [first, second];
+  });
+  expect(starts).toEqual([['thrust', 'kiriage', 'kesa'], ['thrust', 'kiriage', 'kesa']]);
+});
 
 test.describe('WEAPON-6 通し', () => {
   test('AC12: 中段 3 段（毎ステップ 押す）。thrust → kiriage(+20) → kesa(+47) → thrust(+145)・音 combo2/combo3 が 1 回ずつ', async ({ page }) => {

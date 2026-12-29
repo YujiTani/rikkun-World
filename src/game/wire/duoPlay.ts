@@ -619,6 +619,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   const ctlOf = (who: 1 | 2): PlayerController | null => (who === 1 ? controller : live ? c.ctl2() : null);
 
   const hook: DuoPlayHook = {
+    blade2: () => live?.blade.state() ?? null,
     aimAt(who, cell) {
       const ctl = ctlOf(who);
       if (!dev || !ctl) return;

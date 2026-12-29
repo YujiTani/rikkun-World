@@ -3,7 +3,7 @@ import type { BladeEvent, BladeStance, BladeStepContext, ItemId, Vec3, YokaiInfo
 import { W2_SETTING_DEFAULTS, createW2Settings } from '../../contracts';
 import { TECH_CURVES, TECH_PHASES } from '../../char/techCurves';
 import { ArrayVoxelWorld } from '../../world/VoxelWorld';
-import { createBladeSystem } from './BladeSystem';
+import { BLADE_ITEMS, createBladeSystem } from './BladeSystem';
 import { techAdvance, techCell } from './advance';
 
 /** WEAPON-6 §6 ユニット層（AC1〜AC9）。刀の しくみだけを 1 ステップずつ 動かして 確かめる */
@@ -22,7 +22,7 @@ class FakeYokai implements YokaiWorld {
 
 const P = { x: 16.5, y: 9, z: 16.5 };
 
-function rig(item: ItemId = 'crystal_katana', stance: BladeStance = 'chudan') {
+function rig(item: ItemId = 'crystal_katana', stance: BladeStance | null = 'chudan') {
   const world = new ArrayVoxelWorld({ x: 32, y: 16, z: 32 });
   for (let x = 0; x < 32; x++) for (let z = 0; z < 32; z++) world.setBlock(x, 8, z, 'stone');
   const yokai = new FakeYokai();
@@ -64,7 +64,7 @@ function rig(item: ItemId = 'crystal_katana', stance: BladeStance = 'chudan') {
     blade.update(ctx(o));
   };
   step();
-  blade.setStance(stance);
+  if (stance) blade.setStance(stance);
   const events: BladeEvent[] = [];
   const log = () => {
     events.push(...blade.drainEvents());
@@ -88,6 +88,23 @@ const startOffsets = (r: ReturnType<typeof rig>) => {
   const s = r.starts();
   return s.map((e) => [e.tick - s[0]!.tick, e.step, e.tech]);
 };
+
+describe('刀の 通常の 3 連撃', () => {
+  it.each([...BLADE_ITEMS])('%s: 攻撃 1 回で 3 段。かまえの 入力は 無視する', (item) => {
+    const r = rig(item, null);
+    r.run(160, (i) => i === 0, (i) => ({ stancePressed: i === 2 }));
+    expect(startOffsets(r)).toEqual([[0, 1, 'thrust'], [20, 2, 'kiriage'], [47, 3, 'kesa']]);
+    expect(r.blade.state()).toMatchObject({ stance: 'chudan', phase: 'idle' });
+  });
+
+  it('持ちかえると 残りの 段を 出さない', () => {
+    const r = rig('katana', null);
+    r.run(24, (i) => i === 0);
+    r.run(160, () => false, () => ({ item: 'bokuto' }));
+    expect(startOffsets(r)).toEqual([[0, 1, 'thrust'], [20, 2, 'kiriage']]);
+    expect(r.blade.state().phase).toBe('idle');
+  });
+});
 
 describe('AC1 設定の 初期値', () => {
   it('bladeCombo が §4.7 の 表どおり・step2Advance の ticks は 絵と 同じ', () => {

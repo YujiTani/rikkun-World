@@ -143,16 +143,12 @@ export async function expectTrailHook(page: Page): Promise<void> {
   expect(has, 'window.__rikkun.blade.trail() が まだ ない（仕様書 §8）').toBe(true);
 }
 
-/** かまえを R で まわして 目的の かまえに する（切りかえ 8F が おわるまで 待つ） */
+/** わざを 個別に 見るため 刀を 手動に して、目的の かまえに する */
 export async function toStance(page: Page, want: 'chudan' | 'jodan' | 'gedan'): Promise<void> {
   const st = await page.evaluate((want) => {
     const h = window.__rikkun! as any;
-    for (let i = 0; i < 4 && h.blade.state().stance !== want; i++) {
-      h.input.press('stanceNext');
-      h.step(1);
-      h.input.release('stanceNext');
-      h.step(10);
-    }
+    h.blade.setStance(want);
+    h.step(1);
     return { stance: h.blade.state().stance as string, phase: h.blade.state().phase as string };
   }, want);
   expect(st).toEqual({ stance: want, phase: 'idle' });

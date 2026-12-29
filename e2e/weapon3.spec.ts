@@ -45,6 +45,7 @@ async function useKatana(page: Page) {
     h.inventory.setSlot(0, { item: 'katana', count: 1 });
     h.inventory.select(0);
     h.step(1);
+    h.blade.setStance('chudan');
   });
   await waitReady(page, KATANA_SET);
 }

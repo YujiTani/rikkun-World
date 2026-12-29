@@ -39,15 +39,14 @@ export const BOOK_ITEMS: readonly BookItem[] = [
   item('dig', 'dig-bag', 'もちもの', 'E で もちもの をひらく'),
 
   item('fight', 'fight-swing', 'きる', '［左｜ひだり］クリック で きる'),
-  item('fight', 'fight-stance', 'かまえ', 'R で かまえ を かえる'),
-  item('fight', 'fight-chudan', 'つき', '［中段｜ちゅうだん］は ［突｜つ］き'),
-  item('fight', 'fight-jodan', 'おおげさぎり', '［上段｜じょうだん］は ［大｜おお］げさ［斬｜ぎ］り'),
-  item('fight', 'fight-gedan', 'きりあげ', '［下段｜げだん］は ［切｜き］り［上｜あ］げ'),
+  item('fight', 'fight-chudan', 'つき', '1 だんめ は ［突｜つ］き'),
+  item('fight', 'fight-gedan', 'きりあげ', '2 だんめ は ［切｜き］り［上｜あ］げ'),
+  item('fight', 'fight-jodan', 'おおげさぎり', '3 だんめ は ［大｜おお］げさ［斬｜ぎ］り'),
   // WEAPON-7: ためわざ（ヌシから 出る ことは 書かない。見つけた おどろきを のこす）
   item('fight', 'fight-charge', 'ためわざ', 'レジェンダリー の ぶき は ［左｜ひだり］クリック を ながく おして はなすと ためわざ'),
   // 週次 1019: WEAPON-5 パリィ・WEAPON-6 3 だんこうげき（できる ことと おす キーだけ）
   item('fight', 'fight-parry', 'パリィ', 'かたな で シフト を おしながら ［左｜ひだり］クリック すると はじく'),
-  item('fight', 'fight-combo', '3だんぎり', 'きらめく カタナ は ［左｜ひだり］クリック を つづけて おすと 3 だん きれる'),
+  item('fight', 'fight-combo', '3だんぎり', 'かたな は ［左｜ひだり］クリック すると 3 だん きれる'),
   item('fight', 'fight-naginata', 'なぎなた', 'なぎなた は とおくまで とどく'),
   item('fight', 'fight-yumi', 'ゆみ', 'ゆみ は ながく ひくほど とおくへ'),
   item('fight', 'fight-armor', 'ぼうぐ', '［防具｜ぼうぐ］は ダブルクリック で ［着｜き］る・ぬぐ'),

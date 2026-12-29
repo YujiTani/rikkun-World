@@ -119,12 +119,13 @@ export class DigAttack {
         yokaiList = [...list, ghost];
       }
     }
-    // WEAPON-6: 次に 始まる わざ・何段目か（きらめく カタナだけ。ほかは かまえの わざ）
-    const nextBlade = hold === 'blade' ? c.m4.blade!.nextStart?.() : undefined;
+    // 次に 始まる わざ・何段目かで、ねらいの 補助に 使う 射程を 決める
+    const item = c.inventory.held()?.item ?? null;
+    const nextBlade = hold === 'blade' ? c.m4.blade!.nextStart?.(item) : undefined;
     return decideAttack({
       settings: w2,
       hold,
-      item: c.inventory.held()?.item ?? null,
+      item,
       tech: nextBlade?.tech ?? (hold === 'blade' ? TECH_OF_STANCE[c.m4.blade!.state().stance] : 'thrust'),
       step: nextBlade?.step,
       punchReach: c.m4.tools?.punchParams?.().reach ?? 3.5,

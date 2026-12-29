@@ -1,6 +1,7 @@
 import { test } from '@playwright/test';
 import { appendFileSync, mkdirSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { toStance } from '../e2e/helpers/blade';
 import { legendWorld, spawnAt } from '../e2e/helpers/legend';
 
 /**
@@ -44,6 +45,7 @@ for (const item of ITEMS) {
   const short = item === 'raijin_ken' ? 'raijin' : item === 'fujin_ken' ? 'fujin' : item === 'niji' ? 'niji' : item;
   test(`白い 斬撃 3 段: ${item}`, async ({ page }) => {
     await legendWorld(page, item);
+    await toStance(page, 'chudan');
     await page.addStyleTag({ content: '#hud { display: none !important; }' }); // 撮影中は HUD を かくす
     await page.evaluate(() => (window as any).__rikkun.camera.distance(null));
     await page.setViewportSize({ width: 1280, height: 800 });

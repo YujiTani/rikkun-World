@@ -53,7 +53,7 @@ import { LEGEND_FX_ITEMS } from '../../fx/bladeTrailModel';
 
 const WEAR_HOW = 'ダブルクリック か、てに もって みぎクリック で きる。E の そうび の マス に いれても よい';
 const PICK_HOW = 'えらんで、ブロック に むけて ひだりクリック を おしつづける';
-const KATANA_HOW = 'えらんで、ようかい に むけて ひだりクリック。R で かまえ を かえると わざ が かわる';
+const KATANA_HOW = 'えらんで、ようかい に むけて ひだりクリック。1 かい おすと 3 だん わざ';
 const BOW_HOW = 'えらんで ひだりクリック を おしつづけて ながく ひく。はなすと とぶ';
 
 interface Expect {

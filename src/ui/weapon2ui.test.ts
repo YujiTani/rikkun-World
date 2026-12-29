@@ -76,9 +76,9 @@ describe('ツールチップ・説明（AC31）', () => {
 describe('案内画面・文字', () => {
   it('たたかう の 文に 漢字の ふりがな もれ なし', () => {
     const fight = BOOK_ITEMS.filter((i) => i.chapter === 'fight');
-    expect(fight.length).toBe(13);
+    expect(fight.length).toBe(12);
     for (const i of fight) expect(findUnrubiedKanji(i.caption)).toEqual([]);
-    expect(fight.some((i) => i.caption.includes('R で かまえ'))).toBe(true);
+    expect(fight.find((i) => i.id === 'fight-combo')?.caption).toContain('3 だん きれる');
   });
   it('わざの 名前・チップ・ログは 漢字なし', () => {
     for (const n of Object.values(TECH_NAME)) expect(findUnrubiedKanji(n)).toEqual([]);

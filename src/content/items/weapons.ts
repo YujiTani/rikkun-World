@@ -55,11 +55,11 @@ export const SWORDS = {
   },
   crystal_katana: {
     name: 'きらめく カタナ',
-    zukan: 'すいしょうの ［光｜ひかり］を とじこめた ［刀｜かたな］。つづけて ふると、きらきらの 3 だんわざに なる。ふるたびに ［光｜ひかり］の すじが ［空｜そら］に のこる。',
+    zukan: 'すいしょうの ［光｜ひかり］を とじこめた ［刀｜かたな］。ひとふり で、きらきらの 3 だんわざが でる。ふるたびに ［光｜ひかり］の すじが ［空｜そら］に のこる。',
     maxStack: 1,
     rarity: 'superRare',
     category: 'weapon',
-    info: { use: 'れんぞく で ふると 3 だん わざ に なる かたな', how: `${KATANA_HOW}。ひだりクリック を つづけて おすと 3 だん わざ`, buttons: ['1-9', 'left'], stats: 'blade' },
+    info: { use: '3 だん わざ で ようかい を たたく', how: KATANA_HOW, buttons: ['1-9', 'left'], stats: 'blade' },
     wear: 400,
     recipe: { count: 1, inputs: [['crystal', 2], ['iron_ingot', 2], ['log', 2]] },
     tool: { damage: 4 }, // たたく強さ 4

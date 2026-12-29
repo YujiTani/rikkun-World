@@ -136,7 +136,7 @@ test.describe('TOWN-1 1B-1 安全地帯', () => {
         );
       await spawnAhead(9999);
       const steps = await runTech(page, 40);
-      await settle(page, 60);
+      await settle(page, 130);
       dealt[name] = steps.flatMap((t) => t.events).filter((e) => e.type === 'techHit').reduce((sum, e) => sum + (e.damage ?? 0), 0);
       await page.evaluate(() => (window as any).__rikkun.yokai.clear());
       const d0 = await page.evaluate(() => (window as any).__rikkun.dama.count(1) as number);

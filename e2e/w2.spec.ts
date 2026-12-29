@@ -39,39 +39,20 @@ async function open(page: Page) {
 }
 
 test.describe('WEAPON-2 刀', () => {
-  test('AC1: R で かまえが まわる（8F）・刀いがいでは かわらない', async ({ page }) => {
+  test('R を 押しても 刀の かまえは 中段の まま', async ({ page }) => {
     await open(page);
-    const r = await page.evaluate(() => {
-      const h = (window as any).__rikkun;
+    const state = await page.evaluate(() => {
+      const h = window.__rikkun!;
       (window as any).T.base();
       h.inventory.setSlot(0, { item: 'katana', count: 1 });
       h.inventory.select(0);
-      h.step(2);
-      const out: any = { first: h.blade.state().stance };
-      const seq: string[] = [];
-      for (let i = 0; i < 3; i++) {
-        h.input.press('stanceNext');
-        h.step(1);
-        const sw = h.blade.state().phase;
-        h.input.release('stanceNext');
-        h.step(7);
-        const mid = h.blade.state().phase;
-        h.step(1);
-        seq.push(h.blade.state().stance + ':' + sw + ':' + mid + ':' + h.blade.state().phase);
-      }
-      out.seq = seq;
-      h.inventory.setSlot(1, { item: 'stone', count: 1 });
-      h.inventory.select(1);
       h.step(1);
       h.input.press('stanceNext');
-      h.step(2);
+      h.step(1);
       h.input.release('stanceNext');
-      out.other = h.blade.state().phase;
-      return out;
+      return h.blade.state();
     });
-    expect(r.first).toBe('chudan');
-    expect(r.seq).toEqual(['jodan:switch:switch:idle', 'gedan:switch:switch:idle', 'chudan:switch:switch:idle']);
-    expect(r.other).toBe('idle');
+    expect(state).toMatchObject({ stance: 'chudan', phase: 'idle' });
   });
 
   test('3 つの わざが 妖怪に 当たり、たいきゅうが 1 回で 1 へる・空振りは へらない', async ({ page }) => {
