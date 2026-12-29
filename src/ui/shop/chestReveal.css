@@ -130,3 +130,64 @@ html[data-duo] .chest-reveal[data-player='2'] {
     animation: none;
   }
 }
+
+.chest-scratch {
+  animation: none;
+}
+
+.chest-scratch::before {
+  display: none;
+}
+
+.chest-scratch__surface {
+  position: relative;
+  width: min(76%, 340px, 48vh * 1.6);
+  aspect-ratio: 8 / 5;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid #7e6a98;
+  border-radius: 10px;
+  box-shadow: 0 12px 38px #060310b3;
+  background:
+    radial-gradient(ellipse, #fff9 0%, transparent 68%),
+    repeating-conic-gradient(from 14deg at 49% 51%, #fff6 0 3deg, transparent 6deg 27deg),
+    var(--scratch-color);
+  pointer-events: auto;
+  touch-action: none;
+  cursor: none;
+}
+
+.chest-scratch__cover {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chest-scratch__cursor {
+  position: absolute;
+  width: 15.625%;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  box-sizing: border-box;
+  box-shadow: 0 0 8px #fff6;
+  pointer-events: none;
+}
+
+.chest-scratch__progress {
+  display: block;
+  width: min(67%, 280px);
+  height: 8px;
+  margin: 14px auto 0;
+  accent-color: #efc57b;
+}
+
+.chest-reveal--scratching {
+  background: radial-gradient(ellipse, #13102366, #090714b3);
+}
+
+#hud:has(.chest-reveal--scratching[data-player='1']) #hotbar,
+#hud:has(.chest-reveal--scratching[data-player='2']) #hotbar-p2 {
+  visibility: hidden;
+}

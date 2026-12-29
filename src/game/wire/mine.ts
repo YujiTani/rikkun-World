@@ -42,9 +42,18 @@ export function chestLogLine(got: readonly Pick<Got, 'item'>[], nameOf: (item: I
 }
 
 export function wireMine(deps: WiredDuo) {
-  const { shared, game, world, controller, inventory, drops, celebrate, achievements, seed, shafts, yokaiM, save, restored, fxSound, dig, hotbar, renderer, reducedMotionMq, notice, storage, w2, hud } = deps;
-  const rewards = new ChestReveal(hud);
-  game.onUpdate(() => rewards.step(shared.duoJoined()));
+  const { shared, game, world, controller, inventory, drops, celebrate, achievements, seed, shafts, yokaiM, save, restored, fxSound, dig, hotbar, renderer, reducedMotionMq, notice, storage, w2, hud, lock, gamepadApi } = deps;
+  const secondActions = gamepadApi.slots.get(1);
+  const rewards = new ChestReveal(hud, () => gamepadApi.router.keyboardOwner(), (who, on) => {
+    if (who === 1) lock.setScratchActive(on);
+    else secondActions.releaseAll();
+  });
+  shared.chestScratchActive = (who) => rewards.active(who);
+  game.onUpdate(() => {
+    rewards.step(shared.duoJoined());
+    rewards.controls(1, game.input);
+    rewards.controls(2, secondActions);
+  });
   const rarityOf = (item: ItemId): number => RARITY_ORDER.indexOf(itemDef(item)!.rarity);
   const nameOf = (item: ItemId): string => itemType(item)?.name ?? item;
 
@@ -175,14 +184,13 @@ export function wireMine(deps: WiredDuo) {
       let top = 0;
       for (const g of got) top = Math.max(top, rarityOf(g.item));
       const rarity: Rarity = RARITY_ORDER[top]!;
-      const announce = () => {
-        if (shopBox && (who === 1 || shared.duoJoined())) rewards.show(who, got);
-        show(got, shopBox ? null : telop, tier, gains, who);
-      };
+      // よろずやの 景品は 持ち物へ すぐ 入れる。名前・ログ・実績の おしらせは カードを 削って から。
+      const announce = () => show(got, shopBox ? null : telop, tier, gains, who);
+      if (shopBox) rewards.show(who, got, announce);
       if (reducedMotionMq?.matches) {
         // 「うごきを へらす」: ふたは すぐ あいた 形。光の 柱だけ 出す
         lidFx.startStill(at.main, at.tier, at.front, rarity);
-        announce();
+        if (!shopBox) announce();
         return;
       }
       for (const c of at.cells) setChestLidless(c.x, c.y, c.z, true);
@@ -199,7 +207,7 @@ export function wireMine(deps: WiredDuo) {
           world.setBlock(c.x, c.y, c.z, 'air'); // 同じ ブロックでは 作りなおしに ならない ので 1 回 空気を はさむ
           world.setBlock(c.x, c.y, c.z, id);
         }
-        announce(); // ふたが あいた あと〔0.46 秒〕に ログ・テロップ・実績
+        if (!shopBox) announce(); // ふたが あいた あと〔0.46 秒〕に ログ・テロップ・実績
       };
       lidFx.start(at.main, at.tier, at.front, rarity, finish);
     },

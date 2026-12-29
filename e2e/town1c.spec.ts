@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { findEdgeSpot, openTown, place1P, place2P, townInfo, type P3, type TownInfo } from './helpers/town';
 import { blockAt, countOf, damaOf, hpOf, openBoxByClick1P, openBoxByPad2P, openSavedTown, shopBoxes, shopCall, shopSpots, shopState, shopStand, stepN, talkByClick1P, talkByPad2P, tid, type Who } from './helpers/shop';
 import { installFakePads, setFakePad } from './helpers/duoUi';
@@ -112,6 +112,31 @@ async function duoWorld(page: Page, extra = ''): Promise<{ info: TownInfo; spot:
   const info = await townInfo(page);
   const spot = await findEdgeSpot(page, info);
   return { info, spot };
+}
+
+async function scratchWithMouse(page: Page, cover: Locator): Promise<void> {
+  const rect = (await cover.boundingBox())!;
+  for (let row = 0; row < 6 && await cover.count(); row++) {
+    const y = rect.y + rect.height * (row + 0.5) / 6;
+    await page.mouse.move(rect.x + 2, y);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width - 2, y, { steps: 12 });
+    await page.mouse.up();
+  }
+}
+
+async function scratchWithPad(page: Page, cover: Locator): Promise<void> {
+  const hold = async (button: number, steps: number) => {
+    await setFakePad(page, 1, { buttons: [button] });
+    await stepN(page, steps);
+  };
+  await hold(14, 40);
+  await hold(12, 22);
+  for (let row = 0; row < 6 && await cover.count(); row++) {
+    await hold(row % 2 ? 14 : 15, 75);
+    if (await cover.count()) await hold(13, 9);
+  }
+  await setFakePad(page, 1, {});
 }
 
 test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
@@ -230,6 +255,27 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
       await expect(reveal).toBeVisible();
       await expect(page.locator('.cel-telop')).toHaveCount(0);
       await expect(page.getByTestId(`chest-reveal-p${p === 1 ? 2 : 1}`)).toBeHidden();
+      await expect(reveal.getByText('カードを けずってね！')).toBeVisible();
+      const cover = reveal.locator('canvas');
+      await expect(cover).toBeVisible();
+      await expect(page.locator(p === 1 ? '#hotbar' : '#hotbar-p2')).toBeHidden();
+      await expect(reveal.locator('[data-item]')).toHaveCount(0);
+      const progress = reveal.locator('progress');
+      if (p === 1) {
+        await cover.click();
+        const alpha = await cover.evaluate((canvas: HTMLCanvasElement) => canvas.getContext('2d')!.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data[3]);
+        expect(alpha).toBe(0);
+      } else {
+        await setFakePad(page, 1, { buttons: [14] });
+        await stepN(page, 6);
+        await setFakePad(page, 1, {});
+        await stepN(page, 1);
+      }
+      expect(await progress.evaluate((el: HTMLProgressElement) => el.value)).toBeGreaterThan(0);
+      await expect(reveal.locator('[data-item]')).toHaveCount(0);
+      if (p === 1) await scratchWithMouse(page, cover);
+      else await scratchWithPad(page, cover);
+      await expect(cover).toHaveCount(0);
       const revealedItems = await reveal.locator('[data-item]').evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-item')));
       expect(revealedItems.sort()).toEqual([...items.keys()].sort());
       const center = await reveal.evaluate((el) => {

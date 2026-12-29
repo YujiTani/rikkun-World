@@ -198,6 +198,7 @@ export interface Shared {
   townRepairs: TownRepairs | null;
   /** TOWN-1 1C: よろずや（wireShop が 差しかえる。作る 前は 何も しない）。話す 口・開いて いる 人・1 人で 世界を 止める・パッド */
   shop: ShopHub;
+  chestScratchActive: (who: 1 | 2) => boolean;
   /** TOWN-1 1C: よろずやの こうかんの 係（保存の ため wireYokai が 先に 作る） */
   /** よろずやの 前の たからばこが 出た・きえた ときの 見た目と 音（wireShop が 入れる） */
   shopBoxFx: Pick<ShopBoxPorts, 'popped' | 'vanished'>;
@@ -328,6 +329,7 @@ export function createShared(): Shared {
     townRepairs: null,
     townDrum: null,
     shop: NO_SHOP,
+    chestScratchActive: () => false,
     shopSave: null,
     vendors: null,
     townVendors: null,
