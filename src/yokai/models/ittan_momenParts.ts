@@ -4,18 +4,20 @@ import { variantColor, type VariantStage } from '../variants';
 /**
  * いったんもめん の 色と 布の 絵（MOMEN-1）。見本 6 版（共有フォルダ yokai-countries/momen/v6。オーナー OK 2026-12-28）の 写し。
  * 絵は もようなし（しわ・ふちの かげ・ほつれ）で、顔は 布の うら（立ち上がると 前を 向く）に じかに かく。
- * PR1 は 夜の 色だけ（昼は PR2 で パレットと 顔を 足す）。
  */
 type Pal = Readonly<Record<string, number>>;
 
 /** 夜: あい色の 布・黄色い つり目。W・T は 色ちがいで かわる（content/yokai/ittan_momen.ts の colors） */
 export const NIGHT: Pal = { W: 0xa9b5f8, w: 0x8f9df0, v: 0x6c7bd2, T: 0x3d4596, R: 0x7a5fb8, K: 0x1d2150, Y: 0xffd84a };
 
+/** 昼: 白い 布・まるい 黒い 目 */
+export const DAY: Pal = { W: 0xfdf9ef, w: 0xe9e5dd, v: 0xcbc8c5, T: 0xd1ccc6, K: 0x383236, R: 0xe1aeb2 };
+
 /** 布の 絵の ます目（はば・前の はし → しっぽ） */
 const TW = 28;
 const PXH = 88;
 
-export type FaceName = 'night' | 'bite' | 'dizzy';
+export type FaceName = 'day' | 'night' | 'bite' | 'dizzy';
 
 /** 布の こい 所を、色ちがいの 色に 合わせて ずらす */
 function shift(c: number, from: number, to: number): number {
@@ -40,6 +42,15 @@ const flip = (q: readonly string[]): string[] => q.map((z) => [...z].reverse().j
 type Put = (q: readonly string[], x: number, y: number) => void;
 
 function drawFace(put: Put, face: FaceName): void {
+  if (face === 'day') {
+    const eye = [' KK ', 'KKKK', 'KKKK', ' KK '];
+    put(eye, 6, 9);
+    put(eye, 18, 9);
+    put(['K  K', ' KK '], 12, 15);
+    put(['RR'], 4, 15);
+    put(['RR'], 22, 15);
+    return;
+  }
   if (face === 'dizzy') {
     const eye = ['K  K', ' KK ', ' KK ', 'K  K'];
     put(eye, 6, 9);
@@ -126,9 +137,17 @@ function paint(face: FaceName | null, pal: Pal): THREE.DataTexture {
 
 const texCache = new Map<string, Record<VariantStage, THREE.DataTexture>>();
 /** 色の 段階 1〜3 の 絵（applyDollBrightness が 段階で 差しかえる）。同じ 絵は どの 体も 1 まいを 使いまわす */
-export function stageTextures(face: FaceName | null): Record<VariantStage, THREE.DataTexture> {
-  const key = String(face);
+export function stageTextures(face: FaceName | null, daylight = false): Record<VariantStage, THREE.DataTexture> {
+  const key = `${daylight}:${face}`;
   let set = texCache.get(key);
-  if (!set) texCache.set(key, (set = { 1: paint(face, stagePal(1)), 2: paint(face, stagePal(2)), 3: paint(face, stagePal(3)) }));
+  if (!set) {
+    if (daylight) {
+      const white = paint(face, DAY);
+      set = { 1: white, 2: white, 3: white };
+    } else {
+      set = { 1: paint(face, stagePal(1)), 2: paint(face, stagePal(2)), 3: paint(face, stagePal(3)) };
+    }
+    texCache.set(key, set);
+  }
   return set;
 }

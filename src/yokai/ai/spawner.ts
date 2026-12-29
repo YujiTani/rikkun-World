@@ -6,6 +6,7 @@ import type { Rng } from '../../world/gen/random';
 import { bodyInWall } from '../../world/wall';
 import { YOKAI_DRAW_ORDER, effectiveRow, pickYokaiKind, weightOf, type YokaiRow } from '../countryPick';
 import { Chochin } from '../models/chochin';
+import { IttanMomen } from '../models/ittan_momen';
 import { YOKAI_MODELS } from '../models/make';
 import { rollDayMomen, rollEverywhere } from '../everywhere';
 import type { StaggerBook } from '../stagger';
@@ -141,6 +142,7 @@ export class YokaiSpawner {
     const { f, group } = this.d;
     const model = YOKAI_MODELS[kind]();
     if (model instanceof Chochin) model.fireLayer = group;
+    if (model instanceof IttanMomen) model.setDaylight(this.d.time.phase() !== 'night');
     const hp = YOKAI_STATS[kind].hp;
     const st = yokaiStrength(kind);
     const e: Ent = {

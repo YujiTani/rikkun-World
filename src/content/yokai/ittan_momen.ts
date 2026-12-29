@@ -3,7 +3,7 @@ import type { YokaiDef } from './types';
 /**
  * いったんもめん（MOMEN-1 #513。高い 所を まわって、空から 突進してくる 長い 布）。値は ここ 1 か所（ルール #304）。
  * 仕様 docs/design/MOMEN-1.md §4。形は yokai/models/ittan_momen.ts（見本 6 版の 写し）。飛ぶ 動きの 数は yokai/ai/soarTuning.ts。
- * 国の表には 足さない（country.base 0）。どこの国でも の 表 yokai/everywhere.ts の bands から 出る。PR1 は 夜の 顔だけ。
+ * 国の表には 足さない（country.base 0）。どこの国でも の 表 yokai/everywhere.ts の bands から 出る。
  */
 export const ITTAN_MOMEN: YokaiDef = {
   name: 'いったんもめん',

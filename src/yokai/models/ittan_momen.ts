@@ -3,7 +3,7 @@ import { DEG, FOCUS_MAT, YokaiBase, type HitBox, type YokaiPoseInput } from '../
 import type { SoarPhase } from '../ai/entity';
 import { YOKAI_STATS } from '../stats';
 import { MomenCloth, type ClothPose } from './ittan_momenCloth';
-import { NIGHT, stageTextures, type FaceName } from './ittan_momenParts';
+import { DAY, NIGHT, stageTextures, type FaceName } from './ittan_momenParts';
 
 /**
  * いったんもめん（大きな 顔の ある 1 枚の 布と、ひらひらの 手 2 本）。見本 6 版の 形と 動き（曲がる 面は ittan_momenCloth.ts）。
@@ -45,9 +45,12 @@ export class IttanMomen extends YokaiBase {
   /** 頭の 印が ついて くる 所 */
   private readonly head = this.group(this.body);
   private readonly cloth = new MomenCloth();
-  private readonly underMat: THREE.MeshBasicMaterial;
-  private readonly faces: Record<FaceName, ReturnType<typeof stageTextures>>;
-  private faceName: FaceName = 'night';
+  private readonly topMat = this.clothMat(stageTextures(null));
+  private readonly underMat = this.clothMat(stageTextures('night'));
+  private readonly handBaseMat = new THREE.MeshBasicMaterial({ color: NIGHT.W, vertexColors: true });
+  private readonly handTipMat = new THREE.MeshBasicMaterial({ color: NIGHT.T, vertexColors: true });
+  private faceName: Exclude<FaceName, 'day'> = 'night';
+  private daylight = false;
 
   private phase: SoarPhase = 'idle';
   private phaseStep = 0;
@@ -66,17 +69,11 @@ export class IttanMomen extends YokaiBase {
 
   constructor() {
     super();
-    this.faces = { night: stageTextures('night'), bite: stageTextures('bite'), dizzy: stageTextures('dizzy') };
-    const top = stageTextures(null);
-    const topMat = this.clothMat(top);
-    this.underMat = this.clothMat(this.faces.night);
-    // 手は 1 色（面の かげは 頂点の 色）。色ちがいは applyDollBrightness が 色を 差しかえる
-    const solidMat = (color: number) => new THREE.MeshBasicMaterial({ color, vertexColors: true });
     for (const [geo, mat, color] of [
-      [this.cloth.top, topMat, NIGHT.W!],
+      [this.cloth.top, this.topMat, NIGHT.W!],
       [this.cloth.under, this.underMat, NIGHT.T!],
-      [this.cloth.handBase, solidMat(NIGHT.W!), NIGHT.W!],
-      [this.cloth.handTip, solidMat(NIGHT.T!), NIGHT.T!],
+      [this.cloth.handBase, this.handBaseMat, NIGHT.W!],
+      [this.cloth.handTip, this.handTipMat, NIGHT.T!],
     ] as const) {
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false; // 頂点を 書きかえるので
@@ -148,7 +145,7 @@ export class IttanMomen extends YokaiBase {
     this.body.position.y = ORIGIN_Y;
     const circling = phase === 'circle' || phase === 'rise';
     this.ring.bend = circling ? -TAIL_BEND * this.turn : 0;
-    let face: FaceName = 'night';
+    let face: Exclude<FaceName, 'day'> = 'night';
     if (phase === 'windup') {
       const q = smooth(u / 0.4);
       this.mix(this.ring, WRING, 1 - (1 - clamp01(u / 0.5)) ** 2);
@@ -194,12 +191,30 @@ export class IttanMomen extends YokaiBase {
     if (this.focused()) this.cloth.writeHull(this.hullWidth);
   }
 
-  private setFace(name: FaceName): void {
+  /** 夜以外は 白い布と まるい目。色の 変化が あれば 呼び出し側で 明るさを かけなおす */
+  setDaylight(daylight: boolean): boolean {
+    if (daylight === this.daylight) return false;
+    this.daylight = daylight;
+    this.setClothMap(this.topMat, null);
+    this.setClothMap(this.underMat, this.faceName);
+    const pal = daylight ? DAY : NIGHT;
+    this.handBaseMat.color.setHex(pal.W!);
+    this.handTipMat.color.setHex(pal.T!);
+    delete this.handBaseMat.userData.base;
+    delete this.handTipMat.userData.base;
+    return true;
+  }
+
+  private setFace(name: Exclude<FaceName, 'day'>): void {
     if (name === this.faceName) return;
     this.faceName = name;
-    const maps = this.faces[name];
-    this.underMat.userData.stageMaps = maps;
-    this.underMat.map = maps[this.stage];
+    if (!this.daylight) this.setClothMap(this.underMat, name);
+  }
+
+  private setClothMap(mat: THREE.MeshBasicMaterial, face: Exclude<FaceName, 'day'> | null): void {
+    const maps = stageTextures(this.daylight && face ? 'day' : face, this.daylight);
+    mat.userData.stageMaps = maps;
+    mat.map = maps[this.stage];
   }
 
   protected poseDie(k: number): void {
