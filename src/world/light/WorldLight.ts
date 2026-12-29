@@ -175,8 +175,8 @@ export class WorldLight implements LightField {
     return this.yakata.length > 0 && boxAt(this.yakata, x, y, z) ? YAKATA_LIGHT.dim.foe : 0;
   }
 
-  /** 妖怪が出てよい暗い所か（空の光 7 以下で、たいまつの 8 マス以内ではない） */
-  isDarkForSpawn(x: number, y: number, z: number): boolean {
+  /** 妖怪が出てよい所か。ignoreSky でも、たいまつと ちょうちんの 明かりは 見る。 */
+  isDarkForSpawn(x: number, y: number, z: number, ignoreSky = false): boolean {
     // ちょうちん: 立方体の はんい（水平も 上下も）の中は 光とは かんけいなく 湧かない（ITEM-FX-1）
     if (this.lanterns.size > 0) {
       const R = GADGET_TUNING.lantern.noSpawnRadius;
@@ -185,7 +185,7 @@ export class WorldLight implements LightField {
       const fz = Math.floor(z);
       for (const l of this.lanterns.values()) if (Math.abs(fx - l.x) <= R && Math.abs(fy - l.y) <= R && Math.abs(fz - l.z) <= R) return false;
     }
-    return isDarkForSpawn(this.skyLight(x, y, z), this.darkness.value, this.blockLight(x, y, z));
+    return isDarkForSpawn(ignoreSky ? 0 : this.skyLight(x, y, z), this.darkness.value, this.blockLight(x, y, z));
   }
 
   /** メッシュ用の読み出し（世界の中の整数の座標だけ） */

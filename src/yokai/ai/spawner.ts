@@ -7,7 +7,7 @@ import { bodyInWall } from '../../world/wall';
 import { YOKAI_DRAW_ORDER, effectiveRow, pickYokaiKind, weightOf, type YokaiRow } from '../countryPick';
 import { Chochin } from '../models/chochin';
 import { YOKAI_MODELS } from '../models/make';
-import { rollEverywhere } from '../everywhere';
+import { rollDayMomen, rollEverywhere } from '../everywhere';
 import type { StaggerBook } from '../stagger';
 import { YOKAI_STATS, yokaiStrength } from '../stats';
 import { KIND_TRAITS } from '../traits';
@@ -41,6 +41,8 @@ interface SpawnerDeps {
   rng: Rng;
   /** どこの国でも の くじ（yokai/everywhere.ts）の 乱数。出現の 列（rng）を ずらさないように べつに 持つ */
   lotRng: Rng;
+  /** 夜や ほかの 妖怪の くじの 順番を ずらさない 昼の 一反木綿の 乱数 */
+  dayMomenRng: Rng;
   /** YUKI-1: 雪の 出方・ゆきおんなの 場所の 乱数（ほかの 列を ずらさない） */
   yukiRng: Rng;
   pairs: { link: (jijii: Ent, onna: Ent) => void };
@@ -311,8 +313,10 @@ export class YokaiSpawner {
   }
 
   private trySpawn(c: { x: number; y: number; z: number }, aroundP2 = false): void {
-    const { world, time, config, opts, rng, lotRng, events } = this.d;
-    const night = time.phase() === 'night';
+    const { world, time, config, opts, rng, lotRng } = this.d;
+    const phase = time.phase();
+    const night = phase === 'night';
+    const dayMomen = phase === 'day' && !this.isUnder(c) && rollDayMomen(config.yokaiWeights, this.d.dayMomenRng);
     const minD = Math.max(config.yokaiSpawnMinDist, config.yokaiSpawnNearExclude);
     const maxD = Math.max(minD, config.yokaiSpawnMaxDist);
     // 出る 高さ: 床の 足の 高さが プレイヤーの 足 ±yokaiSpawnHeight の 中（地上も 地下も 同じ。MINE-1A §4.3）
@@ -343,6 +347,13 @@ export class YokaiSpawner {
       }
       if (floors.length === 0) continue;
       const top = floors[Math.floor(rng() * floors.length)]!;
+      if (dayMomen && !opts.noSpawnAt?.(ix, top, iz) && (opts.light?.isDarkForSpawn(x, top, z, true) ?? true)) {
+        const y = this.skyAt('ittan_momen', x, z, top, c.y);
+        if (!Number.isNaN(y)) {
+          this.spawnNatural('ittan_momen', x, y, z);
+          return;
+        }
+      }
       // COUNTRY-1 §3.3: 場所 → 国 → 種類。種類は その場所の 国の行で えらぶ（だめなら この ためしは しっぱい）
       const limitedFull = this.countLimited() >= config.nurikabeMax;
       const kind = pickYokaiKind(this.rowAt(x, z).row, config.yokaiWeights, limitedFull, rng());
@@ -377,18 +388,25 @@ export class YokaiSpawner {
           }
         }
       } else if (other) {
-        const otherFeet = KIND_TRAITS[other].soars ? this.skyAt(other, x, z, top, c.y, night) : this.standAt(other, x, z, top, night);
+        const otherFeet = KIND_TRAITS[other].soars
+          ? (night ? this.skyAt(other, x, z, top, c.y) : NaN)
+          : this.standAt(other, x, z, top, night);
         if (!Number.isNaN(otherFeet)) {
           out = other;
           feet = otherFeet;
         }
       }
-      const e = this.create(out, x, feet, z, rng() * Math.PI * 2, BY_AUTO);
-      events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind: out, position: { x, y: feet, z } });
-      if (mate) this.spawnMate(e, mate);
-      else this.d.placement.decidePlace(e, null);
+      this.spawnNatural(out, x, feet, z, mate);
       return;
     }
+  }
+
+  private spawnNatural(kind: YokaiKind, x: number, y: number, z: number, mate: Vec3 | null = null): void {
+    const { rng, events, placement } = this.d;
+    const e = this.create(kind, x, y, z, rng() * Math.PI * 2, BY_AUTO);
+    events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind, position: { x, y, z } });
+    if (mate) this.spawnMate(e, mate);
+    else placement.decidePlace(e, null);
   }
 
   /** YUKI-1: 雪じじいの あとに ゆきおんなを 出して つなぐ。二つ名は 別々に（雪じじいが 先）・場所の 倍率は 同じ */
@@ -421,15 +439,15 @@ export class YokaiSpawner {
 
   /**
    * MOMEN-1 §4.2: 空を 飛ぶ 妖怪が (x, z) の 上に 出られるなら その 高さ（床 ＋ 4 と プレイヤーの 足 ＋ 12 の 高い方）、だめなら NaN。
-   * よる・空が 見える・ほかに いない（世界に 1 体）・体が 入る、の ときだけ
+   * 空が 見える・ほかに いない（世界に 1 体）・体が 入る、の ときだけ
    */
-  private skyAt(kind: YokaiKind, x: number, z: number, top: number, playerY: number, night: boolean): number {
+  private skyAt(kind: YokaiKind, x: number, z: number, top: number, playerY: number): number {
     const { world, f } = this.d;
-    if (!night) return NaN;
     for (const e of f.ents) if (KIND_TRAITS[e.kind].soars && e.state !== 'dying' && e.state !== 'leaving') return NaN;
     const ai = KIND_AI[kind];
     if (isRoofed(world, x, top, z, ai.height)) return NaN;
     const y = Math.max(top + SOAR_TUNING.minGroundGap, playerY + SOAR_TUNING.circleHeight);
+    if (y + ai.height > world.size.y) return NaN;
     const r = ai.radius;
     return boxFreeAt(world, x - r, y, z - r, x + r, y + ai.height, z + r) ? y : NaN;
   }
