@@ -252,9 +252,15 @@ test.describe('WEAPON-7 PR2 風神剣 真空波（AC23）', () => {
   });
 });
 
+async function singleThrustWorld(page: Page): Promise<number> {
+  const floorY = await legendWorld(page, FUJIN);
+  await toStance(page, 'chudan');
+  return floorY;
+}
+
 test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
   test('AC24: 前 2 と 前 4 の からかさ → 両方に waveHit damage 1.8・1 体 1 回（刀の 射程 2.2 の 外の 4 も）', async ({ page }) => {
-    await legendWorld(page, FUJIN);
+    await singleThrustWorld(page);
     const near = await spawnAhead(page, 'karakasa', 2, { hp: 99 });
     const far = await spawnAhead(page, 'karakasa', 4, { hp: 99 });
     await markLegend(page);
@@ -272,7 +278,7 @@ test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
   });
 
   test('AC24: 固い ブロックに ふれたら 消える（waveEnd block）・ブロックは のこる・うしろの 妖怪には 当たらない', async ({ page }) => {
-    const floorY = await legendWorld(page, FUJIN);
+    const floorY = await singleThrustWorld(page);
     await fillAhead(page, floorY, 18, 'stone'); // 体の 前 1.5 の 所に 面
     const far = await spawnAhead(page, 'karakasa', 4, { hp: 99 });
     await markLegend(page);
@@ -288,7 +294,7 @@ test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
   });
 
   test('AC24: はっぱでも 消える', async ({ page }) => {
-    const floorY = await legendWorld(page, FUJIN);
+    const floorY = await singleThrustWorld(page);
     await fillAhead(page, floorY, 18, 'leaves');
     await markLegend(page);
     const rec = await swing(page, 60);
@@ -297,7 +303,7 @@ test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
 
   for (const through of ['flower_y', 'torch', 'water'] as const) {
     test(`AC24: ${through} は とおりぬける（うしろの 前 4 の 妖怪に 当たる・waveEnd は range）`, async ({ page }) => {
-      const floorY = await legendWorld(page, FUJIN);
+      const floorY = await singleThrustWorld(page);
       await fillAhead(page, floorY, 18, through);
       const far = await spawnAhead(page, 'karakasa', 4, { hp: 99 });
       await markLegend(page);
@@ -308,7 +314,7 @@ test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
   }
 
   test('AC24: 波だけが 当たった（刀は 空ぶり）とき たいきゅうは へらない。刀が 当たると 1 へる（波は 0）', async ({ page }) => {
-    const floorY = await legendWorld(page, FUJIN);
+    const floorY = await singleThrustWorld(page);
     await spawnAhead(page, 'karakasa', 4, { hp: 99 });
     await markLegend(page);
     const rec = await swing(page, 80);
@@ -325,7 +331,7 @@ test.describe('WEAPON-7 PR2 風神剣 真空波の 当たり（AC24）', () => {
 
 test.describe('WEAPON-7 PR2 風神剣 通し（AC25）', () => {
   test('AC25: つきを 3 回 → waveStart 3 回・前 4 の からかさが 1.8 × 3 = 5.4 へる・windWave の 音', async ({ page }) => {
-    await legendWorld(page, FUJIN);
+    await singleThrustWorld(page);
     const far = await spawnAhead(page, 'karakasa', 4, { hp: 99 });
     await markLegend(page);
     const all: WStep[] = [];

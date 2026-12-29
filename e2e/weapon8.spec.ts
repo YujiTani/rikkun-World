@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { holdItems, spawnAhead, type Vec3 } from './helpers/blade';
+import { holdItems, spawnAhead, toStance, type Vec3 } from './helpers/blade';
 import { FUJIN, RAIJIN, aimGroundAhead, legendWorld, markLegend } from './helpers/legend';
 import {
   baseStats,
@@ -89,6 +89,7 @@ test.describe('WEAPON-8 AC14 通し（短く 押す・持ちかえ）', () => {
     await legendWorld(page, FUJIN);
     await expectW8Hook(page);
     await holdItems(page, [{ item: FUJIN }, { item: 'katana' }], 0);
+    await toStance(page, 'chudan');
     const far = await spawnAhead(page, 'karakasa', 4, { hp: 99 });
     await markLegend(page);
     const rec = await chargeRun8(page, 5, 70);
@@ -179,7 +180,11 @@ test.describe('WEAPON-8 AC16 性能', () => {
     );
     const eight = launch.findIndex((s) => s.waves.filter((w) => w.kind === 'wave').length >= 8);
     expect(eight, '真空波が 8 つ 同時に 飛んだ').toBeGreaterThanOrEqual(0);
-    await settle8(page, 12); // 振りおわり（まだ 8 つ とんでいる）
+    await page.evaluate(() => {
+      const h = window.__rikkun as any;
+      for (let i = 0; h.blade.state().phase !== 'idle' && i < 150; i++) h.step(1);
+    });
+    expect(await page.evaluate(() => (window.__rikkun as any).blade.state().phase), '3 連撃の 振りおわり').toBe('idle');
     const withEight = await rec8(page, 1, undefined, true);
     expect(withEight[0]!.waves.filter((w) => w.kind === 'wave').length, '8 つ とんでいる').toBe(8);
 

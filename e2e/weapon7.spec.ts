@@ -388,7 +388,11 @@ test.describe('WEAPON-7 PR1 通し', () => {
   async function pickUp(page: Page): Promise<number> {
     return page.evaluate(() => {
       const h = window.__rikkun as any;
+      // 3 連撃の 踏みこみで、袋の 待ち時間が 終わると その場で ひろう ことも ある。
+      const count = h.inventory.count('raijin_ken') as number;
+      if (count > 0) return count;
       const bag = h.combat.bags().find((b: any) => b.slots.some((s: any) => s.item === 'raijin_ken'));
+      if (!bag) throw new Error('雷神剣の 袋が 見つからない');
       h.player.set({ position: { x: bag.position.x, y: bag.position.y, z: bag.position.z }, velocity: { x: 0, y: 0, z: 0 } });
       let n = 0;
       while (h.inventory.count('raijin_ken') === 0 && n < 400) {

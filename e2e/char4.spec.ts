@@ -207,6 +207,7 @@ test.describe('CHAR-4 通し', () => {
     await expectTrailHook(page);
     await holdItems(page, [{ item: 'katana' }]);
     await waitReady(page, KATANA_SET);
+    await toStance(page, 'chudan');
     const k = await bladeScale(page);
     const rec = await fire(page, 20);
     expect(rec[0]!.tech).toBe('thrust');
@@ -356,6 +357,7 @@ test.describe('CHAR-4 通し', () => {
     await expectTrailHook(page);
     await holdItems(page, [{ item: 'katana' }]);
     await waitReady(page, KATANA_SET);
+    await toStance(page, 'chudan');
     const rec = await page.evaluate(() => {
       const h = window.__rikkun! as any;
       const out: { f: number; visible: boolean; objects: number; points: number }[] = [];

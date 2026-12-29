@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { installAimHelpers } from './helpers/aim';
-import { KATANA_SET, holdItems, openBladeWorld, stage, waitReady } from './helpers/blade';
+import { KATANA_SET, holdItems, openBladeWorld, stage, toStance, waitReady } from './helpers/blade';
 import { RAIJIN } from './helpers/legend';
 
 /**
@@ -225,6 +225,7 @@ test.describe('YUKI-1 ゆきじじいの 氷の 壁', () => {
     // 刀の 1 振りは 1 回。うしろの ゆきじじいは へらない
     await holdItems(page, [{ item: 'katana' }]);
     await waitReady(page, KATANA_SET); // 絵の 読みこみは 壁を 出す 前に（壁は 時間で とける）
+    await toStance(page, 'chudan');
     await missSwing();
     await page.evaluate(() => (window.__rikkun as any).step(800)); // 前の 壁が とける
     id = await page.evaluate((at) => {
