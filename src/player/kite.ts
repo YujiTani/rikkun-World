@@ -4,7 +4,7 @@ import { GADGET_ID, GADGET_TUNING } from '../content/items/gadgetTuning';
 /**
  * たこ（ITEM-FX-1 AC8〜AC10）。持って右クリックで、糸つきで プレイヤーの上空へ のぼり、ゆらゆら 揺れる。
  * もう一度 右クリックか、たこ以外を 持つと 戻る（消える。たこ アイテムは なくならない）。
- * 当たり判定なし・妖怪にも ダメージにも さわらない（見た目だけ）。数は GADGET_TUNING.kite。
+ * 凧 自体に 当たり判定は ない。一反木綿を 呼ぶ 待ち時間は duo/p2Gadgets.ts が 見る。
  */
 export class KiteSystem {
   /** 当たり判定なし */

@@ -14,6 +14,7 @@ import { KIND_TRAITS } from '../traits';
 import { boxFreeAt, syncTransform } from './body';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DEG, type Ent, type YokaiField } from './entity';
+import { yawToward } from './geometry';
 import { nearestWho } from './target';
 import type { YokaiEvents } from './events';
 import type { SpawnOptions, YokaiManagerOptions } from './managerTypes';
@@ -66,8 +67,8 @@ interface SpawnHow {
 }
 const BY_HAND: SpawnHow = { appear: false, auto: false };
 const BY_AUTO: SpawnHow = { appear: true, auto: true };
-/** やかたの 二つ名（MINE-1F）: ふくらんで 出てくる が 自動では ない */
-const FREE: SpawnHow = { appear: true, auto: false };
+/** やかたの 二つ名・たこ: ふくらんで 出てくる が 自然出現では ない */
+const BY_EVENT: SpawnHow = { appear: true, auto: false };
 
 /**
  * 出現と片づけの係: 妖怪を作る、自動で出す（場所・国・種類のくじ）、遠すぎる妖怪を消す、あさに帰らせる。
@@ -85,7 +86,7 @@ export class YokaiSpawner {
   spawnByHand(kind: YokaiKind, x: number, y: number, z: number, opts: SpawnOptions): number {
     const { events } = this.d;
     const free = opts.free === true;
-    const e = this.create(kind, x, y, z, (opts.yawDeg ?? 0) * DEG, free ? FREE : BY_HAND);
+    const e = this.create(kind, x, y, z, (opts.yawDeg ?? 0) * DEG, free ? BY_EVENT : BY_HAND);
     e.ai = opts.ai ?? true;
     if (free) {
       // やかたの 二つ名: 0.5 秒で あらわれ〔state appear〕、graceSteps の 間は 攻撃しない
@@ -96,6 +97,42 @@ export class YokaiSpawner {
     // テスト用の出し方は 決まった数にする（m を省くと 1・title を省くと なし）。出た場所で決めるのは 自動の出現だけ
     this.d.placement.decidePlace(e, opts.title ?? 'none', opts.m === 'auto' ? undefined : (opts.m ?? 1), free);
     return e.id;
+  }
+
+  /** たこからの 出現は くじ・時刻・自然出現の 上限を 見ない。空間が なければ 呼び出し側で 待つ。 */
+  spawnFromKite(center: Vec3, yawDeg: number): boolean {
+    const kind = 'ittan_momen';
+    const at = this.kiteSpawnSpot(center, yawDeg * DEG);
+    if (!at) return false;
+    const { events, placement } = this.d;
+    const e = this.create(kind, at.x, at.y, at.z, yawToward(center.x - at.x, center.z - at.z), BY_EVENT);
+    e.summonedByKite = true;
+    events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind, position: at });
+    placement.decidePlace(e, 'none');
+    return true;
+  }
+
+  private kiteSpawnSpot(center: Vec3, yaw: number): Vec3 | null {
+    const { world, f } = this.d;
+    const { radius: r, height } = KIND_AI.ittan_momen;
+    // まず プレイヤーの 前の 上空。屋根や 崖が あれば 横・近く・低い 所も さがす。
+    for (const rise of [SOAR_TUNING.circleHeight, 6, 3, 1]) {
+      const y = Math.floor(center.y) + rise;
+      if (y < 0 || y + height > world.size.y) continue;
+      for (const distance of [8, 4, 2]) {
+        for (const turn of [0, 45, -45, 90, -90, 135, -135, 180]) {
+          const angle = yaw + turn * DEG;
+          const x = Math.floor(center.x + Math.sin(angle) * distance) + 0.5;
+          const z = Math.floor(center.z - Math.cos(angle) * distance) + 0.5;
+          if (!bodyInWall(x, z, r) || !world.isLoaded(Math.floor(x), Math.floor(z))) continue;
+          if (isDeepWater(world.getBlock(Math.floor(x), y, Math.floor(z)))) continue;
+          if (!boxFreeAt(world, x - r, y, z - r, x + r, y + height, z + r)) continue;
+          if (f.ents.some((e) => !e.remove && Math.abs(e.y - y) < height && Math.hypot(e.x - x, e.z - z) < e.dims.radius + r)) continue;
+          return { x, y, z };
+        }
+      }
+    }
+    return null;
   }
 
   private create(kind: YokaiKind, x: number, y: number, z: number, yaw: number, how: SpawnHow, rng: Rng = this.d.rng): Ent {
@@ -453,7 +490,7 @@ export class YokaiSpawner {
     const { world, time, f, config, rng, stag } = this.d;
     if (time.phase() !== 'dawn') return;
     for (const e of f.ents) {
-      if (KIND_TRAITS[e.kind].swims || e.free) continue; // 水の 中の 妖怪は ひるも いる（あさに 帰らない）。やかたの 二つ名も 去らない（MINE-1F）
+      if (KIND_TRAITS[e.kind].swims || e.free || e.summonedByKite) continue; // 水の 中の 妖怪は ひるも いる（あさに 帰らない）。やかたの 二つ名も 去らない（MINE-1F）
       if (e.leaveAt < 0 && e.state !== 'dying' && e.state !== 'leaving') {
         if (isRoofed(world, e.x, e.y, e.z, e.dims.height)) {
           e.leaveAt = -2; // 屋根の下の妖怪は残ってよい

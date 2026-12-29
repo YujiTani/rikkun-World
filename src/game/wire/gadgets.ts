@@ -1,7 +1,7 @@
 // 小物（ITEM-FX-1・#342）のつなぎ: ふとんで ねる・たこ・わらじ。戦闘（wireFighters）の中で 1 回だけ作る。
 // COOP-1 5e: 1P の たこ・わらじ・ふとんの 窓口・入力止め・起こす 入力は 2P と 同じ 部品（duo/p2Gadgets.ts）を 通す。ふとんは 世界で 1 つ（1P も 2P も 同じ SleepSystem）。
 import type { ActionState } from '../../input/actions';
-import type { ItemId } from '../../contracts';
+import type { ItemId, Vec3 } from '../../contracts';
 import { blockInputWhileSleeping, createP2Gadgets, createSleepPort, createWaitWake, kiteInfo } from '../../duo/p2Gadgets';
 import { KiteView } from '../../fx/kiteView';
 import { SleepSystem, type SleepUse, type SleepWho } from '../../time/sleep';
@@ -13,6 +13,7 @@ interface GadgetDeps {
   scene: import('three').Object3D;
   time: TimeOfDayImpl;
   tick: () => number;
+  summonMomen: (position: Vec3, yawDeg: number) => boolean;
   held: () => ItemId | null;
   controller: { state: { position: { x: number; y: number; z: number }; yawDeg: number }; settings: { jumpHeight: number }; setJumpHeight(h: number | null): void };
   armor: { equipped(slot: 'legs'): ItemId | null };
@@ -37,7 +38,7 @@ export function wireGadgets(d: GadgetDeps) {
   const sleep = new SleepSystem(d.time, { ready: d.ready, ...(d.onSleepStart ? { onStart: d.onSleepStart } : {}) });
   const ui = new GadgetUi(d.hud);
   const kiteView = new KiteView(d.scene);
-  const g = createP2Gadgets({ body: d.controller, held: d.held, legs: () => d.armor.equipped('legs'), tick: d.tick, view: kiteView });
+  const g = createP2Gadgets({ body: d.controller, held: d.held, legs: () => d.armor.equipped('legs'), tick: d.tick, summonMomen: d.summonMomen, view: kiteView });
   const kite = g.kite;
   // ねている 間は 動けない・クリックも きかない（入力を 止める）。待ち中は 止めない
   blockInputWhileSleeping(d.lock, sleep);

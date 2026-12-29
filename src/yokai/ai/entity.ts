@@ -221,6 +221,8 @@ export interface Ent {
   soar: SoarState | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
   auto: boolean;
+  /** たこで 呼んだ 一反木綿は 夜明けでも すぐには 帰らない */
+  summonedByKite?: true;
   /** MINE-1A §4.3: 出た とき、または 最後に プレイヤーを 見つけて いた ステップ（YokaiField.steps）。ここから yokaiForgetSteps たつと 去る */
   foundAt: number;
   /** COOP-1: ねらっている 相手（1 = 1P・2 = 2P。ステップの はじめに 近い方から 決める） */

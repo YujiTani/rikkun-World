@@ -307,6 +307,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       detachSeat: deps.detachSeat2,
       scene: game.scene,
       tick: () => game.tick,
+      summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg) ?? false,
       ctl,
       actions: c.actions,
       combat,

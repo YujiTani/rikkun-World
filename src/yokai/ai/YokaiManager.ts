@@ -422,6 +422,11 @@ export class YokaiManager implements YokaiWorld {
     return this.presenter.markAnchor(id);
   }
 
+  /** たこを 使った 人の そばに、時刻に かかわらず 一反木綿を 出す */
+  spawnFromKite(position: Vec3, yawDeg: number): boolean {
+    return this.spawner.spawnFromKite(position, yawDeg);
+  }
+
   // ---------------------------------------------------------------- テストの窓口用
 
   /** 前に呼んでから起きた出来事（呼ぶと空になる）。画面側の列とは別 */

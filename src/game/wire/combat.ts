@@ -266,6 +266,7 @@ export function wireFighters(deps: WiredWeapons) {
     scene: game.scene,
     time,
     tick: () => game.tick,
+    summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg) ?? false,
     held: () => inventory.held()?.item ?? null,
     controller,
     armor,
