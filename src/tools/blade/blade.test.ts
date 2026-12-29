@@ -97,6 +97,7 @@ function rig(item: ItemId = 'katana') {
     blade.update(ctx(o));
   };
   step(); // 刀を えらんだ（中段）
+  blade.setStance('chudan');
   return {
     blade, yokai, settings, hits, lunges, step,
     setItem: (i: ItemId | null) => (cur = i),

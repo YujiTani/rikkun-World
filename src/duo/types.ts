@@ -1,4 +1,4 @@
-import type { FarmAim, FarmHintKind, ItemId } from '../contracts';
+import type { BladeState, FarmAim, FarmHintKind, ItemId } from '../contracts';
 import type { ArmorSnapshot } from '../craft/ArmorSystem';
 /**
  * COOP-1（docs/design/COOP-1.md）の 型の 約束。作業 1〜2 で 使う 型を ここに 1 か所で 置く。
@@ -78,6 +78,8 @@ export interface DuoViewportsHook {
  */
 /** 作業 3a（#416。§12.0）: 2P の あそびの 口。aimAt・give・hurt は `?duo=dev` の ときだけ 効く */
 export interface DuoPlayHook {
+  /** 参加中の 2P の 刀の 状態（テスト用） */
+  blade2(): BladeState | null;
   aimAt(who: 1 | 2, cell: DuoVec3): void;
   target(who: 1 | 2): { block: DuoVec3; place: DuoVec3; id: string } | null;
   frame(who: 1 | 2): { visible: boolean; color: string };

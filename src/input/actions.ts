@@ -34,7 +34,7 @@ export const ACTIONS = [
   'closeMenu', // もちもの画面を とじる（Esc）
   'drop', // 手に持っているものを 1 こ すてる（Q。M6）
   'dropStack', // そのマスの ぜんぶ をすてる（Shift＋Q。M6）
-  'stanceNext', // 刀の かまえを かえる（R。WEAPON-2）
+  'stanceNext', // かまえの 手動テスト用（R）
   'openLog', // できごと を ひらく・とじる（L。CRAFT-2）
   'pagePrev', // 本の ◀（←。BOOK-1。遊びの moveLeft にも なる）
   'pageNext', // 本の ▶（→。BOOK-1。遊びの moveRight にも なる）

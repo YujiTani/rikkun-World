@@ -70,7 +70,6 @@ export const CONTROL_ROWS: readonly ControlRow[] = [
   { category: 'メニュー', label: 'まとめて すてる', action: 'dropStack', rebind: true },
   { category: 'メニュー', label: 'メニューで きめる', action: null, rebind: false, fixedPad: `したの ${TEXT.faceBottom}`, keysExtra: 'Enter' },
   { category: 'メニュー', label: 'メニューで もどる', action: null, rebind: false, fixedPad: `みぎの ${TEXT.faceRight}`, keysExtra: 'Esc' },
-  { category: 'メニュー', label: 'かまえ', action: 'stanceNext', rebind: false, fixedPad: 'なし' },
 ];
 
 export function labelOfAction(action: Action): string {

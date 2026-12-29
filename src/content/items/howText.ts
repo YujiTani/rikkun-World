@@ -7,7 +7,7 @@ import type { InfoRow } from '../../craft/info/table';
 export const CRAFT_E = 'E の つくる で つかう';
 export const PICK_HOW = 'えらんで、ブロック に むけて ひだりクリック を おしつづける';
 export const BLADE_HOW = 'えらんで、ようかい に むけて ひだりクリック';
-export const KATANA_HOW = `${BLADE_HOW}。R で かまえ を かえると わざ が かわる`;
+export const KATANA_HOW = `${BLADE_HOW}。1 かい おすと 3 だん わざ`;
 export const BOW_HOW = 'えらんで ひだりクリック を おしつづけて ながく ひく。はなすと とぶ';
 /** 置けるブロックの 「どう つかう」（content/items/blocks.ts） */
 export const PLACE_HOW = 'てに もって みぎクリック で おく';

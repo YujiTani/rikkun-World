@@ -43,12 +43,14 @@ export function isBladeItem(item: ItemId | null | undefined): boolean {
 const PICTURE_PHASES = TECH_PHASES;
 
 const TECH_OF_STANCE: Record<BladeStance, BladeTech> = { chudan: 'thrust', jodan: 'kesa', gedan: 'kiriage' };
+const THREE_HIT_ORDER: readonly BladeTech[] = ['thrust', 'kiriage', 'kesa'];
 const NEXT_STANCE: Record<BladeStance, BladeStance> = { chudan: 'jodan', jodan: 'gedan', gedan: 'chudan' };
 
 /** 刀のしくみ（WEAPON-2 §2.1・§4.2・§4.3）。1 ステップ 1 回 `update` を呼ぶ */
 export function createBladeSystem(deps: BladeDeps): BladeSystem {
   const S = deps.settings;
   let item: ItemId | null = null;
+  let manualStance = false;
   let stance: BladeStance = 'chudan';
   let tech: BladeTech | null = null;
   let phase: BladeState['phase'] = 'idle';
@@ -91,14 +93,15 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
     return curLen.startup + curLen.active + curLen.recovery;
   }
 
-  /** この 刀は 3 段攻撃の 刀か */
-  function isComboItem(): boolean {
-    return !!item && S.bladeCombo.items.includes(item);
+  function comboOrder(): readonly BladeTech[] {
+    if (!item) return [];
+    if (!manualStance) return THREE_HIT_ORDER;
+    return S.bladeCombo.items.includes(item) ? S.bladeCombo.order[stance] : [];
   }
 
   /** いまの 段から 次の 段へ つなげるか（1・2 段目で、かまえの 順に 次が ある） */
   function chainable(): boolean {
-    return phase !== 'idle' && phase !== 'switch' && !!tech && isComboItem() && stage < 3 && S.bladeCombo.order[stance][stage] !== undefined;
+    return phase !== 'idle' && phase !== 'switch' && !!tech && stage < 3 && comboOrder()[stage] !== undefined;
   }
 
   /** キャンセルできる F（C） */
@@ -145,10 +148,10 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
   }
 
   function startTech(ctx: BladeStepContext, st: BladeStep = 1): void {
-    const combo = isComboItem();
-    tech = (combo ? S.bladeCombo.order[stance][st - 1] : undefined) ?? TECH_OF_STANCE[stance];
+    const order = comboOrder();
+    tech = order[st - 1] ?? TECH_OF_STANCE[stance];
     stage = st;
-    queued = false;
+    queued = !manualStance && order[st] !== undefined;
     buffered = null;
     const base = S.bladeTech[tech];
     curLen = st > 1 ? { startup: S.bladeCombo.stepStartup[tech], active: base.active, recovery: base.recovery } : { ...base };
@@ -348,9 +351,9 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
   return {
     state(): BladeState {
       let combo: BladeState['combo'] = null;
-      if (tech && phase !== 'idle' && phase !== 'switch' && isComboItem()) {
+      if (tech && phase !== 'idle' && phase !== 'switch' && comboOrder().length > 0) {
         combo = chainable()
-          ? { step: stage, queued, open: frame > curLen.startup && frame <= totalOf(tech), cancelAt: cancelAt() }
+          ? { step: stage, queued, open: manualStance && frame > curLen.startup && frame <= totalOf(tech), cancelAt: cancelAt() }
           : { step: stage, queued: false, open: false, cancelAt: null };
       }
       const lengths = tech && phase !== 'idle' && phase !== 'switch' ? curLen : null;
@@ -360,6 +363,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       return { item, stance, tech, phase, frame, buffered, switchFrom, move: move ? { ...move, origin: { ...move.origin } } : gmove, lengths, combo };
     },
     setStance(s: BladeStance): void {
+      manualStance = true;
       stance = s;
       if (phase === 'switch') {
         phase = 'idle';
@@ -421,18 +425,18 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       // 先行入力
       if (phase !== 'idle') {
         if (frame >= windowStart()) {
-          if (ctx.stancePressed) buffered = 'stance';
-          if (ctx.techPressed) buffered = 'tech';
+          if (manualStance && ctx.stancePressed) buffered = 'stance';
+          if (ctx.techPressed && (manualStance || !queued)) buffered = 'tech';
         }
         // WEAPON-6: つなぎの窓（当たりの はじめ〜わざの おわり）。おぼえて、C か 押した F ＋ 1 の おそい方で 次の段
-        if (ctx.techPressed && chainable() && frame > curLen.startup) queued = true;
+        if (manualStance && ctx.techPressed && chainable() && frame > curLen.startup) queued = true;
         if (phase === 'active' || phase === 'startup' || phase === 'recovery') processFrame(ctx);
         return;
       }
 
       // idle: 出す
       let next: 'tech' | 'stance' | null = buffered;
-      if (ctx.stancePressed) next = 'stance';
+      if (manualStance && ctx.stancePressed) next = 'stance';
       if (ctx.techPressed) next = 'tech';
       if (!next && ctx.techHeld) next = 'tech';
       buffered = null;
@@ -465,17 +469,17 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       const f = frame + 1;
       if (f > currentTotal()) return { busy: false, accepts: false };
       // WEAPON-6: つなぎの窓では パリィも 押せる。始まるのは C か 押した F ＋ 1 の おそい方
-      if (chainable() && f > curLen.startup) return { busy: parryPress || f < cancelAt(), accepts: true };
+      if (chainable() && f > curLen.startup) return { busy: parryPress || f < cancelAt(), accepts: manualStance || parryPress };
       return { busy: true, accepts: f >= windowStart() };
     },
     yieldToParry(): void {
       if (phase !== 'idle' && phase !== 'switch') resetIdle();
     },
-    nextStart(): { tech: BladeTech; step: BladeStep } {
-      const combo = isComboItem();
+    nextStart(held = item): { tech: BladeTech; step: BladeStep } {
+      if (held !== item) return { tech: 'thrust', step: 1 };
       let st: BladeStep = 1;
-      if (chainable() && (queued || (frame < totalOf(tech!) && frame + 1 > curLen.startup))) st = (stage + 1) as BladeStep;
-      const t = (combo ? S.bladeCombo.order[stance][st - 1] : undefined) ?? TECH_OF_STANCE[stance];
+      if (chainable() && (queued || (manualStance && frame < totalOf(tech!) && frame + 1 > curLen.startup))) st = (stage + 1) as BladeStep;
+      const t = comboOrder()[st - 1] ?? TECH_OF_STANCE[stance];
       return { tech: t, step: st };
     },
     drainEvents(): BladeEvent[] {

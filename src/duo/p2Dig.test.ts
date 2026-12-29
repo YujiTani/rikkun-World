@@ -504,7 +504,7 @@ function legendRig() {
     }
   };
   step(2);
-  return { actions, step, parry, legend };
+  return { actions, step, parry, legend, blade };
 }
 
 describe('4d-2: 2P の ふりわけ（1P と 同じ routeAttackInput）: ZR だけ → ため。run＋ZR → パリィで ためは 始まらない', () => {
@@ -515,6 +515,34 @@ describe('4d-2: 2P の ふりわけ（1P と 同じ routeAttackInput）: ZR だ�
     r.step(3);
     expect(r.legend.legend.state().charge, 'ためが 始まる').not.toBeNull();
     expect(r.parry.state().phase).toBe('idle');
+  });
+
+  it('雷神剣を もって ZR を 短く 押すと 3 連撃', () => {
+    const r = legendRig();
+    r.actions.press('primary');
+    r.step(1);
+    r.actions.release('primary');
+    r.step(160);
+    const stages = r.blade.drainEvents().flatMap((e) => e.type === 'techStart' ? [e.tech] : []);
+    expect(stages).toEqual(['thrust', 'kiriage', 'kesa']);
+    expect(r.legend.legend.state().move).toBeNull();
+  });
+
+  it('連撃の 途中でも パリィを 先行入力 できる', () => {
+    const r = legendRig();
+    r.actions.press('primary');
+    r.step(1);
+    r.actions.release('primary');
+    r.step(6);
+    r.actions.press('run');
+    r.actions.press('primary');
+    r.step(1);
+    r.actions.release('primary');
+    r.actions.release('run');
+    r.step(15);
+    expect(r.parry.state().phase).not.toBe('idle');
+    const stages = r.blade.drainEvents().flatMap((e) => e.type === 'techStart' ? [e.tech] : []);
+    expect(stages).toEqual(['thrust']);
   });
 
   it('雷神剣を もって run を 押しながら ZR → パリィ（ready）。ためは 始まらない', () => {

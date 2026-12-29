@@ -52,18 +52,10 @@ function clickText(binds: BindMap, wo: string | undefined, dir: string | undefin
   return `${head}${key}${atEnd ? ' を おす' : rest.startsWith('で') ? ' ' : ''}`; // 「クリックで」は「L2 で」と あける
 }
 
-/** かまえの R は コントローラーに 割り当てが ない（せっていでも かえられない） */
-function stanceText(text: string, binds: BindMap): string {
-  if (faceOf(binds, 'stanceNext')) return text.replace(/(?<![A-Za-z0-9])R(?![A-Za-z0-9])/g, padLabel(binds, 'stanceNext'));
-  if (text === 'R で かまえ を かえる') return 'かまえ は キーボード の R で かえる';
-  return text.replace(/。?R で かまえ を かえると わざ が かわる/g, '');
-}
-
 /** 文の 中の キーの 名前を binds の ボタンの 名前に する */
 export function toPadText(text: string, binds: BindMap): string {
   let s = text;
   for (const [re, to] of EXCEPTIONS) s = s.replace(re, () => to(binds));
-  s = stanceText(s, binds);
   s = s.replace(CLICK, (m: string, wo: string | undefined, dir: string | undefined, tail: string | undefined, at: number, all: string) =>
     clickText(binds, wo, dir, tail, all.slice(at + m.length)),
   );

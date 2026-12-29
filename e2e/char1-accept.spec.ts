@@ -163,6 +163,7 @@ test.describe('CHAR-1 テスト係の受け入れ', () => {
       h.inventory.select(0);
       h.step(3);
       out.katana = { ui: q(), stance: h.blade.state().stance };
+      h.blade.setStance('chudan');
       const seq: any[] = [];
       for (let i = 0; i < 3; i++) {
         h.input.press('stanceNext');

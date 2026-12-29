@@ -42,6 +42,7 @@ function rig() {
     player.update(1 / 60);
   };
   step();
+  blade.setStance('chudan');
   return { world, player, blade, settings, step, steps(n: number, o: Partial<BladeStepContext> = {}) { for (let i = 0; i < n; i++) step(o); }, setItem: (i: ItemId | null) => (item = i), setYaw: (y: number) => (yaw = y) };
 }
 

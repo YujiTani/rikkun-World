@@ -1572,6 +1572,7 @@ test('CHAR-2 AC34: 切りつめる前と後で 画面が ドット単位で 同�
           h.yokai.clear();
           h.time.set(0);
           h.inventory.clear();
+          h.blade.setStance('chudan');
         });
         let stanceNow = 0;
         for (const sc of group) {

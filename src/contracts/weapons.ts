@@ -150,7 +150,7 @@ export interface BladeDeps {
 /** 刀のしくみ。担当 A が `src/tools/blade/` で作る（`createBladeSystem(deps)`） */
 export interface BladeSystem {
   state(): BladeState;
-  /** かまえを すぐ かえる（準備用。8F なし） */
+  /** テスト用。連撃を 手動に して、かまえを すぐ かえる */
   setStance(s: BladeStance): void;
   /** 1 ステップ（止まっている あいだは 呼ばない） */
   update(ctx: BladeStepContext): void;
@@ -166,7 +166,7 @@ export interface BladeSystem {
   /** WEAPON-5: 次の ステップを すすめたあとも わざ・かまえ替えが つづくか（パリィを すぐ 出せるか）・先行入力の 区間か */
   busyNext?(parryPress?: boolean): { busy: boolean; accepts: boolean };
   /** WEAPON-6: 次に わざが 始まるなら どの わざ・何段目か（向きの補助の 届く距離を 段ごとに 見る用） */
-  nextStart?(): { tech: BladeTech; step: BladeStep };
+  nextStart?(held?: ItemId | null): { tech: BladeTech; step: BladeStep };
   /** WEAPON-6: パリィが 始まった ステップに、つなぎの窓の わざを やめる（イベントは 出さない） */
   yieldToParry?(): void;
   /** LEGEND-4: ノームの斧の よこなぎの ようす（絵・DigInput が 見る）。idle なら frame 0 */

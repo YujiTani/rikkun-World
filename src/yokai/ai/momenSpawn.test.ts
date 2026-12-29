@@ -1,3 +1,4 @@
+import { Mesh, MeshBasicMaterial, type Texture } from 'three';
 import { describe, expect, it } from 'vitest';
 import type { DayPhase, YokaiKind, YokaiTitle } from '../../contracts';
 import { COUNTRY_KINDS, countryAt } from '../../world/gen/biome';
@@ -5,6 +6,7 @@ import { COUNTRY_TABLE } from '../../world/gen/countryTable';
 import { YAKATA_TABLE, ZONE_LIST } from '../../world/gen/mineYakataConfig';
 import { foesOf } from '../../world/gen/mineYakataPlan';
 import type { Yakata } from '../../world/gen/mineYakataTypes';
+import { stageTextures } from '../models/ittan_momenParts';
 import { EVERYWHERE_SPAWN } from '../everywhere';
 import { KIND_AI } from './config';
 import { FEET, KIND, flatWorld, rig } from './momenTestKit';
@@ -81,6 +83,41 @@ function forced<T>(f: () => T): T {
     band.to = to;
   }
 }
+
+function clothMaps(r: ReturnType<typeof rig>, id: number): Texture[] {
+  const maps: Texture[] = [];
+  r.m.modelOf(id)?.root.traverse((obj) => {
+    if (obj instanceof Mesh && obj.material instanceof MeshBasicMaterial && obj.material.map) {
+      maps.push(obj.material.map);
+    }
+  });
+  return maps;
+}
+
+describe('凧で 呼んだ 一反木綿の 姿', () => {
+  it.each(['dawn', 'day', 'dusk', 'night'] as const)('%s に 出た 瞬間の 布と 顔', (phase) => {
+    const r = rig({ phase });
+    expect(r.m.spawnFromKite(r.player.position, 0)).toBe(true);
+    const id = r.m.list()[0]!.id;
+    const daylight = phase !== 'night';
+    const stage = r.m.paletteInfo(id)!.stage;
+    expect(clothMaps(r, id)).toContain(stageTextures(null, daylight)[stage]);
+    expect(clothMaps(r, id)).toContain(stageTextures(daylight ? 'day' : 'night', daylight)[stage]);
+  });
+
+  it('同じ 個体が 夜明けに 白くなり、夜に 夜の 姿に 戻る', () => {
+    const r = rig();
+    expect(r.m.spawnFromKite(r.player.position, 0)).toBe(true);
+    const id = r.m.list()[0]!.id;
+    for (const phase of ['dawn', 'day', 'dusk', 'night'] as const) {
+      r.clock.phase = phase;
+      r.step();
+      const daylight = phase !== 'night';
+      const stage = r.m.paletteInfo(id)!.stage;
+      expect(clothMaps(r, id), phase).toContain(stageTextures(daylight ? 'day' : 'night', daylight)[stage]);
+    }
+  });
+});
 
 describe('AC10: 夜の 出方', () => {
   it('表: くじの 数 r が 0.20 以上 0.25 未満 なら 一反木綿。のっぺら小僧は 0.10 未満の まま', () => {

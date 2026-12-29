@@ -47,6 +47,7 @@ async function open(page: Page) {
     h.yokai.clear();
     h.time.set(0);
     h.inventory.clear();
+    h.blade.setStance('chudan');
   });
   await standOnGround(page, 20.5, 20.5, { yaw: 0, pitch: 0 });
 }
