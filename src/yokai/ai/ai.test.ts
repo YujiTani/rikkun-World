@@ -396,19 +396,19 @@ describe('出現と帰る', () => {
     };
     expect(run()).toEqual(run());
   });
-  it('ひる: 空の下には出ない。屋根の下には出る', () => {
+  it('ひる: 地上を歩く妖怪は空の下には出ない。屋根の下には出る', () => {
     const open = setup({ phase: 'day' });
     open.m.config.yokaiAutoSpawn = true;
     open.player.position = { x: 20.5, y: 9, z: 20.5 };
     open.step(1800);
-    expect(open.m.list()).toHaveLength(0);
+    expect(open.m.takeHookEvents().filter((e) => e.type === 'spawn' && e.kind !== 'ittan_momen')).toHaveLength(0);
 
     const roofed = setup({ phase: 'day' });
     for (let x = 0; x <= 40; x++) for (let z = 0; z <= 40; z++) roofed.world.setBlock(x, 14, z, 'stone');
     roofed.m.config.yokaiAutoSpawn = true;
     roofed.player.position = { x: 20.5, y: 9, z: 20.5 };
     roofed.step(1800);
-    expect(roofed.m.list().length).toBeGreaterThan(0);
+    expect(roofed.m.takeHookEvents().some((e) => e.type === 'spawn' && e.kind !== 'ittan_momen')).toBe(true);
   });
   it('あさ: 空の下の妖怪は 600 ステップ以内に帰る（defeat なし）。屋根の下は残る', () => {
     const s = setup({ phase: 'day' });
