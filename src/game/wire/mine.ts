@@ -177,7 +177,7 @@ export function wireMine(deps: WiredDuo) {
       const rarity: Rarity = RARITY_ORDER[top]!;
       const announce = () => {
         if (shopBox && (who === 1 || shared.duoJoined())) rewards.show(who, got);
-        show(got, telop, tier, gains, who);
+        show(got, shopBox ? null : telop, tier, gains, who);
       };
       if (reducedMotionMq?.matches) {
         // 「うごきを へらす」: ふたは すぐ あいた 形。光の 柱だけ 出す

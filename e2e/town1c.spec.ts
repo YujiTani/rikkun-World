@@ -222,6 +222,7 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
       await stepN(page, 36);
       const reveal = page.getByTestId(`chest-reveal-p${p}`);
       await expect(reveal).toBeVisible();
+      await expect(page.locator('.cel-telop')).toHaveCount(0);
       await expect(page.getByTestId(`chest-reveal-p${p === 1 ? 2 : 1}`)).toBeHidden();
       const revealedItems = await reveal.locator('[data-item]').evaluateAll((nodes) => nodes.map((el) => el.getAttribute('data-item')));
       expect(revealedItems.sort()).toEqual([...items.keys()].sort());
