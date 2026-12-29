@@ -179,6 +179,12 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
       expect((await shopBoxes(page)).length, 'たりない とき 箱は 出ない').toBe(0);
 
       // こばこ（AC16 1.5）: ダマ −ねだん・画面が とじる・戸の 前に 箱が 出る・あける → 中身が もちものに 入る
+      await page.evaluate(({ p, funds }) => {
+        const h = (window as any).__rikkun;
+        if (funds < 50) h.dama.give(p, 50 - funds);
+        h.step(1);
+      }, { p, funds: d1 });
+      await expect(tid(page, 'shop-card-kobako')).toHaveText('50');
       const kobako = (await shopState(page, p)).items.find((i) => i.id === 'kobako')!;
       expect(kobako.canBuy, 'こばこは 買える').toBe(true);
       const nBefore = (await shopState(page, p)).opens.kobako;
@@ -242,8 +248,8 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
     await openTown(page, { duo: true, extra: `&seed=${WORLD_SEED}` });
     await page.evaluate(() => {
       const h = (window as any).__rikkun;
-      h.dama.give(1, 60);
-      h.dama.give(2, 60);
+      h.dama.give(1, 100);
+      h.dama.give(2, 50);
     });
     for (const p of [2, 1, 1] as const) {
       expect(await shopCall(page, 'open', p), `${p}P の 画面が 開く`).toBe(true);
@@ -281,8 +287,8 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
     await stepN(page, 30);
     await page.evaluate(() => {
       const h = (window as any).__rikkun;
-      h.dama.give(1, 30);
-      h.dama.give(2, 30);
+      h.dama.give(1, 50);
+      h.dama.give(2, 50);
     });
     for (const p of [1, 2] as const) {
       expect(await shopCall(page, 'open', p)).toBe(true);

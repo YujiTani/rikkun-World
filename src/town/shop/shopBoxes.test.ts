@@ -13,7 +13,7 @@ const box = (r: ReturnType<typeof rig>, who: 1 | 2 = 1) => r.shop.buy(who, 'koba
 describe('AC57: 置き場', () => {
   it('1 こずつ 4 回 こうかん すると ①②③④ の 順。5 回目は full（ダマ・回数・箱 かわらない・いっぱいの わけ）', () => {
     const r = rig();
-    r.give(1, 200);
+    r.give(1, SHOP_BOXES.kobako.price * (SPOTS.length + 1));
     expect([0, 1, 2, 3].map(() => box(r).placed!.spot)).toEqual([0, 1, 2, 3]);
     const d = r.shop.dama(1);
     const before = r.shop.boxes!.list();
@@ -75,7 +75,7 @@ describe('AC58: のこる・きえる', () => {
   });
   it(`あけると ${SHOP_TUNING.vanishSteps} ステップ 目で 2 マス とも 空気・boxes から きえ・また 出せる（その 1 つ 前は のこる）`, () => {
     const r = rig();
-    r.give(1, 50);
+    r.give(1, SHOP_BOXES.kobako.price * 2);
     box(r);
     r.openBox(1, 0);
     r.step(SHOP_TUNING.vanishSteps - 1);

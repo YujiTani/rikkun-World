@@ -37,7 +37,8 @@ describe('AC13: こうかん（§4.2 の 各行）', () => {
     const rows = r.shop.rows(1);
     expect(rows.map((x) => x.id)).toEqual([...SHOP_GOODS.map((g) => g.id), 'kobako', 'obako']);
     for (const x of rows) expect(x.price).toBe(shopPrice(x.id));
-    expect(SHOP_BOXES.obako.price).toBe(shopPrice('obako'));
+    expect(shopPrice('kobako')).toBe(50);
+    expect(shopPrice('obako')).toBe(100);
   });
   it('2P が こうかんしても 1P の ダマ・もちものは かわらない', () => {
     const r = rig();

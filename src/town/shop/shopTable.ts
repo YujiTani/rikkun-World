@@ -73,8 +73,8 @@ export interface ShopBox {
 
 /** たからばこ（§4.3）。こばこ ＝ 坑道の 宝箱と 同じ 表 `kodo`、おおばこ ＝ 段 4 の 箱から 1 こ 出る 表 `obako` */
 export const SHOP_BOXES = {
-  /** こばこ（ようかいダマ 10） */
-  kobako: { price: 10, table: 'kodo', name: 'こばこ' },
+  /** こばこ（ようかいダマ 50） */
+  kobako: { price: 50, table: 'kodo', name: 'こばこ' },
   /** おおばこ（ようかいダマ 100。決定。ふつうの 1 時間で 1 回） */
   obako: { price: 100, table: 'obako', name: 'おおばこ' },
 } as const satisfies Record<ShopBoxId, ShopBox>;
