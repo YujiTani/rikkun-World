@@ -1,12 +1,12 @@
 import { YOKAI_DEFS } from '../../content/yokai/registry';
-import type { YokaiStrikeDef } from '../../content/yokai/mindTypes';
+import type { StrikeFxName, YokaiStrikeCue, YokaiStrikeDef } from '../../content/yokai/mindTypes';
 import type { KnockSpec, VoxelWorld } from '../../contracts';
 import type { Rng } from '../../world/gen/random';
 import { strikeAttack } from '../stats';
 import { boxFreeAt } from './body';
 import { AI_CONST } from './config';
 import { DT, HEAVY_G, type Ent, type YokaiField } from './entity';
-import { toLocalXZ } from './geometry';
+import { toLocalXZ, toWorldXZ } from './geometry';
 import type { YokaiMover } from './mover';
 import { groundSupport, settleGround } from './terrain';
 
@@ -19,6 +19,44 @@ import { groundSupport, settleGround } from './terrain';
 export interface StrikePosed {
   setStrike(name: string, def: YokaiStrikeDef): void;
   setLanding(at: { x: number; y: number; z: number } | null): void;
+  /** エフェクトを 出す 足もと（root から 見た よこ・前後。体が root から はなれて 跳ぶ 形だけ 書く） */
+  fxFeet?(out: { x: number; z: number }): void;
+}
+
+/** 画面の エフェクトへ わたす 1 つ（fx/yokaiStrikeFx.ts が 毎ステップ 取り出す） */
+export interface StrikeFxEvent {
+  fx: StrikeFxName;
+  /** 妖怪の id */
+  id: number;
+  /** 出す 足もと（ワールド） */
+  x: number;
+  y: number;
+  z: number;
+  /** 当たる 丸の 半径（ブロック。丸で ない わざは 0） */
+  radius: number;
+  /** 体の 大きさ（二つ名） */
+  scale: number;
+  /** つづく 物の 何ステップ目か・ぜんぶで 何ステップか（1 回の 物は 0・1）。hit = 当たりを 見る 何ステップ目か */
+  age: number;
+  steps: number;
+  hit: number;
+}
+
+/** 1 ステップに ためる 数の 上限（読まれなければ ここで 止まる） */
+const FX_QUEUE_MAX = 32;
+
+/** 使いまわしの 列（毎ステップ new しない） */
+export class StrikeFxQueue {
+  readonly list: StrikeFxEvent[] = Array.from({ length: FX_QUEUE_MAX }, () => ({ fx: 'hopOff' as const, id: 0, x: 0, y: 0, z: 0, radius: 0, scale: 1, age: 0, steps: 1, hit: 0 }));
+  length = 0;
+
+  next(): StrikeFxEvent | null {
+    return this.length < this.list.length ? this.list[this.length++]! : null;
+  }
+
+  clear(): void {
+    this.length = 0;
+  }
 }
 
 interface StrikeState {
@@ -36,12 +74,14 @@ interface StrikeState {
   landZ: number;
   /** たおれた ときに 落ちる 先の 高さ（跳んで いる 間の 足もとの 地面） */
   floorY: number;
+  readonly fx: StrikeFxQueue;
 }
 
 const states = new WeakMap<Ent, StrikeState>();
 const local = { x: 0, z: 0 };
 const landing = { x: 0, y: 0, z: 0 };
 const goal = { x: 0, z: 0 };
+const feet = { x: 0, z: 0 };
 
 /** 道を 見る 間かく（ブロック）と、跳びこせる 段差（ブロック。これより 深い 所は 穴） */
 const PATH_SAMPLE = 0.4;
@@ -58,6 +98,9 @@ interface StrikesDeps {
 }
 
 export class YokaiStrikes {
+  /** 画面へ わたす エフェクト */
+  readonly fx = new StrikeFxQueue();
+
   constructor(private readonly d: StrikesDeps) {}
 
   /** 今 始められる わざが あるか */
@@ -104,7 +147,7 @@ export class YokaiStrikes {
     if (!s) {
       const all = YOKAI_DEFS[e.kind].strikes!;
       const name = Object.keys(all)[0]!;
-      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y };
+      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y, fx: this.fx };
       states.set(e, s);
     }
     return s;
@@ -227,11 +270,36 @@ export function strikeResult(e: Ent, f: YokaiField, boxHit: boolean): { hit: boo
   return { hit, attack: strikeAttack(e.kind, e.title, e.attack, attackMul), knock: knock && { dir, distance: knock.distance } };
 }
 
+/** いま 出す 時なら 列に 入れる */
+function emitFx(e: Ent, s: StrikeState, cue: YokaiStrikeCue): void {
+  const { def } = s;
+  const at = cue.at === 'cue' ? def.cueSteps : cue.at === 'hit' ? def.hitStep : cue.at;
+  const steps = cue.steps ?? 1;
+  const age = e.attackSteps - at;
+  if (age < 0 || age >= steps) return;
+  const out = s.fx.next();
+  if (!out) return;
+  feet.x = feet.z = 0;
+  (e.model as Partial<StrikePosed>).fxFeet?.(feet);
+  toWorldXZ(feet.x * e.bodyScale, feet.z * e.bodyScale, e.yaw, goal);
+  out.fx = cue.fx;
+  out.id = e.id;
+  out.x = e.x + goal.x;
+  out.y = s.leaping && e.attackSteps >= def.hitStep ? s.landY : e.y;
+  out.z = e.z + goal.z;
+  out.radius = def.shape.kind === 'circle' ? def.shape.radius * e.bodyScale : 0;
+  out.scale = e.bodyScale;
+  out.age = age;
+  out.steps = steps;
+  out.hit = def.hitStep - at;
+}
+
 /** 全員が 動いた あと: 影を 落ちる 所へ 合わせる。跳んで いる とちゅうで たおれた・帰る 体は 地面へ おろす */
 export function strikesAfterStep(ents: readonly Ent[]): void {
   for (const e of ents) {
     const s = states.get(e);
     if (!s) continue;
+    if (e.state === 'attack' && !e.stag && s.def.fx) for (const cue of s.def.fx) emitFx(e, s, cue);
     if (e.state === 'dying' || e.state === 'leaving') {
       if (!s.leaping || !Number.isFinite(s.floorY)) continue;
       e.vy += HEAVY_G * DT;

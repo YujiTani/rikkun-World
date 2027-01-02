@@ -219,6 +219,11 @@ export class Karakasa extends YokaiBase implements StrikePosed, MindPosed {
     if (at) this.disc.position.set(at.x, at.y, at.z);
   }
 
+  fxFeet(out: { x: number; z: number }): void {
+    out.x = this.body.position.x;
+    out.z = this.body.position.z;
+  }
+
   setMind(view: MindView): void {
     this.mind = view;
   }

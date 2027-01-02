@@ -10,6 +10,21 @@ type YokaiStrikeShape =
   /** 妖怪の 足もとを まん中に した 丸。相手の 中心までの 距離で 見る（ゆとりは 足さない = 地面に 見せる 丸と 同じ 大きさ）。height = 足もとからの 高さ */
   | { kind: 'circle'; radius: number; height: number };
 
+/**
+ * わざに つける エフェクトの 名前（中身 = 数は fx/yokaiStrikeFxTable.ts）。ほかの 妖怪の strikes からも 名前で 使える。
+ * hopOff / hopLand = 小さく 跳ぶ・着く、jumpOff / slamLand = 大きく 跳ぶ・たたきつける、spinWind = まわる 風の 帯
+ */
+export type StrikeFxName = 'hopOff' | 'hopLand' | 'jumpOff' | 'slamLand' | 'spinWind';
+
+/** いつ どの エフェクトを 出すか */
+export interface YokaiStrikeCue {
+  /** 攻撃を 始めてから（ステップ）。'cue' = 合図の おわり・'hit' = 当たりの ステップ */
+  at: number | 'cue' | 'hit';
+  fx: StrikeFxName;
+  /** 出しつづける 長さ（ステップ。まわる 風の ような つづく 物だけ。書かない = 1 回） */
+  steps?: number;
+}
+
 /** わざ 1 つ */
 export interface YokaiStrikeDef {
   /** この 距離の ときに えらぶ（ブロック） */
@@ -35,6 +50,8 @@ export interface YokaiStrikeDef {
    * height = いちばん 高い 所（ブロック）。short = 相手の 手前 どれだけで 着くか（ブロック。体が 重ならない ため。当たる 半径より 小さく）。落ちる 所に 影が 出る。道が あぶない（壁・穴・水・天井）ときは 始めない
    */
   leap?: { height: number; short: number };
+  /** エフェクト（書かない = 出さない）。大きさは shape が circle なら その 半径に 合わせる */
+  fx?: readonly YokaiStrikeCue[];
 }
 
 /** 心（ai/mind.ts）。書いた 妖怪だけ 性格を 持ち、くじで 動きを えらぶ。性格ごとの 数は ai/mindTuning.ts（妖怪 共通） */

@@ -115,8 +115,8 @@ function encode(name, inputs, filter, sheetWidth) {
 }
 
 /** わざごとの カメラ（目の 場所・見る 点。舞台の まん中から）と、わざの 始まりから 見せる 秒 */
-const CLOSE = { cam: [-2.4, 2.1, 4.6, 0, 0.95, 0], tail: 1.7 };
-const SHOTS = { bigJump: { cam: [-4.1, 2.6, 7, -1.9, 2.15, 0], tail: 3.3 } };
+const CLOSE = { cam: [-1.8, 3.1, 4.1, 0, 0.55, 0], tail: 1.7 };
+const SHOTS = { bigJump: { cam: [-3.4, 3.2, 5.7, -1.8, 1.55, 0], tail: 3.3 } };
 
 async function waza() {
   const stage = await open(960, 540);
@@ -139,7 +139,7 @@ async function waza() {
   };
   // いちばん 近くで 使う わざを 待たせて、ステップだけで 近づく ところを 見せる（始まったら おわり）
   const near = arg.strikes.split(',').map((s) => s.split(':')).sort((a, b) => a[2] - b[2])[0][0];
-  await shoot({ label: 'ステップ', d: 7.5 }, near, 3.4, { cam: [-2.6, 2.3, 5.4, 0.4, 0.95, 0], tail: 0 });
+  await shoot({ label: 'ステップ', d: 7.5 }, near, 3.4, { cam: [-2.3, 2.3, 4.8, 0.4, 0.9, 0], tail: 0 });
   for (const [name, label, d] of arg.strikes.split(',').map((s) => s.split(':'))) await shoot({ label, d: Number(d) }, name, 6, SHOTS[name] ?? CLOSE);
   await stage.page.close();
   console.log('わざの コマ', n, (n / FPS).toFixed(1), '秒');

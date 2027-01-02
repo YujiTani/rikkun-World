@@ -13,6 +13,10 @@ export const KARAKASA_STRIKES = {
     totalSteps: 72, // 1.2 秒
     attackMul: 1,
     shape: { kind: 'model' },
+    fx: [
+      { at: 12, fx: 'hopOff' }, // 0.2 秒で 足が はなれる（形は models/karakasa.ts の poseStomp）
+      { at: 'hit', fx: 'hopLand' },
+    ],
   },
   /** 大ジャンプ: 高く 遠くへ 跳んで ふみつぶす */
   bigJump: {
@@ -27,6 +31,10 @@ export const KARAKASA_STRIKES = {
     shape: { kind: 'circle', radius: 1.6, height: 1.5 },
     knock: { distance: 4 },
     leap: { height: 4, short: 1.2 },
+    fx: [
+      { at: 'cue', fx: 'jumpOff' },
+      { at: 'hit', fx: 'slamLand' },
+    ],
   },
   /** かさ回し: その場で 回って まわり 全部 */
   spin: {
@@ -38,6 +46,8 @@ export const KARAKASA_STRIKES = {
     totalSteps: 84, // 1.4 秒
     attackMul: 1,
     shape: { kind: 'circle', radius: 2, height: 1.6 },
+    // まわり始め（当たりの 4 ステップ 前）から まわりおわり まで。当たりの あとは うすく なる
+    fx: [{ at: 26, fx: 'spinWind', steps: 38 }],
   },
 } satisfies Record<string, YokaiStrikeDef>;
 

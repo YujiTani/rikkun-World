@@ -76,7 +76,8 @@
 2. ステップで 動く なら `steps`（書かない = ふつうに 歩く）。
 3. 形（`yokai/models/<kind>.ts`）は 要る 物だけ: `setStrike(name, def)`（わざの 長さ。`attackSeconds`・`hitAt` を ここで かえる）・`setLanding(at)`（跳ぶ わざの 影）・`setMind(view)`（しぐさ・固まる・ふるえる・ステップ）。わざ → 動きの 表は `satisfies Record<keyof typeof <KIND>_STRIKES, …>`。ためる・つぶす・余韻の 計算は `yokai/models/poseKit.ts`、見本は `karakasaPose.ts`。
 4. 性格の わりあい・倍率・くじの 点は 妖怪 共通（`yokai/ai/mindTuning.ts` の 1 か所）。くじは `mind.ts`、わざは `strikes.ts`（当たり・パリィは `contact.ts` の 今までの 道）、ステップは `steps.ts`。
-5. ためす: `__rikkun.yokaiMind.forceTemper(id, 'bold')`・`forceStrike(id, 'spin')`・`info(id)`。動画は `scripts/shot-yokai-mind.mjs`。
+5. エフェクト: わざに `fx: [{ at: 'cue' | 'hit' | ステップ, fx: 名前, steps?: 長さ }]` を 書く（名前は `mindTypes.ts` の `StrikeFxName`、数は `fx/yokaiStrikeFxTable.ts`。当たる 形が `circle` なら 輪・帯の 大きさは その 半径）。
+6. ためす: `__rikkun.yokaiMind.forceTemper(id, 'bold')`・`forceStrike(id, 'spin')`・`info(id)`。動画は `scripts/shot-yokai-mind.mjs`。
 
 **わざの 表を 持つ 妖怪（YUKI-1。ゆきじじい = 見本。杖・雪玉・氷の 壁）**: 上の 4 か所に 加えて、次を 書く。
 1. `<kind>.ts` の `moves`（`staff`・`snowball`・`wall` の 3 つ とも。区間と 当たりの 数は ステップ、距離は ブロック。型は `types.ts` の `YokaiMoves`）。いっしょに `attackCap`（攻撃力の 上限）・`cooldownSteps`（次の 攻撃まで）・`basis.ranged`（こわさの 式で とびどうぐ 扱い。当たりは 火の玉に ならない）も 要れば 書く。`moves` が あると `ai/moves.ts` が わざ えらび・向き・壁の きっかけを 受け持つ（id で 分ける 所は ない）。

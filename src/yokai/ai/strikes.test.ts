@@ -174,6 +174,46 @@ describe('大ジャンプ', () => {
   });
 });
 
+describe('エフェクトの 知らせ', () => {
+  /** 攻撃の 間の 知らせを 集める */
+  function fx(r: ReturnType<typeof begin>, n: number) {
+    const out: { name: string; t: number; x: number; y: number; z: number; radius: number }[] = [];
+    const q = r.m.mind.strikeFx;
+    q.clear();
+    for (let i = 0; i < n; i++) {
+      r.step(1);
+      for (const e of q.list.slice(0, q.length)) out.push({ name: e.fx, t: r.info(r.id).attackTick, x: e.x, y: e.y, z: e.z, radius: e.radius });
+      q.clear();
+    }
+    return out;
+  }
+
+  it('大ジャンプ: 合図の おわりに 飛び上がり、当たりの ステップに 着地（半径は 当たりと 同じ・地面の 上）', () => {
+    const r = begin('bigJump', 6);
+    const from = { ...r.info(r.id).position };
+    const got = fx(r, 150);
+    expect(got.map((g) => [g.name, g.t])).toEqual([['jumpOff', 48], ['slamLand', 90]]);
+    expect(flatDist(got[0]!, from)).toBeLessThan(0.01);
+    expect(flatDist(got[1]!, r.info(r.id).position)).toBeLessThan(0.01);
+    expect(got[1]!.y).toBeCloseTo(FEET, 5);
+    expect(got[1]!.radius).toBe(S.bigJump.shape.radius);
+  });
+
+  it('ふみつけ: 着地の 知らせは 体が 着いた 所（root は 動かない）', () => {
+    const r = begin('stomp', 2);
+    const got = fx(r, 70);
+    expect(got.map((g) => [g.name, g.t])).toEqual([['hopOff', 12], ['hopLand', 30]]);
+    expect(flatDist(got[1]!, r.player.position)).toBeLessThan(0.3);
+  });
+
+  it('かさ回し: 風は まわる 間 毎ステップ。よろけたら そこで 止まる', () => {
+    const r = begin('spin', 1.8);
+    expect(fx(r, 40).map((g) => g.t)).toEqual(Array.from({ length: 16 }, (_, i) => 26 + i));
+    r.m.applyStagger(r.id, 'parry');
+    expect(fx(r, 40)).toEqual([]);
+  });
+});
+
 describe('ステップ', () => {
   it('1 回 約 0.3 秒・2 ブロックまで・1 秒に 1 回。1 秒の 平均は 2.0 以下。斜め・横・うしろにも ふむ', () => {
     const def = KARAKASA.steps!;

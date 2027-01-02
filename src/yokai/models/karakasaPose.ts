@@ -87,24 +87,30 @@ function bigJump(t: number, s: StrikeTimes, o: KarakasaPose): void {
 }
 
 /** かさ回しが まわり始める（当たりの 少し 前。秒）・まわる 長さ・まわる 角度（度） */
-const SPIN = { lead: 0.07, seconds: 0.62, turnDeg: 1080, windDeg: 75 };
+const SPIN = { lead: 0.07, seconds: 0.62, turnDeg: 1080, windDeg: 135 };
+/** ための おわりの かさの 開き（細い）・ふるえの はば（ブロック）と 速さ（回/秒）・ひねりの ふるえ（度） */
+const WIND = { open: 0.42, shake: 0.05, shakeHz: 15, shakeDeg: 6 };
 
 /** かさ回し: 逆へ ひねって 閉じる → かさを 広げて 3 回転 → ふらふら */
 function spin(t: number, s: StrikeTimes, o: KarakasaPose): void {
   const from = s.hit - SPIN.lead;
   o.ring = 0.35 * smooth(t / (s.hit * 0.6));
   if (t < from) {
-    const k = easeOut(t / (from * 0.75));
-    o.yaw = SPIN.windDeg * DEG * k;
-    o.squash = 0.24 * k;
-    o.open = 1 - 0.4 * k;
-    o.roll = 8 * DEG * k;
+    // はじめに ぐっと ひねって、そのあとも 最後まで しぼりつづける
+    const u = clamp01(t / from);
+    const k = 0.6 * easeOut(u * 2.5) + 0.4 * u;
+    const shake = Math.sin(TAU * WIND.shakeHz * t);
+    o.x = WIND.shake * u * shake;
+    o.yaw = (SPIN.windDeg * k + WIND.shakeDeg * u * shake) * DEG;
+    o.squash = 0.3 * k;
+    o.open = 1 - (1 - WIND.open) * (0.5 * k + 0.5 * u);
+    o.roll = 11 * DEG * k;
     return;
   }
   const u = (t - from) / SPIN.seconds;
   o.yaw = (SPIN.windDeg - (SPIN.turnDeg + SPIN.windDeg) * easeOut(u * 0.9 + 0.1 * clamp01(u))) * DEG;
   const spread = overshoot((t - from) / 0.12) * (1 - smooth((u - 0.75) / 0.45));
-  o.open = 0.6 + (1 - 0.6) * clamp01((t - from) / 0.1) + 0.95 * spread;
+  o.open = WIND.open + (1 - WIND.open) * clamp01((t - from) / 0.1) + 0.95 * spread;
   o.squash = 0.14 * spread;
   o.y = 0.18 * Math.sin(Math.PI * clamp01(u));
   o.tongue = 1 + 1.2 * spread;

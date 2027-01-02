@@ -9,7 +9,7 @@ import type { YokaiManagerOptions } from './managerTypes';
 import { INTENTS, MIND_TUNING as T, NATURE_JITTER, TEMPERS, TEMPER_TUNING, type Intent, type Nature, type Temper } from './mindTuning';
 import type { YokaiMover } from './mover';
 import { crouchProgress, hopProgress, newStepState, stepTick, type StepState, type StepWish } from './steps';
-import type { YokaiStrikes } from './strikes';
+import type { StrikeFxQueue, YokaiStrikes } from './strikes';
 
 /**
  * 妖怪の 心（#529 段階 1）: 1 体ごとの 性格で、攻撃・様子見・近づく・にげる を 重みつきの くじで えらび、体を 動かす。
@@ -129,7 +129,7 @@ interface MindDeps {
   /** getPlayer = 1P の 向き（ゲームでは PlayerState が 来る） */
   opts: Pick<YokaiManagerOptions, 'getPlayer' | 'seed'>;
   mover: Pick<YokaiMover, 'walk'>;
-  strikes: Pick<YokaiStrikes, 'any' | 'pick' | 'force' | 'info'>;
+  strikes: Pick<YokaiStrikes, 'any' | 'pick' | 'force' | 'info' | 'fx'>;
   turn: (e: Ent, want: number, dt: number) => void;
   /** 向きを 変えながら 歩く（向いて いる 方へしか 進まない 妖怪も ここで まもる） */
   advance: (e: Ent, dirx: number, dirz: number, speed: number, dt: number) => number;
@@ -490,6 +490,11 @@ export class YokaiMind {
     const cos = Math.cos(e.yaw);
     v.leanF = s.steps.dirX * sin - s.steps.dirZ * cos;
     v.leanR = s.steps.dirX * cos + s.steps.dirZ * sin;
+  }
+
+  /** わざの エフェクトの 列（画面が 読んだら clear する） */
+  get strikeFx(): StrikeFxQueue {
+    return this.d.strikes.fx;
   }
 
   // ---------------------------------------------------------------- 窓口（テスト・動画）
