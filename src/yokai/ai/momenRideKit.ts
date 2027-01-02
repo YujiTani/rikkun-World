@@ -152,7 +152,6 @@ export function ride(o: RideSetup = {}) {
   const friendPos = (id: number): Vec3 => ({ ...r.info(id).position });
   return { r, api, config, view, cam, p2, down, log, step, until, info, friend, aim, mount, pin, board, board2, press, person, friendPos };
 }
-type Ride = ReturnType<typeof ride>;
 
 /** 地面（足の 高さ FEET）に 立っている */
 export function onGround(p: Vec3, feet = FEET): void {
