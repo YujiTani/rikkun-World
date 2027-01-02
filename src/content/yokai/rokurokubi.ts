@@ -25,6 +25,11 @@ export const ROKUROKUBI: YokaiDef = {
     flies: false,
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
+  approach: {
+    hold: 5.5, // ブロック
+    retreat: { below: 2, until: 2, fightsWhenCornered: false }, // ブロック
+    attack: {}, // 距離は motion.reach ＋ 首の 道すじ（traits.longNeck）
+  },
   drops: [
     { item: 'cloth', chance: 0.7, max: 4 },
     { item: 'crystal', chance: 0.05, max: 1 },

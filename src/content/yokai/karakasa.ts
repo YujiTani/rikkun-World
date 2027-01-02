@@ -26,6 +26,10 @@ export const KARAKASA: YokaiDef = {
     flies: false,
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
+  approach: {
+    hold: 1.5, // ブロック
+    attack: { reachPad: true, maxDy: 2.5 }, // ブロック
+  },
   drops: [
     { item: 'paper', chance: 0.7, max: 4 },
     { item: 'string', chance: 0.7, max: 4 },

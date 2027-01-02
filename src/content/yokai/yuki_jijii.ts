@@ -27,6 +27,9 @@ export const YUKI_JIJII: YokaiDef = {
     flies: false,
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
+  approach: {
+    hold: 1.5, // ブロック（攻撃の えらび方は moves）
+  },
   drops: [], // PR4 で 足す
   dama: { min: 3, max: 7 }, // こ: 二つ名なし
   // 色ちがいは しめなわと こんの 布だけ（わら・ひげ・氷は かえない = 雪の 上でも わら色で 見える）

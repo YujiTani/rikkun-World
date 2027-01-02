@@ -2,9 +2,9 @@ import type { ItemId, PlayerCombat, VoxelWorld } from '../../contracts';
 import { NINJA_GEAR } from '../../craft/config';
 import type { Rng } from '../../world/gen/random';
 import type { Rokurokubi } from '../models/rokurokubi';
-import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { YOKAI_STATS } from '../stats';
-import { KIND_TRAITS, isCircler, isMover, isSoarer } from '../traits';
+import { KIND_TRAITS, isCircler, isSoarer } from '../traits';
+import { YokaiApproacher } from './approach';
 import { syncTransform } from './body';
 import { YokaiCircler } from './circle';
 import { dashCount, dashInfoOf, dashOf, newDash, type DashPosed } from './dash';
@@ -20,7 +20,6 @@ import { findNeckRoute, type P3 } from './neckRoute';
 import { SENSE, type KindSense } from './senseTuning';
 import { canSee } from './sight';
 import { SOAR_TUNING } from './soarTuning';
-import { YUKI_TUNING } from './yukiTuning';
 
 const tmp = { x: 0, z: 0 };
 
@@ -54,6 +53,8 @@ export class YokaiChaser {
   private readonly isSolid = (x: number, y: number, z: number): boolean => this.d.world.isSolid(x, y, z);
 
   private readonly circler: YokaiCircler;
+  /** まっすぐ 来る 妖怪の 追いかけ方（表は content の approach） */
+  private readonly approacher: YokaiApproacher;
 
   constructor(private readonly d: ChaseDeps) {
     this.circler = new YokaiCircler({
@@ -62,6 +63,16 @@ export class YokaiChaser {
       rng: d.circleRng,
       turn: (e, want, dt) => this.turn(e, want, dt),
       startAttack: (e) => this.startAttack(e),
+    });
+    this.approacher = new YokaiApproacher({
+      f: d.f,
+      mover: d.mover,
+      moves: d.moves,
+      turn: (e, want, dt) => this.turn(e, want, dt),
+      advance: (e, dirx, dirz, speed, dt) => this.moveToward(e, dirx, dirz, speed, dt),
+      startAttack: (e) => this.startAttack(e),
+      planNeck: (e) => this.planNeck(e),
+      lose: (e) => this.lose(e),
     });
   }
 
@@ -212,7 +223,7 @@ export class YokaiChaser {
   }
 
   private chaseTick(e: Ent, dt: number, dist: number, dy: number, targetable: boolean): number {
-    const { f, mover } = this.d;
+    const { f } = this.d;
     if (!targetable || dist > SENSE.kinds[e.kind].giveUp || Math.abs(dy) > SENSE.sightDy * SENSE.giveUpDyMul) {
       this.lose(e);
       return 0;
@@ -237,136 +248,9 @@ export class YokaiChaser {
       if (m < 0) this.lose(e);
       return Math.max(0, m);
     }
-    // 空を 飛ぶ 妖怪は ここに 来ない（YokaiManager が ai/soar.ts に まかせる）
-    if (isSoarer(e.kind)) return 0;
-    let moved = 0;
-    let hold = 0;
-    if (isMover(e.kind) && YOKAI_DEFS[e.kind].moves!.breath) {
-      hold = YUKI_TUNING.standAt;
-      const m = this.keepAway(e, dist, dy, speed, dt, canAttack, ux, uz);
-      if (m === null) return 0;
-      moved = m;
-    } else if (isMover(e.kind)) {
-      // わざを 持つ 妖怪: 杖か 雪玉が とどけば 始め、とどかなければ まっすぐ 近づく（moves.ts）
-      hold = 1.5;
-      const move = canAttack ? this.d.moves.pick(e, dist, dy) : null;
-      if (move) {
-        this.turn(e, yawToward(ux, uz), 1);
-        this.d.moves.start(e, move);
-        return 0;
-      }
-      if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
-      else this.turn(e, yawToward(ux, uz), dt);
-    } else switch (e.kind) {
-      case 'karakasa': {
-        hold = 1.5;
-        if (canAttack && dist <= YOKAI_STATS.karakasa.reach + AI_CONST.attackPad && Math.abs(dy) <= 2.5 + AI_CONST.attackPadY) {
-          this.turn(e, yawToward(ux, uz), 1);
-          this.startAttack(e);
-          return 0;
-        }
-        if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
-        else this.turn(e, yawToward(ux, uz), dt);
-        break;
-      }
-      case 'chochin': {
-        hold = 4.3;
-        if (e.state === 'retreat' ? dist < 4 : dist < 3) {
-          e.state = 'retreat';
-          this.turn(e, yawToward(ux, uz), dt);
-          moved = mover.walk(e, -ux, -uz, speed * dt);
-          return moved;
-        }
-        e.state = 'chase';
-        if (canAttack && dist >= 4 && dist <= YOKAI_STATS.chochin.reach) {
-          this.turn(e, yawToward(ux, uz), 1);
-          this.startAttack(e);
-          return 0;
-        }
-        if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
-        else this.turn(e, yawToward(ux, uz), dt);
-        break;
-      }
-      case 'nurikabe': {
-        hold = 2.2;
-        // 前 3・はば 2.6 の中にいるときだけ
-        toLocalXZ(f.px - e.x, f.pz - e.z, e.yaw, tmp);
-        const fwd = -tmp.z;
-        if (canAttack && fwd > 0 && fwd <= YOKAI_STATS.nurikabe.reach && Math.abs(tmp.x) <= 1.3 + AI_CONST.attackPad && Math.abs(dy) <= 2.5 + AI_CONST.attackPadY) {
-          this.startAttack(e);
-          return 0;
-        }
-        if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
-        else this.turn(e, yawToward(ux, uz), dt);
-        break;
-      }
-      case 'rokurokubi': {
-        // ろくろくび
-        hold = 5.5;
-        if (dist < 2) {
-          e.state = 'retreat';
-          this.turn(e, yawToward(ux, uz), dt);
-          moved = mover.walk(e, -ux, -uz, speed * dt);
-          return moved;
-        }
-        e.state = 'chase';
-        if (canAttack && dist <= YOKAI_STATS.rokurokubi.reach && this.planNeck(e)) {
-          this.turn(e, yawToward(ux, uz), 1);
-          this.startAttack(e);
-          return 0;
-        }
-        if (dist > hold) moved = this.moveToward(e, ux, uz, speed, dt);
-        else this.turn(e, yawToward(ux, uz), dt);
-        break;
-      }
-      case 'tako_hachimaki':
-        // およぐ 妖怪は ここに 来ない（YokaiManager が ai/swim.ts に まかせる）
-        return 0;
-      default: {
-        const unreachable: never = e.kind;
-        throw new Error(`chaseTick: 知らない妖怪 ${String(unreachable)}`);
-      }
-    }
-    // 3 秒間 0.5 も近づけなかったらあきらめる（近づきたいとき だけ数える）
-    if (dist > hold + 0.5) {
-      if (dist < e.bestDist - AI_CONST.progressDist) {
-        e.bestDist = dist;
-        e.lastProgress = f.steps;
-      } else if (f.steps - e.lastProgress >= AI_CONST.progressTicks) {
-        this.lose(e);
-        return 0;
-      }
-    } else {
-      e.bestDist = dist;
-      e.lastProgress = f.steps;
-    }
-    return moved;
-  }
-
-  /**
-   * ゆきおんな（YUKI-1 §4.3）: 4 より 近いと（下がりはじめたら 5 まで）こちらを 向いた まま 下がる。下がる 間は 輪だけ 使う。
-   * 下がれない ときは その場で わざを えらぶ。遠ければ 5 まで 近づく。わざを 始めたら null（ほかは 進んだ 距離）
-   */
-  private keepAway(e: Ent, dist: number, dy: number, speed: number, dt: number, canAttack: boolean, ux: number, uz: number): number | null {
-    const { moves, mover } = this.d;
-    if (dist < YUKI_TUNING.retreatBelow || (e.state === 'retreat' && dist < YUKI_TUNING.standAt)) {
-      this.turn(e, yawToward(ux, uz), dt);
-      if (!(canAttack && moves.canFreeze(e, dist, dy))) {
-        e.state = 'retreat';
-        const walked = mover.walk(e, -ux, -uz, speed * dt);
-        if (walked > 1e-5) return walked;
-      }
-    }
-    e.state = 'chase';
-    const move = canAttack ? moves.pick(e, dist, dy) : null;
-    if (move) {
-      this.turn(e, yawToward(ux, uz), 1);
-      moves.start(e, move);
-      return null;
-    }
-    if (dist > YUKI_TUNING.standAt) return this.moveToward(e, ux, uz, speed, dt);
-    this.turn(e, yawToward(ux, uz), dt);
-    return 0;
+    // 空を 飛ぶ 妖怪（ai/soar.ts）・およぐ 妖怪（ai/swim.ts）は ここに 来ない（YokaiManager が まかせる）
+    if (isSoarer(e.kind) || KIND_TRAITS[e.kind].swims) return 0;
+    return this.approacher.tick(e, dt, dist, dy, speed, canAttack, ux, uz);
   }
 
   private lose(e: Ent): void {

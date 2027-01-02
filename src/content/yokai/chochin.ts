@@ -25,6 +25,11 @@ export const CHOCHIN: YokaiDef = {
     flies: true,
   },
   sense: { sight: 21, giveUp: 27, shinobi: true }, // ブロック
+  approach: {
+    hold: 4.3, // ブロック
+    retreat: { below: 3, until: 4, fightsWhenCornered: false }, // ブロック
+    attack: { min: 4 }, // ブロック（上限は motion.reach）
+  },
   drops: [
     { item: 'paper', chance: 0.7, max: 4 },
     { item: 'string', chance: 0.4, max: 3 },
