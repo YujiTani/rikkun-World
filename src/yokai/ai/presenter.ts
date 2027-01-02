@@ -5,7 +5,7 @@ import { IttanMomen } from '../models/ittan_momen';
 import type { StaggerBook } from '../stagger';
 import { titleLabel } from '../title';
 import { applyDollBrightness } from './brightness';
-import { DEG, type Ent, type YokaiField } from './entity';
+import { isFriend, DEG, type Ent, type YokaiField } from './entity';
 import { HP_BAR, HpBar, hpBarState, type HpBarState } from './hpBar';
 import type { YokaiManagerOptions } from './managerTypes';
 
@@ -27,12 +27,13 @@ export class YokaiPresenter {
   /** 暗さ（暗くしないものは brightness.ts が除く）。光があれば足もとの光、なければ時刻だけ */
   applyLight(): void {
     const daylight = this.time.phase() !== 'night';
+    // MOMEN-1: 友だちは 夜も 昼の 顔
     const light = this.opts.light;
     if (light) {
       const min = this.opts.lightMin ?? LIGHT_CONFIG.yokaiMin;
       for (const e of this.f.ents) {
         const bb = Math.max(min, light.brightness(e.x, e.y + 0.5, e.z), light.foeMin?.(e.x, e.y + 0.5, e.z) ?? 0);
-        const changed = e.model instanceof IttanMomen && e.model.setDaylight(daylight);
+        const changed = e.model instanceof IttanMomen && e.model.setDaylight(daylight || isFriend(e));
         if (changed || bb !== e.bright) {
           e.bright = bb;
           applyDollBrightness(e.model, e.kind, bb, e.stage);
@@ -41,7 +42,7 @@ export class YokaiPresenter {
     } else {
       const b = this.time.dollBrightness();
       for (const e of this.f.ents) {
-        const changed = e.model instanceof IttanMomen && e.model.setDaylight(daylight);
+        const changed = e.model instanceof IttanMomen && e.model.setDaylight(daylight || isFriend(e));
         if (changed || b !== 1 || this.lastBrightness !== 1) applyDollBrightness(e.model, e.kind, b, e.stage);
       }
       this.lastBrightness = b;
@@ -114,6 +115,7 @@ export class YokaiPresenter {
       title: e.title,
       m: e.m,
       attack: e.attack,
+      ...(isFriend(e) ? { friend: true } : {}),
     };
   }
 

@@ -41,3 +41,7 @@
 | 4 | dev | code-reviewer | 【軽微】つかまる時に primary を止めると「はなした」に見え、引いていた弓・ためわざが出る可能性（`game/wire/grab.ts`。実機未確認） | block を isHeld の false にした | | 直した |
 | 4 | dev | code-reviewer | 【軽微】`ai/grabber.ts` fallStep のすべり降ろしは直線で、壁・天井を通り抜けることがある（着地点は安全） | 道を見ていない | | 直さない（着地点は安全。記録のみ） |
 | 4 | dev | code-reviewer | 【軽微】`viewYawDeg`・`CameraRig.pull`・2P の `camFx.extra` が約束にない | 書き足し忘れ | | 直した |
+| 1 | test | code-reviewer | 【軽微】PR2 AC20: `ai/momenFriend.test.ts` の夕方の件は「上がらない」と書いてあるが高さを見ていない（夕方に 12 へ上がっても通る） | 確かめの書き忘れ | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC51: `onMomenFriend` → 実績（`feedMomenFriend`・`withWho`）のつなぎ込みを見るテストがない。`e2e/momen2.spec.ts` に実績の 1 行を足す | ユニットは両側を別々に見ている | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC24・AC72: 2P の本物のつなぎ（`kiteOf(2)`、`duoPlay.ts` の `spawnFromKite` に who=2）と、手がかりの本番表示を見るテストがない | テストは偽の kiteOf と純関数だけ | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC24: 「1P が先に上げ、2P のほうが長い → 2P」がない（先に上げた人にする実装でも通る） | 場合分けの抜け | | 直した（PR 2 の 実装で テストに 足した） |

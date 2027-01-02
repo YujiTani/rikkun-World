@@ -6,6 +6,36 @@ import type { KindAi } from './config';
 import type { HpBar } from './hpBar';
 import type { MoveState } from './moves';
 
+/** MOMEN-1 PR 2: 一反木綿の 仲良し（ai/momenFriend.ts が 持ち主） */
+export interface MomenBond {
+  progress: number;
+  /** その人が たこを あげて 進めた ステップ */
+  share1: number;
+  share2: number;
+  /** 進みが 止まって からの ステップ */
+  idle: number;
+  /** この ステップに 進んだ（よろこんで いる） */
+  joying: boolean;
+  /** よろこびの 動きを して いた（終わったら 低い 所へ） */
+  joyed: boolean;
+  /** たこを あげて いる 人（段 2・3 の まわる 中心） */
+  kiteWho: 1 | 2;
+  friendOf: 1 | 2 | null;
+  pinned: boolean;
+  /** 固定へ おりて いる 途中 */
+  settling: boolean;
+  outSteps: number;
+  /** 人が 歩いた（次に 止まった ときに 休む 場所を 決める） */
+  walked: boolean;
+  rest: { x: number; z: number } | null;
+  blocked: number;
+  /** 仲良くなった 直後: ワープせず 飛んで 降りて くる */
+  landing: boolean;
+}
+
+/** MOMEN-1: 友だちの 一反木綿（こうげき・ねらい・数に 入れない） */
+export const isFriend = (e: { bond?: MomenBond | null }): boolean => e.bond?.friendOf != null;
+
 /** 1 ステップの長さ（秒） */
 export const DT = 1 / 60;
 export const DEG = Math.PI / 180;
@@ -235,6 +265,8 @@ export interface Ent {
   circle: CircleState | null;
   /** MOMEN-1: 空を 飛ぶ 妖怪（traits.soars）だけ 動き始めたら 入る。ほかは null */
   soar: SoarState | null;
+  /** MOMEN-1: 仲良し（一反木綿だけ。なければ null） */
+  bond: MomenBond | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
   auto: boolean;
   /** MINE-1A §4.3: 出た とき、または 最後に プレイヤーを 見つけて いた ステップ（YokaiField.steps）。ここから yokaiForgetSteps たつと 去る */

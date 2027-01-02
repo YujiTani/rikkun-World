@@ -392,7 +392,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     let best: number | null = null;
     let bestD = Infinity;
     for (const y of this.d.yokai().list()) {
-      if (y.state === 'dying' || y.state === 'leaving') continue;
+      if (y.friend || y.state === 'dying' || y.state === 'leaving') continue;
       if (!inPunchFan(P, u, shape, this.pReach, y)) continue;
       const c = centerOfYokai(y, this.centerTmp);
       if (wallBetween(this.d.world, body, c.x, c.y, c.z)) continue;

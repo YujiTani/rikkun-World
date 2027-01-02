@@ -41,6 +41,9 @@ export function createYokaiHook(m: YokaiManager) {
       circle: (id: number) => m.circleInfo(id),
       /** MOMEN-1: 空を 飛ぶ 段・ねらい・地面の 影。飛ばない 妖怪は null */
       soar: (id: number) => m.soarInfo(id),
+      /** MOMEN-1 PR 2: 仲良し・友だち */
+      momen: (id: number) => m.momenBond(id),
+      momenFriend: (who: 1 | 2) => m.momenFriend(who),
       /** MOMEN-1: まきつき落としの ようす（写し）。つかまって いなければ null */
       grab: () => {
         const g = m.grabInfo();

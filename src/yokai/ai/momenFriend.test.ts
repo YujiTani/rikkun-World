@@ -197,7 +197,11 @@ describe('たこの 進み（AC21・AC22）', () => {
     s.flying[1] = true;
     s.r.step(300);
     s.r.clock.phase = 'dusk';
-    s.r.step(300);
+    for (let i = 0; i < 299; i++) {
+      s.r.step(1);
+      expect(s.r.info(id).position.y - FEET, `夕方 ${i}: 上がらない`).toBeLessThanOrEqual(LOW + 0.6);
+    }
+    s.r.step(1);
     expect(Math.abs(s.bond(id).progress - 600)).toBeLessThanOrEqual(2);
     s.r.clock.phase = 'night';
     s.r.step(300);
@@ -267,6 +271,18 @@ describe('2 人（AC24）・友だちは 1 人 1 体', () => {
     expect(s.bond(id).friendOf).toBe(2);
     expect(s.made).toEqual([2]);
     expect(s.api.momenFriend(1)).toBeNull();
+  });
+
+  it('1P が 先に あげても、2P の ほうが 長ければ 2P', () => {
+    const s = setup({ two: true });
+    const id = child(s);
+    s.flying[1] = true;
+    until(s, id, 600);
+    s.flying[1] = false;
+    s.flying[2] = true;
+    until(s, id, TOTAL);
+    expect(s.bond(id).friendOf).toBe(2);
+    expect(s.made).toEqual([2]);
   });
 
   it('友だちが いる 人だけが あげても 進まない。もう 1 人は なれて、1P の 友だちは かわらない', () => {

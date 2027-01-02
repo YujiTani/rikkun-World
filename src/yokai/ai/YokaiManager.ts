@@ -22,20 +22,21 @@ import { createStaggerBook, type StaggerBook, type StaggerBy, type StaggerInfo }
 import { YOKAI_STATS } from '../stats';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { KIND_TRAITS } from '../traits';
-import { boxesOf, hurtBoxesOf, syncTransform } from './body';
-import { isDayChild } from './soarCalm';
+import { syncTransform } from './body';
+import { YokaiHitQuery } from './hitQuery';
+import { YokaiMomenFriends, type MomenBondInfo, type MomenMark, type MomenSave } from './momenFriend';
 import { YokaiChaser } from './chase';
 import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
 import { YokaiDefeat } from './defeat';
 import { BurstFx } from './effects';
 import { dashInfoOf, isShine, type DashInfo, type DashPosed } from './dash';
-import { DT, type CirclePhase, type Ent, type YokaiField } from './entity';
+import { DT, isFriend, type CirclePhase, type Ent, type YokaiField } from './entity';
 import { YokaiEvents } from './events';
 import { YokaiFall } from './fall';
 import { YokaiFireballs } from './fireballs';
 import { YokaiGrabber, type GrabInfo } from './grabber';
-import { aabbOverlap, obbBounds, rayObb, yawToward, type Aabb, type OBox } from './geometry';
+import { yawToward } from './geometry';
 import { disposeHpBarMaterials, type HpBarState } from './hpBar';
 import { YokaiHurt } from './hurt';
 import { YokaiIceMoves, type IcicleShadow } from './iceMoves';
@@ -56,8 +57,6 @@ import { aim, aimAt, currentTarget, pickTarget, writePlayers } from './target';
 
 // 外から使う型の名前は、これまでどおり この ファイルから 読める
 export type { HookYokaiEvent, SpawnOptions, YokaiManagerOptions } from './managerTypes';
-
-const tmpBox: Aabb = { minX: 0, minY: 0, minZ: 0, maxX: 0, maxY: 0, maxZ: 0 };
 
 /**
  * 妖怪たち（出現・AI・攻撃・火の玉・たおれる・帰る）。仕様 M3-combat §2.3〜§2.5・§2.9・§4.2〜§4.4
@@ -105,12 +104,8 @@ export class YokaiManager implements YokaiWorld {
   private readonly ice: YokaiIceMoves;
   private readonly pairs: YokaiPairs;
 
-  private readonly boxList: OBox[] = [];
-  private readonly aimPool: { id: number; min: Vec3; max: Vec3 }[] = [];
-  private readonly aimView: { id: number; min: Vec3; max: Vec3 }[] = [];
-  /** raycastAll の 使いまわす 入れ物（LEGEND-4） */
-  private readonly rayPool: YokaiRayHit[] = [];
-  private readonly rayView: YokaiRayHit[] = [];
+  private readonly hits: YokaiHitQuery;
+  private readonly momen: YokaiMomenFriends;
 
   /** 妖怪の列（係どうしで共有する入れ物 `f` の中身。テストも この名前で のぞく） */
   private get ents(): Ent[] {
@@ -124,6 +119,7 @@ export class YokaiManager implements YokaiWorld {
     const time: TimeOfDay = opts.time;
     const f = this.f;
     this.getPlayer = opts.getPlayer;
+    this.hits = new YokaiHitQuery({ f, time });
     this.S = opts.settings ?? createW2Settings();
     this.stagBook = createStaggerBook(this.S);
     this.config = opts.config ?? createYokaiConfig();
@@ -177,7 +173,8 @@ export class YokaiManager implements YokaiWorld {
     const grabber = (this.grabber = new YokaiGrabber({ world, f, combat: opts.combat, opts, rise: (e) => this.soarer.release(e), miss: (e) => this.soarer.giveUpGrab(e) }));
     const grabRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x93a2b); // MOMEN-1: まきつきの くじ
     const driftRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x2b91f7);
-    this.soarer = new YokaiSoarer({ world, time, rng: driftRng, config: this.config, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget'), grabRng, grabber });
+    const momen = (this.momen = new YokaiMomenFriends({ world, time, f, config: this.config, opts, spawn: (x, y, z) => this.byId(this.spawner.spawnByHand('ittan_momen', x, y, z, {}))! }));
+    this.soarer = new YokaiSoarer({ momen, world, time, rng: driftRng, config: this.config, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget'), grabRng, grabber });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
       world,
@@ -194,6 +191,7 @@ export class YokaiManager implements YokaiWorld {
       pairs,
       stag: this.stagBook,
       placement,
+      momen,
       onModelHit: (e, box) => contact.onModelHit(e, box),
     });
   }
@@ -203,6 +201,10 @@ export class YokaiManager implements YokaiWorld {
   /** その妖怪の見た目（ふちどり用。いなければ null） */
   modelOf(id: number): YokaiBase | null {
     return this.ents.find((q) => q.id === id)?.model ?? null;
+  }
+
+  private byId(id: number): Ent | undefined {
+    return this.ents.find((q) => q.id === id);
   }
 
   /** 生きて いる 妖怪の id か〔作らない。やかたの 挑戦が 毎ステップ 見る〕 */
@@ -215,82 +217,18 @@ export class YokaiManager implements YokaiWorld {
     return this.ents.map((e) => this.presenter.infoOf(e));
   }
 
-  /** ねらい補助用（CHAR-1 第 5.2 版）: 妖怪の当たりの箱（ねらいと同じに広げた箱）の 世界の外接の箱。毎回 同じ入れ物を使いまわす */
+  /** ねらい補助用（CHAR-1）: 妖怪の 当たりの 箱の 外接の 箱（hitQuery.ts） */
   aimBoxes(by: 'bow' | 'melee' = 'bow'): readonly { id: number; min: Vec3; max: Vec3 }[] {
-    let n = 0;
-    for (const e of this.ents) {
-      // MOMEN-1: 昼の 一反木綿は 弓の 自動ねらいの 相手に しない（すで・刀の 当て助けは する = たたける）
-      if (by === 'bow' && isDayChild(e, this.opts.time.phase())) continue;
-      syncTransform(e);
-      for (const b of hurtBoxesOf(e, this.boxList)) {
-        b.hx += AI_CONST.hitPad;
-        b.hy += AI_CONST.hitPad;
-        b.hz += AI_CONST.hitPad;
-        const bb = obbBounds(b, e.x, e.y, e.z, e.yaw, tmpBox);
-        let o = this.aimPool[n];
-        if (!o) this.aimPool[n] = o = { id: 0, min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
-        o.id = e.id;
-        o.min.x = bb.minX; o.min.y = bb.minY; o.min.z = bb.minZ;
-        o.max.x = bb.maxX; o.max.y = bb.maxY; o.max.z = bb.maxZ;
-        this.aimView[n] = o;
-        n++;
-      }
-    }
-    this.aimView.length = n;
-    return this.aimView;
+    return this.hits.aimBoxes(by);
   }
 
   raycast(origin: Vec3, dir: Vec3, maxDistance: number): YokaiRayHit | null {
-    let best: YokaiRayHit | null = null;
-    for (const e of this.ents) {
-      syncTransform(e);
-      for (const b of hurtBoxesOf(e, this.boxList)) {
-        // 攻撃を受ける判定だけ、左右・上下に広げる（ぶつかり・置けないの箱は広げない）
-        b.hx += AI_CONST.hitPad;
-        b.hy += AI_CONST.hitPad;
-        b.hz += AI_CONST.hitPad;
-        const d = rayObb(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, b, e.x, e.y, e.z, e.yaw);
-        if (d >= 0 && d <= maxDistance && (best === null || d < best.distance)) {
-          best = { id: e.id, kind: e.kind, distance: d };
-        }
-      }
-    }
-    return best;
+    return this.hits.raycast(origin, dir, maxDistance);
   }
 
-  /**
-   * LEGEND-4（黒龍の や）: 線に かかる 妖怪を ぜんぶ（1 体 1 つ・その 体の いちばん 近い 箱まで の きょり・近い 順）。
-   * 妖怪を 1 周 するだけ（O(体の 数)）。返す 配列と 中身は 使いまわす（毎ステップ new しない）
-   */
+  /** LEGEND-4（黒龍の や）: 線に かかる 妖怪を ぜんぶ（近い 順） */
   raycastAll(origin: Vec3, dir: Vec3, maxDistance: number): readonly YokaiRayHit[] {
-    let n = 0;
-    for (const e of this.ents) {
-      syncTransform(e);
-      let best = -1;
-      for (const b of hurtBoxesOf(e, this.boxList)) {
-        b.hx += AI_CONST.hitPad;
-        b.hy += AI_CONST.hitPad;
-        b.hz += AI_CONST.hitPad;
-        const d = rayObb(origin.x, origin.y, origin.z, dir.x, dir.y, dir.z, b, e.x, e.y, e.z, e.yaw);
-        if (d >= 0 && d <= maxDistance && (best < 0 || d < best)) best = d;
-      }
-      if (best < 0) continue;
-      let h = this.rayPool[n];
-      if (!h) this.rayPool[n] = h = { id: 0, kind: e.kind, distance: 0 };
-      h.id = e.id;
-      h.kind = e.kind;
-      h.distance = best;
-      // 近い 順に 差しこむ（体の 数は 少ない）
-      let i = n++;
-      while (i > 0 && this.rayPool[i - 1]!.distance > best) {
-        this.rayPool[i] = this.rayPool[i - 1]!;
-        i--;
-      }
-      this.rayPool[i] = h;
-    }
-    this.rayView.length = n;
-    for (let i = 0; i < n; i++) this.rayView[i] = this.rayPool[i]!;
-    return this.rayView;
+    return this.hits.raycastAll(origin, dir, maxDistance);
   }
 
   /** テスト用: 体力を 決める（最大を こえて も よい。0 以下 は 1 に する） */
@@ -319,7 +257,7 @@ export class YokaiManager implements YokaiWorld {
   /** WEAPON-9 §5.3.1: (x, z) の ほうへ 水平に dist だけ すいよせる。ふだんの 当たり判定の 中で 動く（かべで 止まる）。上下は かえない */
   pull(id: number, x: number, z: number, dist: number): void {
     const e = this.ents.find((q) => q.id === id);
-    if (!e || e.state === 'dying' || e.state === 'leaving' || e.remove || e.knockLeft > 0) return;
+    if (!e || isFriend(e) || e.state === 'dying' || e.state === 'leaving' || e.remove || e.knockLeft > 0) return;
     const dx = x - e.x;
     const dz = z - e.z;
     const d = Math.hypot(dx, dz);
@@ -345,15 +283,7 @@ export class YokaiManager implements YokaiWorld {
   }
 
   occupies(x: number, y: number, z: number): boolean {
-    if (this.walls.at(x, y, z)) return true; // YUKI-1: 氷の 壁の マスにも 置けない
-    const cell: Aabb = { minX: x, maxX: x + 1, minY: y, maxY: y + 1, minZ: z, maxZ: z + 1 };
-    for (const e of this.ents) {
-      syncTransform(e);
-      for (const b of boxesOf(e, this.boxList)) {
-        if (aabbOverlap(obbBounds(b, e.x, e.y, e.z, e.yaw, tmpBox), cell)) return true;
-      }
-    }
-    return false;
+    return this.walls.at(x, y, z) || this.hits.occupies(x, y, z); // YUKI-1: 氷の 壁の マスにも 置けない
   }
 
   // ---------------------------------------------------------------- 氷の 壁・雪の ペア（YUKI-1）
@@ -434,9 +364,38 @@ export class YokaiManager implements YokaiWorld {
     return this.presenter.markAnchor(id);
   }
 
-  /** たこを 使った 人の そばに、時刻に かかわらず 一反木綿を 出す */
-  spawnFromKite(position: Vec3, yawDeg: number): boolean {
-    return this.spawner.spawnFromKite(position, yawDeg);
+  /** たこを 使った 人の そばに、時刻に かかわらず 一反木綿を 出す（友だちの いる 人には 出さない） */
+  spawnFromKite(position: Vec3, yawDeg: number, who: 1 | 2 = 1): boolean {
+    return !this.momen.has(who) && this.spawner.spawnFromKite(position, yawDeg);
+  }
+
+  // ---------------------------------------------------------------- MOMEN-1 PR 2: 友だち（momenFriend.ts）
+
+  /** 一反木綿の 仲良し（一反木綿で なければ null） */
+  momenBond(id: number): MomenBondInfo | null {
+    const e = this.byId(id);
+    return e && !e.remove && KIND_TRAITS[e.kind].soars ? this.momen.bondInfo(e) : null;
+  }
+
+  momenFriend(who: 1 | 2): number | null {
+    return this.momen.idOf(who);
+  }
+
+  hasMomenFriend(who: 1 | 2): boolean {
+    return this.momen.has(who);
+  }
+
+  serializeMomen(): MomenSave | null {
+    return this.momen.serialize();
+  }
+
+  restoreMomen(data: unknown): void {
+    this.momen.restore(data);
+  }
+
+  /** 画面の ハート・手がかり用: 友だちで ない 昼の 子 */
+  momenMark(): MomenMark | null {
+    return this.momen.mark();
   }
 
   // ---------------------------------------------------------------- テストの窓口用
@@ -508,6 +467,7 @@ export class YokaiManager implements YokaiWorld {
     this.spawner.spawnTick();
     this.spawner.leaveTick();
     this.spawner.farTick();
+    this.momen.tick();
     this.grabber.tick();
 
     for (const e of f.ents) {

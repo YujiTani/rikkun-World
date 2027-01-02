@@ -3380,6 +3380,7 @@
     "contactDamage": 1,
     "fallDamagePerBlock": 1,
     "knockback": 1,
+    "momenFriendSteps": 1800,
     "nurikabeMax": 1,
     "safeFallHeight": 3,
     "takoHachimakiMax": 2,

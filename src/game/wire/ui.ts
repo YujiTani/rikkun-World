@@ -1,4 +1,5 @@
 // main.ts の 流れ 6: HUD・画面の 演出・実績と 画面。
+import { MomenMarks } from '../../ui/momenMarks';
 import { DigFx } from '../../fx/DigFx';
 import { CombatFx } from '../../fx/combatFx';
 import { createCombatUi } from '../../fx/combatUi';
@@ -126,6 +127,7 @@ export function wireHud(deps: WiredAnimalView) {
   const titleAnnounce = new TitleAnnounce(hud);
   const yokaiNameplates = new YokaiNameplates(hud);
   const staggerIcons = new StaggerIcons(hud, './models/fx/');
+  const momenMarks = new MomenMarks(hud); // MOMEN-1: 昼の 一反木綿の ハート・ふきだし
   shared.staggerIcons = staggerIcons;
   const stagIconBuf: { id: number; x: number; y: number; z: number; titled: boolean }[] = [];
   const plateBuf: { id: number; text: string; x: number; y: number; z: number; dist: number }[] = [];
@@ -240,7 +242,7 @@ export function wireHud(deps: WiredAnimalView) {
   return {
     arrowVisuals, stuckVisuals, notice, bladeHud, wearNotice, clockPhases, combatUi, levelHud, buffIcons,
     hotbar, shiningCooldownOf, hintSettings, actionHint, titleAnnounce, yokaiNameplates, staggerIcons,
-    stagIconBuf, plateBuf, yokaiFocus, hintVisible, nameOf, inventoryScreen, log, logPage, pickupLog,
+    momenMarks, stagIconBuf, plateBuf, yokaiFocus, hintVisible, nameOf, inventoryScreen, log, logPage, pickupLog,
     craftHud, furnaceFx, fx, farmHint, animalHint, natsukiPanel, itadakimasu, coopMenu, farmAimHud,
   };
 }
@@ -621,6 +623,7 @@ export function wireAchievements(deps: WiredWeaponFx) {
     // COOP-1 5f-2: 実績の 持ち主は たおした 人（帯は その 人の 半分に 出る）
     achievements.withWho(who, () => achievements.feedDefeat({ kind, tick: game.tick, with: defeatWith(who === 2 ? shared.p2.inventory : inventory), hp: who === 2 ? shared.p2Hp() : combat.hp() }));
   };
+  shared.onMomenFriendAch = (who) => achievements.withWho(who, () => achievements.feedMomenFriend()); // MOMEN-1
   // YUKI-1: 「ゆきの ふたり」は 2 人で 1 つ。持ち主は 1P（1P が 当てて いない ときだけ 2P）
   shared.onPairDefeatAch = (info) => achievements.withWho(info.hit1 ? 1 : 2, () => achievements.feedYukiPair());
   return {

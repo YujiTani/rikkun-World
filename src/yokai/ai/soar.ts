@@ -5,7 +5,7 @@ import type { IttanMomen } from '../models/ittan_momen';
 import { YOKAI_STATS } from '../stats';
 import type { YokaiChaser } from './chase';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
-import { DT, soarPinned, type Ent, type SoarPhase, type SoarState, type YokaiField } from './entity';
+import { DT, isFriend, soarPinned, type Ent, type SoarPhase, type SoarState, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { yawToward } from './geometry';
 import { nextMove, type SoarMove } from './grab';
@@ -50,6 +50,8 @@ interface SoarDeps {
   /** まきつきの くじ（シード付き） */
   grabRng: Rng;
   grabber: Pick<YokaiGrabber, 'canStart' | 'tryCatch'>;
+  /** 友だち・よろこび中の 子の 動き（momenFriend.ts） */
+  momen: { drive: (e: Ent, s: SoarState) => boolean };
 }
 
 /** 攻撃の 段（state は 'attack'） */
@@ -92,7 +94,7 @@ export class YokaiSoarer {
   /** テスト窓口 attackNow: すぐ 合図を 始める。線が 通らなければ null。hitInSteps = 合図 ＋ 道のり */
   attackNow(e: Ent, move: SoarMove = 'dive'): { hitInSteps: number } | null {
     const s = (e.soar ??= newState());
-    if (e.stag || isDayChild(e, this.d.time.phase()) || !this.clearToPlayer(e) || (move === 'grab' && !this.d.grabber.canStart())) return null;
+    if (e.stag || isFriend(e) || isDayChild(e, this.d.time.phase()) || !this.clearToPlayer(e) || (move === 'grab' && !this.d.grabber.canStart())) return null;
     const { f } = this.d;
     e.yaw = yawToward(f.px - e.x, f.pz - e.z);
     const dist = Math.hypot(f.px - e.x, f.py + T.aimHeight - e.y, f.pz - e.z);
@@ -114,6 +116,7 @@ export class YokaiSoarer {
 
   /** 昼の 子が たたかれた（体力は へらない）。昼の 子で なければ false */
   calmHit(e: Ent, from: { x: number; z: number }): boolean {
+    if (isFriend(e)) return true; // 友だちは はなれも しない
     if (!isDayChild(e, this.d.time.phase())) return false;
     fleeFrom(e, (e.soar ??= newState()), from);
     return true;
@@ -128,6 +131,8 @@ export class YokaiSoarer {
       this.staggered(e, s);
     } else if (s.parried) {
       this.enterRise(e, s);
+    } else if (this.d.momen.drive(e, s)) {
+      // 友だち・よろこび中（momenFriend.ts が 動かした）
     } else if (isDayChild(e, this.d.time.phase())) {
       tickCalm(this.d, e, s, this.d.time.phase() === 'dusk');
     } else if (e.ai || (s.phase !== 'idle' && s.phase !== 'circle')) {

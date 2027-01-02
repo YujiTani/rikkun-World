@@ -1,4 +1,5 @@
 import type { Camera } from 'three';
+import { MomenMarks, type MomenMarkView } from './momenMarks';
 import type { DayPhase } from '../contracts';
 import type { TimeSettings } from '../time/config';
 import { halfOf, newViewRectsScratch, viewRects, type Rect, type ViewRects } from '../duo/viewRects';
@@ -171,6 +172,8 @@ export interface Halves1P {
   /** 1P の ひるみの 印（2P の 分は twin として つなぐ） */
   stagger: StaggerIcons;
   macho: MachoMarks;
+  /** MOMEN-1: 昼の 一反木綿の ハート・ふきだし */
+  momen: MomenMarks;
 }
 
 export interface DuoHalvesDeps {
@@ -190,6 +193,9 @@ export interface PaneFeed {
   /** 名札・ひるみの 印を 出して よい（遊びの 画面） */
   visible: boolean;
   macho: MachoMarkInput | null;
+  /** MOMEN-1: 1P・2P の ハート・ふきだし */
+  momen1: MomenMarkView | null;
+  momen2: MomenMarkView | null;
 }
 
 interface Built {
@@ -204,6 +210,7 @@ interface Built {
   craft: CraftHint;
   plates: YokaiNameplates;
   stagger: StaggerIcons;
+  momen: MomenMarks;
 }
 
 const NO_ITEMS: readonly NameplateItem[] = [];
@@ -214,7 +221,7 @@ export class DuoHalves {
   /** 2P の 名札の 材料（毎ステップ 同じ 入れものに 書く） */
   readonly plates2: NameplateItem[] = [];
   /** 1P の 区画に 渡す 世界の 物 */
-  readonly feed: PaneFeed = { plates: NO_ITEMS, stagger: [], visible: false, macho: null };
+  readonly feed: PaneFeed = { plates: NO_ITEMS, stagger: [], visible: false, macho: null, momen1: null, momen2: null };
   /** 時計の 実測（clock-p1・clock-p2。箱の 大きさ。0 なら まだ） */
   private readonly clockSize_ = { w: 0, h: 0 };
   private measureCount = 0;
@@ -242,6 +249,7 @@ export class DuoHalves {
       craft: new CraftHint(hud, undefined, 2),
       plates: new YokaiNameplates(hud, 2),
       stagger: new StaggerIcons(hud, './models/fx/'),
+      momen: new MomenMarks(hud, 2),
     };
   }
 
@@ -276,6 +284,7 @@ export class DuoHalves {
         b.craft.update(false, 0);
         b.plates.hideAll();
         b.stagger.hideAll();
+        b.momen.hide();
         this.plates2.length = 0;
       }
     }
@@ -371,9 +380,11 @@ export class DuoHalves {
       p.nameplates.update(f.plates, cam, pane);
       p.stagger.update(f.stagger, cam, f.visible, pane, false);
       if (f.macho) p.macho.update(f.macho, cam, f.visible, pane);
+      p.momen.update(f.momen1, cam, pane);
     } else if (this.b) {
       this.b.plates.update(this.plates2, cam, pane);
       this.b.stagger.update(f.stagger, cam, f.visible, pane, false);
+      this.b.momen.update(f.momen2, cam, pane);
     }
   }
 }

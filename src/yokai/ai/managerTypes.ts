@@ -32,7 +32,15 @@ export type HookYokaiEvent =
 /** プレイヤーの位置と向きだけがあればよい */
 export type PlayerLike = Pick<PlayerState, 'position'>;
 
-export interface YokaiManagerOptions {
+/** MOMEN-1 PR 2: たこと 友だちの 窓口 */
+interface MomenPorts {
+  /** その 人の たこの 場所（上げて いなければ null） */
+  kiteOf?: (who: 1 | 2) => Vec3 | null;
+  /** 仲良しに なった ステップに 1 回（読みこみでは 呼ばない） */
+  onMomenFriend?: (who: 1 | 2) => void;
+}
+
+export interface YokaiManagerOptions extends MomenPorts {
   world: VoxelWorld;
   time: TimeOfDay;
   /** 足もとの中央 */

@@ -34,6 +34,8 @@ const SELF: Readonly<ClothPose> = { ...HOLD, lift: -14, tip: 18, aw: 0.35, speed
 /** ブロック: まきつきの じくの まん中の 高さ（胴。足もとから）・よけられて すまきの ときの 高さ */
 const BODY_Y = 0.9;
 const SELF_Y = 0.5;
+/** 友だちの リボンの 色（水色。ふちの 赤と まざらない） */
+const RIBBON = 0x5fd8ff;
 /** 青い フラッシュの 色の かけ算（よるの 藍色の 布が 明るい 青に 見える） */
 const FLASH = { r: 0.7, g: 1.8, b: 3 } as const;
 const KEYS = Object.keys(CIRCLE) as (keyof ClothPose)[];
@@ -50,6 +52,26 @@ const spin = (g: number): number => {
   const u = Math.max(0, g - 8) / 60;
   return -TAU * 1.5 * (u - 0.35 * (1 - Math.exp(-u / 0.35)));
 };
+
+/** 水色の リボン: 羽 2 枚と たれ 2 本 ＋ 結び目（三角形 5・描画 1） */
+function makeRibbon(): THREE.Mesh {
+  const w = 0.55;
+  const h = 0.3;
+  const tri = (...p: number[]): number[] => p;
+  const pos: number[] = [];
+  for (const side of [-1, 1]) {
+    // 羽（上から 見て 大きく 見える ように 少し ねかせる）
+    pos.push(...tri(0, 0.06, 0, side * w, 0.06 + h, -0.12, side * w, 0.06 - h * 0.6, 0.18));
+    // たれ
+    pos.push(...tri(0, 0.04, 0, side * 0.36, -0.06, 0.52, side * 0.12, -0.04, 0.58));
+  }
+  pos.push(...tri(-0.12, 0.12, -0.08, 0.12, 0.12, -0.08, 0, 0.1, 0.14));
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: RIBBON, side: THREE.DoubleSide }));
+  mesh.frustumCulled = false;
+  return mesh;
+}
 
 export class IttanMomen extends YokaiBase {
   readonly id = 'ittan_momen';
@@ -95,6 +117,8 @@ export class IttanMomen extends YokaiBase {
   private readonly at = new THREE.Vector3();
   private readonly to = new THREE.Vector3();
   private grabMarks: GrabMarks | null = null;
+  /** 友だちの しるし（水色の 大きい リボン。しっぽ。はじめて 使う とき 作る） */
+  private ribbon: THREE.Mesh | null = null;
   private flashing = false;
   private readonly plain = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
   private readonly tinted = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
@@ -327,6 +351,7 @@ export class IttanMomen extends YokaiBase {
     if (low < -sink) this.body.position.y -= low + sink;
     this.head.position.copy(this.cloth.crownPos);
     this.head.quaternion.copy(this.cloth.crownQuat);
+    if (this.ribbon?.parent) this.cloth.tailInto(this.ribbon.position);
     if (this.focused()) this.cloth.writeHull(this.hullWidth);
   }
 
@@ -356,6 +381,16 @@ export class IttanMomen extends YokaiBase {
     mat.map = maps[this.stage];
   }
 
+  /** MOMEN-1 §3: 友だちは しっぽに 水色の リボン */
+  setFriend(on: boolean): void {
+    if (on && !this.ribbon) this.ribbon = makeRibbon();
+    if (!this.ribbon) return;
+    if (on && this.ribbon.parent !== this.body) {
+      this.body.add(this.ribbon);
+      this.cloth.tailInto(this.ribbon.position);
+    } else if (!on) this.body.remove(this.ribbon);
+  }
+
   protected poseDie(k: number): void {
     this.body.rotation.y = 720 * DEG * k;
   }
@@ -364,5 +399,7 @@ export class IttanMomen extends YokaiBase {
     super.dispose();
     this.cloth.dispose();
     this.grabMarks?.dispose();
+    this.ribbon?.geometry.dispose();
+    (this.ribbon?.material as THREE.Material | undefined)?.dispose();
   }
 }

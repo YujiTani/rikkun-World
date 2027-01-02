@@ -40,6 +40,7 @@ import type { WiredFrame } from './wire/save';
 import { createFootsteps } from '../fx/footsteps';
 import { feedArrowEvents } from '../duo/p2Feed';
 import { createPersonGrab } from './wire/grab';
+import { createMomenHud } from './wire/momenHud';
 import { GRAB_DETAIL } from '../yokai/ai/soarTuning';
 
 export function createStep(deps: WiredFrame): (dt: number) => void {
@@ -58,7 +59,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     yokaiFocus, hintVisible, titleAnnounce, machoMarkIn, machoMarks, yokaiNameplates, plateBuf,
     staggerIcons, stagIconBuf, natsukiPanel, actionHint, farmHint, plainReading, farmAimHud, nameOf,
     hotbar, shiningCooldownOf, inventoryScreen, storageScreen, achievementsPage, logPage, inventoryTabs,
-    updateAchievements, save, gadgets, seat, hammer,
+    updateAchievements, save, gadgets, seat, hammer, momenMarks,
   } = deps;
   /** シャイニングの ドーム: 始めてから まだ 当たって いない（最初の 当たりだけ 大）。1P も 2P も 同じ 部品（legendImpact.ts） */
   const legendImpact = newLegendImpactState();
@@ -101,6 +102,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       gadgets.kite.onHeld(null);
     },
   });
+  /** MOMEN-1: 1P の ハートと たこの 手がかり */
+  const momenHud1 = createMomenHud({ who: 1, manager: () => yokaiM, night: () => time.phase() === 'night' });
   return (dt: number): void => {
     streamFrame(game.frameStep);
     audioStep();
@@ -507,8 +510,11 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const tid = hintVisible() ? dig.animalTarget() : null;
       natsukiPanel.update(tid === null ? null : animals.natsukiView(tid));
     }
+    const momen = momenHud1({ position: controller.state.position, held: inventory.held()?.item ?? null, slots: () => inventory.slots(), flying: gadgets.kite.up(), visible: screen.mode() === 'play' });
+    if (feed === null) momenMarks.update(momen.view, game.camera);
+    else feed.momen1 = momen.view;
     updateHint1Pad();
-    actionHint.update(hintVisible() && !grab1.held() ? actionHintLines(dig.previewRightClick(), dig.previewLeftClick(), { carryProgress: dig.carryProgress(), carrying: animals.carrying() !== null, held: tools.current().item, heldIsPickaxe: tools.current().kind === 'pickaxe', heldIsBlade: tools.current().kind === 'blade', get yakataChest() { return shared.yakataChestAimed(); } }) : {});
+    actionHint.update(hintVisible() && !grab1.held() ? actionHintLines(dig.previewRightClick(), dig.previewLeftClick(), { carryProgress: dig.carryProgress(), carrying: animals.carrying() !== null, held: tools.current().item, heldIsPickaxe: tools.current().kind === 'pickaxe', heldIsBlade: tools.current().kind === 'blade', momenKite: momen.button, get yakataChest() { return shared.yakataChestAimed(); } }) : {});
     farmHint.step();
     {
       // 農業の合図: 出ていない状態から 出たとき 1 件（見た目の文は ふりがなを 読みに直す）
@@ -528,7 +534,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       farmAimHud.update(a, ck ? nameOf(VEG_ITEM[ck.kind]) : a ? 'はたけ' : '');
     }
     // #264: シャイニングの 休み 10 秒の のこりを 虹の マスに 出す
-    hotbar.update(dig.toolHint()?.slot ?? null, cooldownCells(inventory.slots(), shiningCooldownOf, legend.state().cooldownLeft));
+    hotbar.update(dig.toolHint()?.slot ?? momen.slot, cooldownCells(inventory.slots(), shiningCooldownOf, legend.state().cooldownLeft));
     inventoryScreen.update();
     storageScreen.update();
     achievementsPage.update();

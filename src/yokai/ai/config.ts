@@ -36,6 +36,8 @@ export interface YokaiConfig {
   yokaiSpawnNearExclude: number;
   yokaiAutoSpawn: boolean;
   yokaiWander: boolean;
+  /** MOMEN-1 §4.4: たこで 仲良くなる までの 進み（ステップ）。ハートは 1/3・2/3・全部 */
+  momenFriendSteps: number;
   /** あさ の始めから、全員が帰るまで（ステップ） */
   yokaiLeaveTicks: number;
   /** 押す距離（妖怪・プレイヤーとも。パンチの C と同じ名前） */
@@ -73,6 +75,7 @@ export function createYokaiConfig(): YokaiConfig {
     yokaiSpawnNearExclude: 8,
     yokaiAutoSpawn: true,
     yokaiWander: true,
+    momenFriendSteps: 1800, // ステップ（30 秒）
     yokaiLeaveTicks: 600,
     knockback: 1.0,
     contactDamage: 1,

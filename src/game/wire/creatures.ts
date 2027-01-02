@@ -98,6 +98,8 @@ export function wireYokai(deps: WiredFighters) {
     time,
     getPlayer: () => controller.state,
     partner: () => shared.duoYokai(),
+    kiteOf: (who) => shared.kiteOf[who](),
+    onMomenFriend: (who) => shared.onMomenFriendAch(who),
     grabAllowed: (who) => shared.grabAllowed[who](),
     bowAim: (who) => {
       if (who === 2) return shared.duoBowAim();
