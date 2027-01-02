@@ -181,6 +181,53 @@ describe('夕方は 上がる だけ。夜は 敵（AC20）', () => {
   });
 });
 
+describe('夕方に たたいても 矢でも へらない（AC19・PO 2027-01-02: 昼と 同じ）', () => {
+  for (const [name, steps] of [
+    ['上がる とちゅう', 60],
+    ['上がりきった あと', CHANGE + 60],
+  ] as const) {
+    /** 昼の 子を 夕方に して steps ステップ 進める */
+    function duskChild(): { r: Rig; id: number } {
+      const { r, id } = dayChild(3);
+      r.step(5);
+      r.clock.phase = 'dusk';
+      r.step(steps);
+      if (steps < CHANGE) {
+        expect(height(r, id)).toBeGreaterThan(LOW + 1);
+        expect(height(r, id)).toBeLessThan(T.circleHeight - 1);
+      } else expect(Math.abs(height(r, id) - T.circleHeight)).toBeLessThanOrEqual(0.5);
+      r.m.takeHookEvents();
+      return { r, id };
+    }
+
+    it(`${name}: 体力は そのまま、5 ブロック はなれる`, () => {
+      const { r, id } = duskChild();
+      const before = { ...r.info(id) };
+      const p = { ...before.position };
+      expect(r.m.damage(id, 4, r.player.position, { dist: 2, up: 3 })).toBe(0);
+      r.step(CHANGE);
+      expect(r.info(id).hp).toBe(before.hp);
+      expect(Math.abs(flat(r.info(id).position, p) - 5)).toBeLessThanOrEqual(0.75);
+      expect(flat(r.info(id).position, r.player.position)).toBeGreaterThan(flat(p, r.player.position) + 4);
+      expect(Math.abs(height(r, id) - T.circleHeight), 'はなれた あとも 高さ 12 へ').toBeLessThanOrEqual(0.5);
+    });
+
+    it(`${name}: 大きな ダメージでも たおれない・落とし物なし`, () => {
+      const { r, id } = duskChild();
+      expect(r.m.damage(id, 9999, r.player.position)).toBe(0);
+      r.step(CHANGE);
+      expect(present(r, id)).toBe(true);
+      expect(ended(r)).toEqual([]);
+      expect(r.scattered).toEqual([]);
+    });
+
+    it(`${name}: 弓の 自動ねらいの 相手に しない`, () => {
+      const { r, id } = duskChild();
+      expect(r.m.aimBoxes().filter((b) => b.id === id)).toEqual([]);
+    });
+  }
+});
+
 describe('朝: 二つ名なしは 降りて 昼の 姿（AC12）', () => {
   /** 朝に してから 昼の 高さに 落ちつくまでを 確かめる */
   function settles(r: Rig, id: number): void {
