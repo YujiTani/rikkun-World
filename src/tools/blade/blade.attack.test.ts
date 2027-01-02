@@ -280,3 +280,17 @@ describe('AC10 先行入力: 向きは 出る ステップで 決める', () => 
     expect(angDiff(r.blade.state().move!.dirDeg, 90)).toBeLessThan(0.001);
   });
 });
+
+describe('MOMEN-1: 友だちには 当たらない', () => {
+  for (const stance of ['chudan', 'jodan', 'gedan'] as const) {
+    it(`${stance}: 友だちが 手前、敵が うしろ → 当たるのは うしろの 敵だけ`, () => {
+      const r = rig(stance);
+      const friend = r.yokai.add('karakasa', at(180, 1.0));
+      friend.friend = true;
+      const foe = r.yokai.add('karakasa', at(180, 2.0));
+      r.stepWith({ facing: 180, pressed: true });
+      for (let i = 0; i < 110; i++) r.stepWith({ facing: 180 });
+      expect(r.yokai.calls.map((c) => c.id)).toEqual([foe.id]);
+    });
+  }
+});

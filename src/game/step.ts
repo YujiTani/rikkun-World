@@ -104,6 +104,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   });
   /** MOMEN-1: 1P の ハートと たこの 手がかり */
   const momenHud1 = createMomenHud({ who: 1, manager: () => yokaiM, night: () => time.phase() === 'night' });
+  const momenSlots1 = () => inventory.slots();
+  const momenIn1: Parameters<typeof momenHud1>[0] = { position: controller.state.position, held: null, slots: momenSlots1, flying: false, visible: false };
   return (dt: number): void => {
     streamFrame(game.frameStep);
     audioStep();
@@ -510,7 +512,11 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const tid = hintVisible() ? dig.animalTarget() : null;
       natsukiPanel.update(tid === null ? null : animals.natsukiView(tid));
     }
-    const momen = momenHud1({ position: controller.state.position, held: inventory.held()?.item ?? null, slots: () => inventory.slots(), flying: gadgets.kite.up(), visible: screen.mode() === 'play' });
+    momenIn1.position = controller.state.position;
+    momenIn1.held = inventory.held()?.item ?? null;
+    momenIn1.flying = gadgets.kite.up();
+    momenIn1.visible = screen.mode() === 'play';
+    const momen = momenHud1(momenIn1);
     if (feed === null) momenMarks.update(momen.view, game.camera);
     else feed.momen1 = momen.view;
     updateHint1Pad();

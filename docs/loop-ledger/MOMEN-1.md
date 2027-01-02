@@ -45,3 +45,5 @@
 | 1 | test | code-reviewer | 【軽微】PR2 AC51: `onMomenFriend` → 実績（`feedMomenFriend`・`withWho`）のつなぎ込みを見るテストがない。`e2e/momen2.spec.ts` に実績の 1 行を足す | ユニットは両側を別々に見ている | | 直した（PR 2 の 実装で テストに 足した） |
 | 1 | test | code-reviewer | 【軽微】PR2 AC24・AC72: 2P の本物のつなぎ（`kiteOf(2)`、`duoPlay.ts` の `spawnFromKite` に who=2）と、手がかりの本番表示を見るテストがない | テストは偽の kiteOf と純関数だけ | | 直した（PR 2 の 実装で テストに 足した） |
 | 1 | test | code-reviewer | 【軽微】PR2 AC24: 「1P が先に上げ、2P のほうが長い → 2P」がない（先に上げた人にする実装でも通る） | 場合分けの抜け | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | dev | code-reviewer | 【重大】PR2 27033efb: 友だちを `yokai.list()` で当たりを取る所で除いていない。`tools/blade/BladeSystem.ts` の突きは 1 体だけなので前で待つ友だちが吸って敵に当たらない。けさ・`legend/WaveSystem.ts`・`LegendSystem.ts`（雷・ドーム）・`gnomeSweep.ts` も友だちに当たりの演出と摩耗。`PlayerController.nearYokai` は踏み込みが友だちで止まる | `friend` の印を一部の場所だけで見た | 除き忘れ | 直した（各所で friend を飛ばす。突き・けさ・切り上げの後ろの敵のユニット 3 件） |
+| 1 | dev | code-reviewer | 【軽微】PR2: 毎ステップの new（`game/step.ts` の momenHud1 の引数と closure、`momenHud.ts` の 2P、`presenter.infoOf` の spread）と `momenMarks.ts` の毎回の offsetWidth | 使い回していない | | 直した |

@@ -77,7 +77,7 @@ export interface StepContext {
   /** やられた画面のあいだ */
   dead: boolean;
   /** 妖怪の位置（しずか判定用） */
-  yokai: ReadonlyArray<{ position: Vec3; state?: string }>;
+  yokai: ReadonlyArray<{ position: Vec3; state?: string; friend?: boolean }>;
   level: number;
   /** そうび: [head, body, arms, legs] */
   armor: ReadonlyArray<ItemId | null>;
@@ -712,7 +712,7 @@ export class AchievementSystem implements AchievementShowSource {
     if (calm) {
       const r2 = s.achieveCalmYokaiDist * s.achieveCalmYokaiDist;
       for (const y of ctx.yokai) {
-        if (y.state === 'dying') continue;
+        if (y.friend || y.state === 'dying') continue;
         const dx = y.position.x - ctx.position.x;
         const dz = y.position.z - ctx.position.z;
         if (dx * dx + dz * dz <= r2) {

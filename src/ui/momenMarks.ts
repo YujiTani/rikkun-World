@@ -34,8 +34,15 @@ export class MomenMarks {
   private readonly bubble: HTMLDivElement;
   private readonly heartsEl: HTMLDivElement;
   private readonly hearts: HTMLSpanElement[] = [];
-  private key = '';
-  private pos = '';
+  private shown = '';
+  private third = -1;
+  private count = -1;
+  private paneW = 0;
+  private paneH = 0;
+  private boxW = 0;
+  private boxH = 0;
+  private left = NaN;
+  private top = NaN;
 
   constructor(parent: HTMLElement, who: 1 | 2 = 1) {
     this.el = document.createElement('div');
@@ -83,9 +90,14 @@ export class MomenMarks {
     const h = pane?.h ?? window.innerHeight;
     this.el.hidden = false;
     const third = Math.floor(view.fill * 60); // 次の ハートの たまり具合（20 きざみ × 3）
-    const key = `${view.heartsShown}|${view.hearts}|${third}|${view.bubble}`;
-    if (key !== this.key) {
-      this.key = key;
+    // 文字列は 毎ステップ 作らない: 出す 物の 組（4 通り）と 数で くらべる
+    const shown = view.heartsShown ? (view.bubble ? 'both' : 'hearts') : 'bubble';
+    const count = view.heartsShown ? view.hearts : 0;
+    const changed = shown !== this.shown || third !== this.third || count !== this.count;
+    if (changed) {
+      this.shown = shown;
+      this.third = third;
+      this.count = count;
       this.bubble.hidden = !view.bubble;
       this.heartsEl.hidden = !view.heartsShown;
       for (let i = 0; i < this.hearts.length; i++) {
@@ -93,17 +105,22 @@ export class MomenMarks {
         this.hearts[i]!.style.setProperty('--fill', i === view.hearts ? `${(third - view.hearts * 20) * 5}%` : '0%');
       }
     }
+    // 大きさを はかるのは 中身か 画面が かわった ときだけ（offsetWidth は レイアウトを 走らせる）
+    if (changed || w !== this.paneW || h !== this.paneH || this.boxW === 0) {
+      this.paneW = w;
+      this.paneH = h;
+      this.boxW = this.el.offsetWidth;
+      this.boxH = this.el.offsetHeight;
+    }
     // 画面の はしでは 中に おさめる
-    const bw = this.el.offsetWidth;
-    const bh = this.el.offsetHeight;
     const cx = ((tmp.x + 1) / 2) * w;
     const cy = ((1 - tmp.y) / 2) * h;
-    const left = (pane?.x ?? 0) + Math.max(0, Math.min(w - bw, cx - bw / 2));
-    const top = (pane?.y ?? 0) + Math.max(0, Math.min(h - bh, cy - bh));
-    const pos = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-    if (pos !== this.pos) {
-      this.pos = pos;
-      this.el.style.transform = pos;
+    const left = Math.round((pane?.x ?? 0) + Math.max(0, Math.min(w - this.boxW, cx - this.boxW / 2)));
+    const top = Math.round((pane?.y ?? 0) + Math.max(0, Math.min(h - this.boxH, cy - this.boxH)));
+    if (left !== this.left || top !== this.top) {
+      this.left = left;
+      this.top = top;
+      this.el.style.transform = `translate(${left}px, ${top}px)`;
     }
   }
 }

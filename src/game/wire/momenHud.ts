@@ -78,8 +78,13 @@ export function createP2MomenHud(
 ) {
   const hud = createMomenHud({ who: 2, manager: () => shared.yokaiManager, night: () => time.phase() === 'night' });
   const slots = (): ReadonlyArray<ItemStack | null> => shared.p2.inventory.slots();
+  const input: MomenHudInput = { position: { x: 0, y: 0, z: 0 }, held: null, slots, flying: false, visible: false };
   return (held: string | null, flying: boolean, visible: boolean): boolean => {
-    const out = hud({ position: body().state.position, held, slots, flying, visible });
+    input.position = body().state.position;
+    input.held = held;
+    input.flying = flying;
+    input.visible = visible;
+    const out = hud(input);
     if (shared.duoPaneFeed) shared.duoPaneFeed.momen2 = out.view;
     ui.hotbarHint = out.slot;
     return out.button;

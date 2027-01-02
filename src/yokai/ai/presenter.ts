@@ -101,7 +101,7 @@ export class YokaiPresenter {
   infoOf(e: Ent): YokaiInfo {
     let yawDeg = (e.yaw / DEG) % 360;
     if (yawDeg < 0) yawDeg += 360;
-    return {
+    const info: YokaiInfo = {
       id: e.id,
       kind: e.kind,
       position: { x: e.x, y: e.y, z: e.z },
@@ -115,8 +115,9 @@ export class YokaiPresenter {
       title: e.title,
       m: e.m,
       attack: e.attack,
-      ...(isFriend(e) ? { friend: true } : {}),
     };
+    if (isFriend(e)) info.friend = true;
+    return info;
   }
 
   /** ねらい の しるし（顔）を 置く 場所: 体力 の バー の すぐ 上。二つ名 の 名前 が 出て いる ときは `titled` */
