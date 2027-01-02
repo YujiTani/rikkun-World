@@ -60,6 +60,12 @@ export function rideGroundOk(world: VoxelWorld, ix: number, g: number, iz: numbe
   return rideBodyFree(world, ix + 0.5, g, iz + 0.5) && !opts.noLandAt?.(ix + 0.5, g, iz + 0.5);
 }
 
+/** 面 g から 飛んで いる 高さ top まで 体が 通れる（上から まっすぐ 下りて こられる。屋根や 木の 下は えらばない） */
+function openAbove(world: VoxelWorld, x: number, g: number, z: number, top: number): boolean {
+  for (let y = g + R.bodyHeight; y < top; y += R.bodyHeight) if (!rideBodyFree(world, x, y, z)) return false;
+  return rideBodyFree(world, x, Math.max(g, top), z);
+}
+
 /** 近い 順の ずれ（広さごとに 1 回だけ 作る） */
 const rings = new Map<number, Int16Array>();
 function offsets(range: number): Int16Array {
@@ -87,7 +93,7 @@ export function findRideSpot(world: VoxelWorld, from: Vec3, opts: RideSpotOption
     const iz = bz + list[i + 1]!;
     if (!world.isLoaded(ix, iz)) continue;
     const g = columnTop(world, ix, iz, startY);
-    if (g === null || !rideGroundOk(world, ix, g, iz, opts)) continue;
+    if (g === null || !rideGroundOk(world, ix, g, iz, opts) || !openAbove(world, ix + 0.5, g, iz + 0.5, from.y)) continue;
     let near = Infinity;
     for (const t of threats) if (Math.abs(g - t.y) <= R.threatDy) near = Math.min(near, Math.hypot(ix + 0.5 - t.x, iz + 0.5 - t.z));
     if (near >= R.threatRange) return { x: ix + 0.5, y: g, z: iz + 0.5 };

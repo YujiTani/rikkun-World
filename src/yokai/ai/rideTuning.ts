@@ -60,4 +60,15 @@ export const RIDE_TUNING = {
   mountHopFrom: 18, // ステップ: 乗る を 押して から 人が ぴょんと とび はじめる まで
   mountHopSteps: 26, // ステップ: とんで いる 長さ
   mountHopHeight: 0.95, // ブロック: とぶ 山の 高さ
+  farewellWait: 8, // ステップ: 着いて から 人が とび おりる まで（その 間に 布は 動かない）
+  farewellSlide: 26, // ステップ: 人が とぶ 間。布は よこへ どく
+  farewellSlideDist: 1.9, // ブロック: 布が よこへ どく 分
+  farewellBackDelay: 18, // ステップ: うしろの 人が おくれて とぶ 分
+  farewellTurn: 34, // ステップ: 布が 前へ まわって くるっと こちらを 向く 長さ
+  farewellAhead: 3.6, // ブロック: 着いた 所から 前へ
+  farewellSide: 0.5, // ブロック: 着いた 所から 右へ
+  farewellRise: 0.6, // ブロック: 向き直る とちゅうで 上がる 分（山は 0.5 足す）
+  hopOffHeight: 0.6, // ブロック: 降りる とびの 山の 高さ
+  gaugeRange: 6, // ブロック: 休み中の ゲージを 出す きょり
+  restGaugeY: 2.4, // ブロック: 休み中の ゲージを 出す 高さ（友だちの 足もとから。顔の 上）
 };

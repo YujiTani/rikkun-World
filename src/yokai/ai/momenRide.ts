@@ -7,6 +7,7 @@ import type { Vector3 } from 'three';
 import type { Vec3 } from '../../contracts';
 import type { IttanMomen } from '../models/ittan_momen';
 import { DT, isFriend, type Ent } from './entity';
+import { startFarewell, stepFarewell, type Farewell } from './momenRideFarewell';
 import { approach, ceiling, fly, norm, slew, spotOptions, type Flight, type RideDeps, type Who } from './momenRideFly';
 import type { RideInput } from './rideControls';
 import { findRideSpot, rideBodyFree, rideGroundOk } from './rideSpot';
@@ -42,6 +43,12 @@ export interface RideHintState {
   aimed: boolean;
   /** ブロック */
   dist: number;
+  /** 6 ブロック 以内で ねらって いる（休み中の ゲージ。固定して いなくても） */
+  near: boolean;
+  /** 友だちの 頭の 上 */
+  x: number;
+  y: number;
+  z: number;
 }
 
 /** すわる 絵を 置く 所・向き（度）・かたむき（ラジアン） */
@@ -57,14 +64,16 @@ export class YokaiMomenRides {
   private readonly flights: Record<Who, Flight | null> = { 1: null, 2: null };
   private readonly seats: Record<Who, Flight | null> = { 1: null, 2: null };
   private readonly inputs: Record<Who, RideInput | null> = { 1: null, 2: null };
+  /** 降りた あとの 見せ方の とちゅう（持ち主ごと） */
+  private readonly farewells: Record<Who, Farewell | null> = { 1: null, 2: null };
   private readonly infos = { 1: newInfo(), 2: newInfo() };
   private readonly offs = { 1: false, 2: false };
   private readonly cooldown = { 1: 0, 2: 0 };
-  private readonly hintOut: RideHintState = { pinned: false, aimed: false, dist: 0 };
+  private readonly hintOut: RideHintState = { pinned: false, aimed: false, dist: 0, near: false, x: 0, y: 0, z: 0 };
 
   constructor(private readonly d: RideDeps) {
     // 乗せている 友だちと、ほかの 背中に 乗っている 人の 友だちは ついて こない
-    d.friends.held = (who) => this.seats[who] !== null;
+    d.friends.held = (who) => this.seats[who] !== null || this.farewells[who] !== null;
   }
 
   // ---------------------------------------------------------------- 窓口
@@ -106,6 +115,18 @@ export class YokaiMomenRides {
     const id = this.target(origin, dir, who);
     const p = this.positionOf(who);
     if (id === null || !p) return 'none';
+    const res = this.tryMount(who, id, p);
+    // 乗れない ときは 友だちが 首を ふる（§4.5）
+    if (res === 'refuse' || res === 'sleepy') this.model(id)?.shake();
+    return res;
+  }
+
+  private model(id: number): IttanMomen | null {
+    for (const e of this.d.f.ents) if (e.id === id) return e.model as IttanMomen;
+    return null;
+  }
+
+  private tryMount(who: Who, id: number, p: Vec3): RideMount {
     const owner: Who = this.flights[1]?.ent.id === id ? 1 : this.flights[2]?.ent.id === id ? 2 : who;
     const flight = this.flights[owner];
     if (this.d.opts.rideAllowed?.(who) === false) return 'refuse';
@@ -132,13 +153,17 @@ export class YokaiMomenRides {
   /** 手がかりの もと（返す 物は 使いまわす） */
   hintState(who: Who, origin: Vec3, dir: Vec3): RideHintState {
     const h = this.hintOut;
-    h.pinned = h.aimed = false;
+    h.pinned = h.aimed = h.near = false;
     const p = this.positionOf(who);
     const own = p && !this.flights[who] && !this.seats[who] ? this.entOf(who) : null;
-    if (!p || !own?.bond?.pinned) return h;
-    h.pinned = true;
+    if (!p || !own?.bond) return h;
     h.dist = Math.hypot(own.x - p.x, own.z - p.z);
-    h.aimed = this.aimed(own, p, origin, dir);
+    h.near = this.aimed(own, p, origin, dir, R.gaugeRange);
+    h.x = own.x;
+    h.y = own.y + R.restGaugeY;
+    h.z = own.z;
+    h.pinned = own.bond.pinned;
+    h.aimed = h.pinned && h.near && h.dist <= R.boardRange;
     return h;
   }
 
@@ -171,6 +196,7 @@ export class YokaiMomenRides {
       const f = this.flights[owner];
       if (f) this.release(f);
     }
+    this.farewells[1] = this.farewells[2] = null;
     this.offs[1] = this.offs[2] = false;
     this.cooldown[1] = this.cooldown[2] = 0;
     this.flag();
@@ -182,6 +208,10 @@ export class YokaiMomenRides {
   tick(): void {
     this.offs[1] = this.offs[2] = false;
     for (const who of WHOS) if (this.cooldown[who] > 0) this.cooldown[who]--;
+    for (const who of WHOS) {
+      const bye = this.farewells[who];
+      if (bye && (bye.ent.remove || !this.d.f.ents.includes(bye.ent) || !stepFarewell(this.d.world, bye))) this.farewells[who] = null;
+    }
     for (const owner of WHOS) {
       const f = this.flights[owner];
       if (f) this.check(f);
@@ -238,6 +268,7 @@ export class YokaiMomenRides {
     this.d.opts.onMomenRideStep?.(f.owner);
     if (!rec.noticed && rec.gauge <= this.d.config.momenNoticeSteps) {
       rec.noticed = true;
+      (e.model as IttanMomen).yawn();
       this.d.opts.onMomenNotice?.(f.owner);
     }
     let pressed = false;
@@ -248,8 +279,10 @@ export class YokaiMomenRides {
       f.lost = 0;
     } else if (f.stage === 'fly' && i?.getOff) {
       const spot = this.search(f);
-      if (!spot) this.d.opts.onMomenRefuse?.(f.owner);
-      else {
+      if (!spot) {
+        this.d.opts.onMomenRefuse?.(f.owner);
+        (e.model as IttanMomen).shake();
+      } else {
         f.stage = 'down';
         f.goal = spot;
         f.soft = false;
@@ -304,7 +337,9 @@ export class YokaiMomenRides {
   private land(f: Flight, spot: Vec3): void {
     this.off(f.owner, spot);
     if (f.back !== null) this.off(f.back, this.beside(f, spot));
+    const two = f.back !== null;
     this.release(f);
+    this.farewells[f.owner] = startFarewell(f.ent, f.yaw, spot, two);
   }
 
   /** うしろの 人の 降りる 所（前の 人の よこ。だめなら 同じ 所） */
@@ -400,8 +435,8 @@ export class YokaiMomenRides {
   }
 
   /** 人が 4 ブロック 以内から、友だちの 箱（はば 2・高さ 1.5）を ねらって いるか */
-  private aimed(e: Ent, p: Vec3, o: Vec3, dir: Vec3): boolean {
-    if (Math.hypot(e.x - p.x, e.z - p.z) > R.boardRange) return false;
+  private aimed(e: Ent, p: Vec3, o: Vec3, dir: Vec3, range: number = R.boardRange): boolean {
+    if (Math.hypot(e.x - p.x, e.z - p.z) > range) return false;
     const h = R.aimWidth / 2;
     let lo = 0;
     let hi = Infinity;

@@ -14,7 +14,8 @@ import type { Lighting } from '../../sky/lighting';
 import { MomenRideHud, type MomenRideHudView, type RideKeyLabels } from '../../ui/momenRideHud';
 import { momenFlyHint, momenRideHint, type MomenRideHintView } from '../../ui/momenRideHint';
 import { RIDE_TUNING as R } from '../../yokai/ai/rideTuning';
-import { createRideCamera, newRideInput, readRideInput, RIDE_BLOCKED } from '../../yokai/ai/rideControls';
+import { createRideCamera, hopAt, newRideInput, readRideInput, RIDE_BLOCKED } from '../../yokai/ai/rideControls';
+import type { MomenMarkView } from '../../ui/momenMarks';
 import type { YokaiManager } from '../../yokai/ai/YokaiManager';
 import type { Shared } from './shared';
 import { charBasePath } from './player';
@@ -58,6 +59,8 @@ interface RideWireDeps {
   setHidden: (on: boolean) => void;
   /** カメラの 向きを 度 だけ 回す */
   turnCamera: (deg: number) => void;
+  /** 落ちた 高さを 数えなおす（とびおりる 見た目で 落下ダメージを 受けない。§4.7） */
+  resetFall: () => void;
 }
 
 const KEY_LABELS: RideKeyLabels = ['スペース', 'シフト', 'みぎクリック'];
@@ -91,6 +94,15 @@ export function createRideWire(d: RideWireDeps) {
   /** 乗って からの ステップと、とびのる 前の 足もと */
   let since = 0;
   const from: Vec3 = { x: 0, y: 0, z: 0 };
+  /** 降りる とび（見た目）: すわって いた 所 → 着く 所。t < 0 は とんで いない */
+  const seat: Vec3 = { x: 0, y: 0, z: 0 };
+  const land: Vec3 = { x: 0, y: 0, z: 0 };
+  let hopT = -1;
+  let hopDelay = 0;
+  /** 休み中の 友だちの 頭の 上の ゲージ */
+  const rest: MomenMarkView = { x: 0, y: 0, z: 0, heartsShown: false, hearts: 0, fill: 0, bubble: false, rest: 0, sleepy: false };
+  let resting = false;
+  const MOVE = ['moveForward', 'moveBack', 'moveLeft', 'moveRight', 'jump'] as const;
   let fedYaw = 0;
   let extra = 0;
   let hint: MomenRideHintView | null = null;
@@ -123,11 +135,25 @@ export function createRideWire(d: RideWireDeps) {
     if (res === 'front' || res === 'back') {
       keys.getOff = false;
       since = 0;
+      hopT = -1;
       d.onMount();
     }
   };
+  /** 降りる とびを 1 ステップ（歩こうと したら すぐ 着く） */
+  const hopDown = (): void => {
+    const b = d.body();
+    const stop = !d.playing() || MOVE.some((a) => d.actions.isDown(a));
+    const k = stop ? 1 : Math.max(0, Math.min(1, (++hopT - hopDelay) / R.farewellSlide));
+    hopAt(seat, land, k, R.hopOffHeight, b.position);
+    b.velocity.x = b.velocity.z = 0;
+    b.velocity.y = k > 0 && k < 1 ? (k < 0.5 ? R.upSpeed : -R.downSpeed) : 0;
+    b.onGround = k <= 0 || k >= 1;
+    d.resetFall();
+    if (k >= 1) hopT = -1;
+  };
   const updateHint = (): void => {
     hint = null;
+    resting = false;
     const m = d.manager();
     if (!m) return;
     const kind = d.kind();
@@ -135,6 +161,15 @@ export function createRideWire(d: RideWireDeps) {
     if (shown || !d.playing()) return;
     aim();
     const h = m.momenRideHintState(d.who, origin, dir);
+    if (h.near) {
+      const gauge = m.momenGauge(d.who);
+      resting = true;
+      rest.x = h.x;
+      rest.y = h.y;
+      rest.z = h.z;
+      rest.rest = gauge / m.config.momenGaugeSteps;
+      rest.sleepy = gauge < m.config.momenRideMinSteps;
+    }
     if (!h.pinned) return;
     hint = momenRideHint({ pinned: true, aimed: h.aimed, dist: h.dist, gauge: m.momenGauge(d.who), minGauge: m.config.momenRideMinSteps, pad: d.device() === 'pad' });
   };
@@ -144,6 +179,8 @@ export function createRideWire(d: RideWireDeps) {
     /** カメラの 距離に 足す 分（`base` = 乗って いない ときの 距離） */
     cameraExtra: (base: number): number => (extra = camera.step(riding(), base)),
     hint: (): MomenRideHintView | null => hint,
+    /** 頭の 上の 絵: 昼の 子の ハート・たこが なければ、休み中の 友だちの ゲージ */
+    marks: (view: MomenMarkView | null): MomenMarkView | null => (resting && !view?.heartsShown && !view?.bubble ? rest : view),
     /** 毎ステップ、入力を 読む 物より 前 */
     input(): void {
       unblock(); // 前の ステップに 止めた 分を もどして から 読む
@@ -173,21 +210,24 @@ export function createRideWire(d: RideWireDeps) {
       since = on ? since + 1 : 0;
       // とびのる とちゅう（見た目だけ。乗る・飛ぶの 決まりは もう はじまって いる）
       const k = on ? Math.max(0, Math.min(1, (since - R.mountHopFrom) / R.mountHopSteps)) : 1;
-      if (info) {
+      if (info && on) {
         const b = d.body();
         const h = info.hold;
-        b.position.x = from.x + (h.x - from.x) * k;
-        b.position.y = from.y + (h.y - from.y) * k + 4 * R.mountHopHeight * k * (1 - k);
-        b.position.z = from.z + (h.z - from.z) * k;
+        hopAt(from, h, k, R.mountHopHeight, b.position);
         if (k >= 1) Object.assign(b.position, h);
         b.velocity.x = b.velocity.y = b.velocity.z = 0;
         b.onGround = k <= 0 || k >= 1;
-        if (on) {
-          b.facingDeg = ((info.yawDeg % 360) + 360) % 360;
-          const turn = ((((info.yawDeg - fedYaw) % 360) + 540) % 360) - 180;
-          if (info.seat === 'front' && turn !== 0 && Math.abs(turn) <= YAW_FOLLOW_MAX) d.turnCamera(turn);
-        }
+        Object.assign(seat, h);
+        b.facingDeg = ((info.yawDeg % 360) + 360) % 360;
+        const turn = ((((info.yawDeg - fedYaw) % 360) + 540) % 360) - 180;
+        if (info.seat === 'front' && turn !== 0 && Math.abs(turn) <= YAW_FOLLOW_MAX) d.turnCamera(turn);
+      } else if (info) {
+        // 降りた ステップ: 着く 所は info.hold。見た目は 布が どく 間に ぴょんと とびおりる
+        Object.assign(land, info.hold);
+        hopDelay = R.farewellWait + (info.seat === 'back' ? R.farewellBackDelay : 0);
+        hopT = 0;
       }
+      if (!on && hopT >= 0) hopDown();
       if (on !== shown) {
         shown = on;
         if (!on) holdSecondary = true;
@@ -285,11 +325,12 @@ interface P2RideDeps {
   ctl: RiderDeps['body'] & { readonly state: RideBody; set(v: { yawDeg: number }): void };
   down: () => boolean;
   knocked: () => boolean;
+  resetFall: () => void;
   gadgets: { seat: { sitting(): unknown }; kite: { onHeld(item: null): void } };
 }
 
 /** 参加する たびに 1 つ */
-export function createP2Ride({ c, ctl, down, knocked, gadgets }: P2RideDeps): RideWire {
+export function createP2Ride({ c, ctl, down, knocked, resetFall, gadgets }: P2RideDeps): RideWire {
   const { shared, game, lighting, animals, gamepadApi } = c.deps;
   const carrying = (): boolean => animals.carrying(2) !== null;
   registerRider(2, {
@@ -319,6 +360,7 @@ export function createP2Ride({ c, ctl, down, knocked, gadgets }: P2RideDeps): Ri
     device: () => (gamepadApi.router.keyboardOwner() === 2 ? 'key' : 'pad'),
     padLabels: () => ridePadLabels(gamepadApi.router.reader2.getBinds()),
     setHidden: c.setSeated,
+    resetFall,
     // 2P の 向きは 毎ステップ カメラから もどされる ので、カメラと 体の 両方を 回す
     turnCamera: (deg) => {
       c.lookBy(deg);

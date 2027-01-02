@@ -50,6 +50,9 @@ export interface RideLook {
   turn: number;
   dip: number;
 }
+/** しぐさ（MOMEN-1 §4.5・§4.8）の 長さ（秒）と 大きさ: 首ふりは 体を 左右に（ラジアン・1 秒の 回数）、あくびは そって のびる */
+const SHAKE = { sec: 0.7, turn: 0.45, hz: 3 } as const;
+const YAWN = { sec: 1.6, lean: 0.35, raise: 16, lift: 34 } as const;
 const KEYS = Object.keys(CIRCLE) as (keyof ClothPose)[];
 
 const TAU = Math.PI * 2;
@@ -138,6 +141,8 @@ export class IttanMomen extends YokaiBase {
   private rideOn = 0;
   private readonly rideNow: ClothPose = { ...RIDE };
   private flashing = false;
+  private gestureKind: 'shake' | 'yawn' | null = null;
+  private gestureT = 0;
   private readonly plain = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
   private readonly tinted = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
 
@@ -190,6 +195,41 @@ export class IttanMomen extends YokaiBase {
     this.turn = turn;
   }
 
+  /** 乗れない とき 首を ふる（§4.5） */
+  shake(): void {
+    this.gestureKind = 'shake';
+    this.gestureT = 0;
+  }
+
+  /** のこり 1 分の あくび（§4.8） */
+  yawn(): void {
+    this.gestureKind = 'yawn';
+    this.gestureT = 0;
+  }
+
+  /** 今の しぐさ（なければ null） */
+  get gesture(): 'shake' | 'yawn' | null {
+    return this.gestureKind;
+  }
+
+  /** 形（now）と 向き（body）を 決めた あと・布を まげる 前に 足す */
+  private playGesture(dt: number): void {
+    if (!this.gestureKind) return;
+    this.gestureT += dt;
+    const yawn = this.gestureKind === 'yawn';
+    const u = this.gestureT / (yawn ? YAWN.sec : SHAKE.sec);
+    if (u >= 1) {
+      this.gestureKind = null;
+      return;
+    }
+    if (yawn) {
+      const env = Math.sin(Math.PI * u);
+      this.now.raise += YAWN.raise * env;
+      this.now.lift += YAWN.lift * env;
+      this.body.rotation.x += YAWN.lean * env;
+    } else this.body.rotation.y += SHAKE.turn * (1 - u) * Math.sin(this.gestureT * SHAKE.hz * TAU);
+  }
+
   /** MOMEN-1 PR 3: 人を 乗せる 形に する（null = もどす）。乗せて いる 間は 友だちの ハートを 出さない */
   setRide(look: Readonly<RideLook> | null): void {
     if (look) this.hearts?.restart();
@@ -230,6 +270,7 @@ export class IttanMomen extends YokaiBase {
     this.cloth.bend.ring = this.cloth.bend.hold = this.cloth.bend.wind = this.ringA = this.axisA = 0;
     this.wave = (this.wave + dt * this.now.speed * Math.PI * 2) % (Math.PI * 2 * 1000);
     this.setFace('night');
+    this.playGesture(dt);
     this.apply(Infinity);
     // かくれた 物（ねらいの 縁・「！」）も 形に 合わせる（大きさを はかる とき 立った 形が のこらない ように）
     if (this.rideOn < 1) this.cloth.writeHull(this.hullWidth);
@@ -258,6 +299,7 @@ export class IttanMomen extends YokaiBase {
     const b = this.cloth.bend;
     b.ring = b.hold = b.wind = this.ringA = this.axisA = 0;
     if (!this.grabTarget(phase, step)) this.target(phase, step / 60);
+    this.playGesture(dt);
     this.wave = (this.wave + dt * this.now.speed * Math.PI * 2) % (Math.PI * 2 * 1000);
     this.apply(b.hold <= 0 && (phase === 'fall' || phase === 'recover' || phase === 'rise') ? SINK : Infinity);
     this.marks(phase, step);

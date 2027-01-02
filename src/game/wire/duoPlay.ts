@@ -412,7 +412,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       viewYawDeg: () => ctl.state.yawDeg,
     });
     const grab = createP2Grab({ shared, actions: c.actions, body: ctl, invOpen: c.invOpen, down: () => life.down, animals, gadgets });
-    const ride = createP2Ride({ c, ctl, down: () => life.down, knocked: () => combat.knockedDown(), gadgets });
+    const ride = createP2Ride({ c, ctl, down: () => life.down, knocked: () => combat.knockedDown(), resetFall: () => combat.setRiding(false), gadgets });
     const wear = createP2Wear({
       inventory: p2.inventory,
       armor: p2.armor,
@@ -540,6 +540,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     hintIn.crosshairVisible = !l.ride.riding();
     hintIn.ctx.momenRide = l.ride.hint();
     hintIn.ctx.momenKite = momenHud2(tool.item ?? null, l.gadgets.kite.up(), playing && !l.life.down);
+    if (shared.duoPaneFeed) shared.duoPaneFeed.momen2 = l.ride.marks(shared.duoPaneFeed.momen2); // 休み中の ゲージ
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();
     const bs = l.blade.state();

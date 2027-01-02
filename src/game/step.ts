@@ -135,6 +135,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     padLabels: () => ridePadLabels(reader.getBinds()),
     setHidden: (on) => rig.hideDoll(on),
     turnCamera: (deg) => controller.set({ yawDeg: controller.state.yawDeg + deg }),
+    resetFall: () => combat.setRiding(false),
   });
   /** MOMEN-1: 1P の ハートと たこの 手がかり */
   const momenHud1 = createMomenHud({ who: 1, manager: () => yokaiM, night: () => time.phase() === 'night' });
@@ -560,8 +561,9 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     momenIn1.flying = gadgets.kite.up();
     momenIn1.visible = screen.mode() === 'play';
     const momen = momenHud1(momenIn1);
-    if (feed === null) momenMarks.update(momen.view, game.camera);
-    else feed.momen1 = momen.view;
+    const marks = ride1.marks(momen.view);
+    if (feed === null) momenMarks.update(marks, game.camera);
+    else feed.momen1 = marks;
     updateHint1Pad();
     actionHint.update(hintVisible() && !grab1.held() && !ride1.riding() ? actionHintLines(dig.previewRightClick(), dig.previewLeftClick(), { momenRide: ride1.hint(), carryProgress: dig.carryProgress(), carrying: animals.carrying() !== null, held: tools.current().item, heldIsPickaxe: tools.current().kind === 'pickaxe', heldIsBlade: tools.current().kind === 'blade', momenKite: momen.button, get yakataChest() { return shared.yakataChestAimed(); } }) : {});
     farmHint.step();
