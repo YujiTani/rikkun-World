@@ -46,6 +46,8 @@ export interface CombatConfig {
   /** ダメージを受けたあとの怯み（歩く・遊びの入力がきかない）。単位はステップ（1/60 秒。24 = 0.4 秒） */
   hurtFlinchTicks: number;
   /** ダメージを受けたあとの むてき（怯みをふくむ）。単位はステップ（1/60 秒。90 = 1.5 秒） */
+  /** MOMEN-1: まきつき落としの 着地の あとの むてき（ステップ） */
+  grabLandInvincibleTicks: number;
   hurtInvincibleTicks: number;
   /** ダメージから回復が始まるまで待つ */
   regenDelayTicks: number;
@@ -103,6 +105,7 @@ export const COMBAT_DEFAULTS: Readonly<CombatConfig> = {
   knockbackUp: 4.5,
   playerMaxHp: 20,
   hurtFlinchTicks: 24,
+  grabLandInvincibleTicks: 90,
   hurtInvincibleTicks: 90,
   regenDelayTicks: 600,
   regenIntervalTicks: 900,

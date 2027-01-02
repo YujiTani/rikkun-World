@@ -54,6 +54,8 @@ export function createDuoGadgets(d: DuoGadgetsDeps) {
       if (!d.padPresent()) d.sleep.wake(2);
     },
     kite: gad.kite,
+    /** MOMEN-1: まきつかれた とき 立つ */
+    stand: (): void => seat.dismiss(),
     eyeDrop: (): number => seat.eyeDrop(),
     /** 2P が やめた: 待ちを 消し・たこを おろし・立たせる */
     dispose(): void {

@@ -22,7 +22,7 @@ export function createYokaiHook(m: YokaiManager) {
       /** WEAPON-5: よろけの のこり。よろけて いなければ null */
       stagger: (id: number) => m.stagger(id),
       /** WEAPON-5: すぐ 攻撃を 始めさせる（ai が false でも）。hitInSteps = 当たりを 見るまで（火の玉は 投げるまで）。できなければ null */
-      attackNow: (id: number, move?: YokaiMoveName) => m.attackNow(id, move),
+      attackNow: (id: number, move?: YokaiMoveName | 'grab') => m.attackNow(id, move),
       /** YUKI-1: わざの 表の ある 妖怪の 今の わざ・区間・次の 攻撃まで。ほかは null */
       move: (id: number) => m.moveInfo(id),
       /** YUKI-1: 出て いる 氷の 壁 */
@@ -41,6 +41,11 @@ export function createYokaiHook(m: YokaiManager) {
       circle: (id: number) => m.circleInfo(id),
       /** MOMEN-1: 空を 飛ぶ 段・ねらい・地面の 影。飛ばない 妖怪は null */
       soar: (id: number) => m.soarInfo(id),
+      /** MOMEN-1: まきつき落としの ようす（写し）。つかまって いなければ null */
+      grab: () => {
+        const g = m.grabInfo();
+        return g ? { ...g, hold: { ...g.hold } } : null;
+      },
       /** TAKO-1: すみの けむり（中心・半径・はいてからの 秒）と 画面の 暗さ */
       ink: () => m.inkInfo(),
       /** 線にふれる妖怪（テスト用） */

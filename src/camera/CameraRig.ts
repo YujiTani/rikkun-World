@@ -441,6 +441,8 @@ export class CameraRig {
   private readonly camFeet = { x: 0, y: 0, z: 0 };
   /** WEAPON-9: シャイニング中の 三人称の きょり（null = ふだんの thirdPersonDistance）。壁の ときは 今の きまりどおり 手前で 止まる */
   distanceOverride: number | null = null;
+  /** MOMEN-1: まきつかれて いる 間の ひき。中心 P からの きょりを `extra` ブロック のばす（weight 0〜1 = ひき はじめ → ひき きった） */
+  readonly pull = { extra: 0, weight: 0 };
   /** テスト用: カメラだけ 体の 向きから この 角度 ずらす（遊びでは 0 のまま。斬撃の 横・うしろの 絵を 撮り分ける） */
   testYawOffsetDeg = 0;
   /** テスト用: 三人称の きょりを きめうちに する（null = きめない。スクショ用） */
@@ -452,7 +454,17 @@ export class CameraRig {
     const cfg = this.config;
     const P = this.shoulder;
     // カメラ = S - 距離 × D（真ん中の線は いつも S を通る）
-    const dist = this.testDistance ?? this.distanceOverride ?? cfg.thirdPersonDistance;
+    let dist = this.testDistance ?? this.distanceOverride ?? cfg.thirdPersonDistance;
+    if (this.pull.weight > 0) {
+      // 肩の 点 S は P から ずれて いるので、P から の きょりが ちょうど（ふだん ＋ extra）に なる S からの きょりを 求める
+      const ox = P.x - this.pivot.x;
+      const oy = P.y - this.pivot.y;
+      const oz = P.z - this.pivot.z;
+      const along = ox * this.dir.x + oy * this.dir.y + oz * this.dir.z;
+      const want = dist + this.pull.extra;
+      const need = along + Math.sqrt(Math.max(0, along * along - (ox * ox + oy * oy + oz * oz) + want * want));
+      dist += (need - dist) * this.pull.weight;
+    }
     const dx = -dist * this.dir.x;
     const dy = -dist * this.dir.y;
     const dz = -dist * this.dir.z;

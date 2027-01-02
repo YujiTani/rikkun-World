@@ -89,6 +89,8 @@ export interface Shared {
   p2LoadReset: () => void;
   /** COOP-1 3a: 妖怪が ねらう 仲間（参加していなければ null。wireDuo が 差しかえる） */
   duoYokai: () => YokaiPartner | null;
+  /** MOMEN-1: まきつきを 始めて・つかまえて よい 人か（1P は step.ts・2P は duoPlay.ts の つなぎ込みが 入れる） */
+  grabAllowed: Record<1 | 2, () => boolean>;
   /** YUKI-1: 弓を 引いて いる 2P の ねらい（引いて いなければ null。wireDuoPlay が 差しかえる） */
   duoBowAim: () => { origin: Vec3; dir: Vec3 } | null;
   /** COOP-1 3a: 2P の レベルアップ（ハートを 満タンに。wireDuo が 差しかえる） */
@@ -287,6 +289,7 @@ export function createShared(): Shared {
     duoJoined: () => false,
     leaveDuo: () => {},
     duoCamDistance: null,
+    grabAllowed: { 1: () => true, 2: () => true },
     parryScales: () => NO_PARRY_SCALES,
     parryFor: () => null,
     legendFor: () => null,

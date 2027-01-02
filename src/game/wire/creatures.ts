@@ -98,6 +98,7 @@ export function wireYokai(deps: WiredFighters) {
     time,
     getPlayer: () => controller.state,
     partner: () => shared.duoYokai(),
+    grabAllowed: (who) => shared.grabAllowed[who](),
     bowAim: (who) => {
       if (who === 2) return shared.duoBowAim();
       if (!tools.bow().state().drawing) return null;

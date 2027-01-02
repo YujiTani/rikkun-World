@@ -27,6 +27,7 @@
     "dropChance": 0.5,
     "fallDamagePerBlock": 1,
     "freezeTicks": 60,
+    "grabLandInvincibleTicks": 90,
     "hurtFlinchTicks": 24,
     "hurtInvincibleTicks": 90,
     "knockAirMaxTicks": 180,

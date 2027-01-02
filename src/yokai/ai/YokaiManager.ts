@@ -33,6 +33,7 @@ import { DT, type CirclePhase, type Ent, type YokaiField } from './entity';
 import { YokaiEvents } from './events';
 import { YokaiFall } from './fall';
 import { YokaiFireballs } from './fireballs';
+import { YokaiGrabber, type GrabInfo } from './grabber';
 import { aabbOverlap, obbBounds, rayObb, yawToward, type Aabb, type OBox } from './geometry';
 import { disposeHpBarMaterials, type HpBarState } from './hpBar';
 import { YokaiHurt } from './hurt';
@@ -97,6 +98,7 @@ export class YokaiManager implements YokaiWorld {
   private readonly swimmer: YokaiSwimmer;
   private readonly soarer: YokaiSoarer;
   private readonly shadows: SoarShadows;
+  private readonly grabber: YokaiGrabber;
   private readonly walls: IceWalls;
   private readonly moves: YokaiMoves;
   private readonly ice: YokaiIceMoves;
@@ -171,7 +173,9 @@ export class YokaiManager implements YokaiWorld {
     this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall, moves });
     this.swimmer = new YokaiSwimmer({ world, f, combat: target, events, group: this.group, rng, hasPartner: () => this.opts.partner?.() != null });
     this.shadows = new SoarShadows(this.group);
-    this.soarer = new YokaiSoarer({ world, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget') });
+    const grabber = (this.grabber = new YokaiGrabber({ world, f, combat: opts.combat, opts, rise: (e) => this.soarer.release(e), miss: (e) => this.soarer.giveUpGrab(e) }));
+    const grabRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x93a2b); // MOMEN-1: まきつきの くじ
+    this.soarer = new YokaiSoarer({ world, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget'), rng: grabRng, grabber });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
       world,
@@ -303,7 +307,9 @@ export class YokaiManager implements YokaiWorld {
 
   /** knock（WEAPON-2）: 押す 距離（水平。省くと 1.0）・上への 初速（省くと 0）。ぬりかべ は 押されない */
   damage(id: number, amount: number, from: Vec3, knock?: YokaiKnock, by: YokaiHurtBy = 'player', who: 1 | 2 = 1): number {
-    return this.hurt.hurtYokai(id, amount, from, knock, by, who);
+    const done = this.hurt.hurtYokai(id, amount, from, knock, by, who);
+    if (done > 0) this.grabber.hit(id, who); // MOMEN-1: つかまって いない 人の 当たりで ほどける
+    return done;
   }
 
   /** WEAPON-9 §5.3.1: (x, z) の ほうへ 水平に dist だけ すいよせる。ふだんの 当たり判定の 中で 動く（かべで 止まる）。上下は かえない */
@@ -450,6 +456,7 @@ export class YokaiManager implements YokaiWorld {
     this.placement.clearAnnounce();
     for (const e of this.ents) this.disposeEnt(e);
     this.f.ents = [];
+    this.grabber.clear();
     this.fireballs.clear();
     this.walls.clear();
     this.swimmer.clear();
@@ -497,6 +504,7 @@ export class YokaiManager implements YokaiWorld {
     this.spawner.spawnTick();
     this.spawner.leaveTick();
     this.spawner.farTick();
+    this.grabber.tick();
 
     for (const e of f.ents) {
       aimAt(f, e);
@@ -648,6 +656,21 @@ export class YokaiManager implements YokaiWorld {
     return this.soarer.info(e);
   }
 
+  /** MOMEN-1: まきつき落としの ようす（入れ物は 使いまわす）。つかまって いなければ null */
+  grabInfo(): GrabInfo | null {
+    return this.grabber.info();
+  }
+
+  /** MOMEN-1: つかまった 人が ジャンプか たたく を 押した 瞬間 */
+  grabPress(who: 1 | 2): void {
+    this.grabber.press(who);
+  }
+
+  /** MOMEN-1: つかまって いる 人の 保存に 書く 場所（はなす所の 地面） */
+  grabSavePos(who: 1 | 2): Vec3 | null {
+    return this.grabber.savePos(who);
+  }
+
   /** 二つ名を決めなおす（体力・攻撃力・大きさを 計算しなおす。体力は割合をたもつ。§6 のきまりを通る） */
   setTitle(id: number, title: YokaiTitle): boolean {
     return this.placement.setTitle(id, title);
@@ -729,7 +752,7 @@ export class YokaiManager implements YokaiWorld {
    * hitInSteps = 攻撃を 始めてから 当たりを 見るまで（ちょうちんは 火の玉を 投げるまで）。できない（倒れかけ など）は null。
    * わざの 表の ある 妖怪は `move` の わざ（省くと いまの 距離で えらぶ。moves.ts の pickNow）。
    */
-  attackNow(id: number, move?: YokaiMoveName): { hitInSteps: number } | null {
+  attackNow(id: number, move?: YokaiMoveName | 'grab'): { hitInSteps: number } | null {
     const f = this.f;
     const e = f.ents.find((q) => q.id === id);
     if (!e || e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.state === 'attack' || e.remove) return null;
@@ -738,7 +761,7 @@ export class YokaiManager implements YokaiWorld {
     if (this.moves.has(e)) e.target = pickTarget(f, !this.opts.combat.dead(), e, this.noticeableFn);
     aimAt(f, e);
     if (KIND_TRAITS[e.kind].soars) {
-      const out = this.soarer.attackNow(e);
+      const out = this.soarer.attackNow(e, move === 'grab' ? 'grab' : 'dive');
       aim(f, 1);
       return out;
     }
@@ -751,7 +774,7 @@ export class YokaiManager implements YokaiWorld {
       return null;
     }
     if (this.moves.has(e)) {
-      const name = move ?? this.moves.pickNow(e, d);
+      const name = (move === 'grab' ? undefined : move) ?? this.moves.pickNow(e, d);
       const t = name ? YOKAI_DEFS[e.kind].moves![name] : undefined;
       if (name && t) this.moves.start(e, name);
       aim(f, 1);
