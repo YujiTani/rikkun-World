@@ -56,4 +56,12 @@ describe('いたずらっこの しぐさ・フェイント', () => {
     expect(o.left).toBeLessThan(-0.25);
     expect(o.right).toBeGreaterThan(0.25);
   });
+
+  it('フェイントの はじめは 攻撃と 見せかけて その場で 跳ぶ（べろは まだ）', () => {
+    const o = newKarakasaPose();
+    mindPose({ ...view('feint'), poseSteps: 7 }, o);
+    expect(o.y).toBeGreaterThan(0.5);
+    expect(o.tongue).toBe(1);
+    expect(o.x).toBe(0);
+  });
 });

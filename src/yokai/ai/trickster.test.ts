@@ -131,3 +131,16 @@ describe('うしろへ 回りこむ', () => {
     expect(t).toBeGreaterThan(0.3);
   });
 });
+
+it('いたずらっこは めったに にげない（行動の くじの 1 割まで）', () => {
+  let flee = 0;
+  let all = 0;
+  for (let seed = 1; seed <= 30; seed++) {
+    const r = mindRig({ seed, temper: 'trickster', d: 3 });
+    r.step(1500);
+    const { log } = r.m.mind.info(r.id)!;
+    all += log.length;
+    flee += log.filter((i) => i === 'flee').length;
+  }
+  expect(flee / all).toBeLessThan(0.1);
+});

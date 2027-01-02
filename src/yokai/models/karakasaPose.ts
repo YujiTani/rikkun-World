@@ -184,8 +184,20 @@ function frozen(t: number, o: KarakasaPose): void {
   o.roll = 5 * DEG * wobble(t, 4, 0.5);
 }
 
-/** フェイントの あと: べろを 出して 左右に ぴょこぴょこ（ぽんっと 力が ぬけてから） */
-function feint(t: number, o: KarakasaPose): void {
+/** フェイントの はじめの 空ジャンプ: 長さ（秒）・高さ（ブロック）・のび */
+const FAKE_HOP = { seconds: 0.24, height: 0.7, stretch: 0.3 };
+
+/** フェイントの あと: ためた 力で その場に ぴょんと 跳んで（攻撃と 見せかけ）、べろを 出して 左右に ぴょこぴょこ */
+function feint(at: number, o: KarakasaPose): void {
+  if (at < FAKE_HOP.seconds) {
+    const up = Math.sin((Math.PI * at) / FAKE_HOP.seconds);
+    o.y = FAKE_HOP.height * up;
+    o.squash = -FAKE_HOP.stretch * up;
+    o.tuck = up;
+    o.open = 1 - 0.3 * up;
+    return;
+  }
+  const t = at - FAKE_HOP.seconds;
   const k = overshoot(t / 0.16);
   const beat = Math.sin(TAU * 1.6 * t);
   const up = Math.abs(beat);

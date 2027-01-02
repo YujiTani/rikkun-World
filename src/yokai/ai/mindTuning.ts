@@ -44,8 +44,8 @@ const same = (n: number): Range => [n, n];
 export const TEMPER_TUNING = {
   /** 強気: 動いて いても・届く ぎりぎりでも 始める（だから 空振りも 多い。わざと 外す 確率は 入れない） */
   bold: { share: 30, boss: true, fixed: true, attack: same(1.5), watch: same(0.5), flee: same(0), distance: same(0.85), edge: same(1), onMoving: same(1), gesture: 0.5, flank: false, feint: 0 },
-  /** いたずらっこ: 背中がわへ 回りこむ・ときどき フェイント */
-  trickster: { share: 30, boss: true, fixed: true, attack: same(1), watch: same(0.8), flee: same(0.4), distance: same(1), edge: same(0.95), onMoving: same(1), gesture: 0.3, flank: true, feint: 0.35 },
+  /** いたずらっこ: 背中がわへ 回りこむ・ときどき フェイント（にげるのは めったに ない） */
+  trickster: { share: 30, boss: true, fixed: true, attack: same(1), watch: same(0.8), flee: same(0.15), distance: same(1), edge: same(0.95), onMoving: same(1), gesture: 0.3, flank: true, feint: 0.35 },
   /** おくびょう: よく にげる */
   timid: { share: 20, boss: false, fixed: true, attack: same(0.6), watch: same(1), flee: same(2.5), distance: same(1.4), edge: same(0.9), onMoving: same(0.5), gesture: 0.5, flank: false, feint: 0 },
   /** 気まぐれ: 1 体ごとに ばらばら */
