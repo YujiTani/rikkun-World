@@ -1,9 +1,9 @@
 {
   "idCompare": 230,
-  "idCase": 85,
-  "switchExhaustive": 19,
+  "idCase": 80,
+  "switchExhaustive": 18,
   "cycles": 6,
-  "unusedExports": 417,
+  "unusedExports": 416,
   "unusedTypes": 159,
   "eslintDisable": 1,
   "filesOver800": 0,

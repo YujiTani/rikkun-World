@@ -25,6 +25,10 @@ export const NURIKABE: YokaiDef = {
     flies: false,
   },
   sense: { sight: 12, giveUp: 18, shinobi: true }, // ブロック
+  approach: {
+    hold: 2.2, // ブロック
+    attack: { maxDy: 2.5, front: { halfWidth: 1.3 } }, // ブロック（前の 長さは motion.reach・はばは 2.6）
+  },
   drops: [
     { item: 'dirt', chance: 0.7, max: 4 },
     { item: 'stone', chance: 0.7, max: 4 },

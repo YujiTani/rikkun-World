@@ -3,10 +3,6 @@
  * わざの 時間と 大きさは content/yokai/yuki_onna.ts。
  */
 export const YUKI_TUNING = {
-  /** ゆきおんなが 立つ 距離: これより 近いと 下がる */
-  retreatBelow: 4,
-  /** 下がる のを やめる・近づく のを やめる 距離（ブロック） */
-  standAt: 5,
   /** こおりの いき・つららを 始める 高さの 差の 上限（ブロック） */
   attackDy: 2.5,
   /** 息の 当たりの ゆとり（体の 半分。ブロック） */

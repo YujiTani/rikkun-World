@@ -27,6 +27,10 @@ export const YUKI_ONNA: YokaiDef = {
     flies: false,
   },
   sense: { sight: 18, giveUp: 24, shinobi: true }, // ブロック
+  approach: {
+    hold: 5, // ブロック
+    retreat: { below: 4, until: 5, fightsWhenCornered: true }, // ブロック（下がる 間は 輪だけ 使う）
+  },
   drops: [], // PR4 で 足す
   dama: { min: 3, max: 7 }, // こ: 二つ名なし
   // 色ちがいは 髪と リボン・おびだけ（きものは かえない = 雪女と すぐ 分かる）
