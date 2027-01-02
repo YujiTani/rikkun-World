@@ -36,7 +36,13 @@ export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; 
   const hits: Hit[] = [];
   const clock: { phase: DayPhase } = { phase: o.phase ?? 'night' };
   const time = { dayTick: () => 0, day: () => 0, phase: () => clock.phase, skyColor: () => '#000', brightness: () => 1, dollBrightness: () => 1, set: () => {}, update: () => {}, onPhaseChange: () => () => {} } as unknown as TimeOfDay;
-  const combat: PlayerCombat = {
+  // MOMEN-1 PR5: setGrabbed・grabLand は まきつきの 窓口（本物は PlayerCombatImpl）
+  const combat: PlayerCombat & { setGrabbed(on: boolean): void; grabLand(amount: number, by: YokaiKind): number } = {
+    setGrabbed: () => {},
+    grabLand: (amount, by) => {
+      if (amount > 0) hits.push({ amount, by });
+      return amount;
+    },
     hp: () => 20,
     maxHp: () => 20,
     dead: () => false,

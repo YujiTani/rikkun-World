@@ -77,10 +77,13 @@ test.describe('MOMEN-1 まきつき落とし', () => {
 
     const freed = await page.evaluate(() => {
       const h = (window as any).__rikkun;
-      for (let i = 0; i < 4; i++) {
-        h.input.press('jump');
+      // ジャンプと たたくを まぜて 4 回。たたきは 出ない
+      let punched = false;
+      for (const a of ['jump', 'primary', 'jump', 'primary']) {
+        h.input.press(a);
         h.step(1);
-        h.input.release('jump');
+        punched ||= h.combat.get().punching === true;
+        h.input.release(a);
         h.step(7);
       }
       const released = h.yokai.grab()?.releaseHeight ?? null;
@@ -95,12 +98,23 @@ test.describe('MOMEN-1 まきつき落とし', () => {
       }
       h.input.release('jump');
       h.step(10);
-      return { released, grab: h.yokai.grab(), landed, top, hp: h.combat.get().hp, camera: h.camera.get().distanceToPivot };
+      // 対照: 30 ステップの あとは 跳べる
+      h.input.press('jump');
+      let after = landed;
+      for (let i = 0; i < 20; i++) {
+        h.step(1);
+        after = Math.max(after, h.player.get().position.y);
+      }
+      h.input.release('jump');
+      h.step(60);
+      return { punched, after, released, grab: h.yokai.grab(), landed, top, hp: h.combat.get().hp, camera: h.camera.get().distanceToPivot };
     });
     expect(freed.released, '4 回で ほどける').not.toBeNull();
     expect(freed.grab).toBeNull();
     expect(freed.landed).toBeCloseTo(FLOOR + 1, 1);
     expect(freed.top - freed.landed, '着地の あとは ジャンプが 出ない').toBeLessThan(0.05);
+    expect(freed.punched, 'つかまって いる 間は たたけない').toBe(false);
+    expect(freed.after - freed.landed, '30 ステップの あとは 跳べる').toBeGreaterThan(0.5);
     expect(freed.hp).toBeGreaterThanOrEqual(19);
     expect(Math.abs(freed.camera - start.normal), 'カメラが もどる').toBeLessThanOrEqual(0.1);
     await expect(mash).toBeHidden();

@@ -148,10 +148,34 @@ interface GrabInfo {
   releaseHeight: number | null; // はなした時の足の高さ（つかまった地面から）。はなす前は null
 }
 ```
-  - `land` は 1 ステップだけ（hold は床の上）。このステップで `combat.damage(いたみ, 'ittan_momen')` を呼ぶ（0 なら呼ばない）。つぎのステップから null。まもりで へらさないのは つなぎ込みの仕事。
+  - `land` は 1 ステップだけ（hold は床の上）。このステップで `grabLand(表の いたみ, 'ittan_momen')` を 1 回だけ呼ぶ（0 でも呼ぶ。むてきが つくため）。表の いたみは 高さだけで決める（M・二つ名・つよさを かけない）。つぎのステップから null。`combat.damage` は呼ばない。
   - はなしたあと 90 ステップ以内に `land`。
 - `YokaiManager.grabPress(who: 1 | 2): void`（ジャンプか たたく を押した瞬間に 1 回。`wrap`・`lift`・`top` の つかまった人の分だけ数える。前に数えた押しから 6 ステップ未満は数えない）
 - `damage(..., who)` が つかまっていない人の当たりなら、そのステップではなす（`stage` が `fall`）。
 - `window.__rikkun.yokai.grab()` = `grabInfo()`。
 - 画面: れんだの絵 `[data-testid="momen-mash"]`（中に丸 `[data-testid="momen-mash-dot"]` 4 つ。押した分は `data-on="1"`）。`wrap`・`lift`・`top` の間だけ出る。
 - つなぎ込み: つかまっている間と着地のあと 90 ステップは むてき。着地のあと 30 ステップは ジャンプ・たたく・ほる・右クリックが出ない。カメラの距離は 30 ステップで 6、着地して 30 ステップで 4。
+- **プレイヤーがわの窓口**（マネージャが 自分で呼ぶ。1P は `opts.combat`、2P は `YokaiPartner` に 同じ名前で足す）:
+  - `setGrabbed(on: boolean): void` — つかまえた時に true。`grabLand` の直前（と、取りやめた時）に false。
+  - `grabLand(amount: number, by: YokaiKind): number` — 着地。実際に へった数を返す。
+- `PlayerCombatImpl`（本物。テストは これを使う）:
+  - `setGrabbed(true)` の間は `damage()`・熱・`debugDamage` を 受けない（false を返す）。落下の 高さは 数えない（着地で 落下ダメージが 二重にならない）。
+  - `grabLand`: `deps.noFall()` が true（天使の弓・街の中・もめんの マントは ここに重ねる）か、あしが `ninja_tabi` なら 0。ほかは `min(amount, hp - 1)`。防具の `cut` は 通さない。むてきの間でも 通る。そのあと（0 でも）むてき 90 ステップ。
+- 2P: 2P が つかまったら `grabInfo().who` は 2、`hold` は 2P の足の場所。1P には 何もしない（道の上に いても すりぬける）。つかまった本人（`damage` の `who`）の当たりでは ほどけない。
+- **自然の抽選**も `attackNow(id, 'grab')` と 同じ条件（空き・はなす所・水・`grabAllowed`・20 秒）を見る。だめなら 突進。
+- `ai/grabControls.ts`（つなぎ込みの 純粋な部品。1P・2P で 1 つずつ作る。本番の入力・カメラは これを通す）:
+```ts
+createGrabControl(): {
+  step(i: {
+    stage: 'wrap' | 'lift' | 'top' | 'fall' | 'land' | null; // この人が つかまっていれば その stage
+    jump: boolean; primary: boolean; secondary: boolean;     // Action の「押している」（キーも パッドも 同じ）
+    screenOpen: boolean;                                     // もちものなどの画面
+  }): {
+    press: boolean;        // true の ステップに grabPress(who)。wrap・lift・top で jump か primary を 押した瞬間だけ（同じステップに両方でも 1 回）。screenOpen なら false
+    jump: boolean; primary: boolean; secondary: boolean;     // ゲームに わたす値
+    cameraExtra: number;   // カメラの距離に足す 0〜2。つかまって 30 ステップで 2、着地して（null に なって）30 ステップで 0
+  };
+}
+```
+  - わたす値は、つかまっている間と、`null` に なってから 30 ステップは 全部 false（`primary` は ほる・たたく、`secondary` は 右クリック）。30 ステップの あとも、おしっぱなしの ボタンは いったん はなすまで false。
+- ヌシの「おりかえし急降下」と まきつきの 組み合わせ（おりかえしの番は変わらない）は、おりかえしを作る **PR 4** で テストを足す。PR 5 の ヌシは ふつうの突進の番だけ。
