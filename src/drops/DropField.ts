@@ -317,7 +317,7 @@ export class DropField {
   }
 
   /** 1 ステップ進める。canPickup = false のあいだは拾わない。拾った（一部でも）アイテムの id を返す */
-  update(canPickup: boolean): number[] {
+  update(canPickup: boolean, canPickupMate: boolean = canPickup): number[] {
     const picked: number[] = [];
     this.walletPicked.length = 0;
     if (this.items.length === 0) return picked;
@@ -348,8 +348,8 @@ export class DropField {
           }
         } else b.burn = 0;
       }
-      if (!canPickup || b.age < b.pickupAt) continue;
-      const near1 = this.reaches(p, b, radius);
+      if (b.age < b.pickupAt) continue;
+      const near1 = canPickup && this.reaches(p, b, radius);
       if (near1) {
         const left = addStack(this.d.inventory, b.item);
         if (left !== b.item.count) {
@@ -362,7 +362,7 @@ export class DropField {
         }
       }
       // 1P が 1 つも ひろえなかった: 仲間（2P）を ためす
-      const near2 = partner !== null && this.reaches(partner.position, b, radius);
+      const near2 = canPickupMate && partner !== null && this.reaches(partner.position, b, radius);
       if (partner && near2) {
         const left = addStack(partner.inventory, b.item);
         if (left !== b.item.count) {

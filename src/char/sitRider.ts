@@ -35,6 +35,7 @@ export class SitRider {
   readonly pose = { position: new THREE.Vector3(), heading: 0, bank: 0 };
   private mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> | null = null;
   private url = '';
+  private readonly urls: Partial<Record<CharKind, Record<Side, string>>> = {};
   private readonly cam = new THREE.Vector3();
   private readonly euler = new THREE.Euler(0, 0, 0, 'YXZ');
   private readonly quat = new THREE.Quaternion();
@@ -44,14 +45,20 @@ export class SitRider {
 
   /** 乗る 前に 絵を 読んで おく（乗った ときに 人が 消えて 見えない ように） */
   preload(kind: CharKind): void {
-    texture(`${this.basePath(kind)}sit_front.png`);
-    texture(`${this.basePath(kind)}sit_back.png`);
+    const u = this.urlsOf(kind);
+    texture(u.front);
+    texture(u.back);
+  }
+
+  /** 絵の 場所（1 回だけ 作る） */
+  private urlsOf(kind: CharKind): Record<Side, string> {
+    return (this.urls[kind] ??= { front: `${this.basePath(kind)}sit_front.png`, back: `${this.basePath(kind)}sit_back.png` });
   }
 
   /** pose を 書いた あとに 毎ステップ */
   show(kind: CharKind, side: Side): void {
     const mesh = (this.mesh ??= this.build());
-    const url = `${this.basePath(kind)}sit_${side}.png`;
+    const url = this.urlsOf(kind)[side];
     if (url !== this.url) {
       this.url = url;
       const size = SIZE[kind];

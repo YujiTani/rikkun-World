@@ -210,7 +210,7 @@ export class DuoViews {
     cam2.near = cam.near;
     cam2.far = cam.far;
     // COOP-1 4d-0: きょりは 2P の カメラの 口から（よせ・引き）。止めの ステップは 止まる 直前の ポーズ、ゆれは 向きに 足す
-    p2CameraPose(inp.p2, this.lastCamYaw, inp.p2PitchDeg, this.d.fx2.distance(), this.d.isSolid, this.pose, inp.p2EyeDrop, inp.p2BowEase);
+    p2CameraPose(inp.p2, this.lastCamYaw, inp.p2PitchDeg, this.d.fx2.distance(), this.d.isSolid, this.pose, inp.p2EyeDrop, inp.p2BowEase, this.d.fx2);
     const pv = this.d.fx2.apply(this.pose, this.view2);
     cam2.position.set(pv.x, pv.y, pv.z);
     cam2.rotation.order = 'YXZ';

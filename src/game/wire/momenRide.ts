@@ -106,6 +106,12 @@ export function createRideWire(d: RideWireDeps) {
   let fedYaw = 0;
   let extra = 0;
   let hint: MomenRideHintView | null = null;
+  /** 毎ステップ 作らない ための 入れ物 */
+  const hintView: MomenRideHintView = { show: false, strong: false, icon: 'ride', button: 'mouse' };
+  const hintIn = { pinned: true, aimed: false, dist: 0, gauge: 0, minGauge: 0, pad: false };
+  const flyIn: Parameters<typeof momenFlyHint>[0] = { seat: 'front', rides: 0, step: 0, pad: false };
+  /** パッドの 面の 字（乗る たびに 作りなおす） */
+  let padLabels: RideKeyLabels | null = null;
 
   const riding = (): boolean => {
     const info = d.manager()?.momenRide(d.who);
@@ -142,7 +148,8 @@ export function createRideWire(d: RideWireDeps) {
   /** 降りる とびを 1 ステップ（歩こうと したら すぐ 着く） */
   const hopDown = (): void => {
     const b = d.body();
-    const stop = !d.playing() || MOVE.some((a) => d.actions.isDown(a));
+    let stop = !d.playing();
+    for (const a of MOVE) stop ||= d.actions.isDown(a);
     const k = stop ? 1 : Math.max(0, Math.min(1, (++hopT - hopDelay) / R.farewellSlide));
     hopAt(seat, land, k, R.hopOffHeight, b.position);
     b.velocity.x = b.velocity.z = 0;
@@ -171,11 +178,18 @@ export function createRideWire(d: RideWireDeps) {
       rest.sleepy = gauge < m.config.momenRideMinSteps;
     }
     if (!h.pinned) return;
-    hint = momenRideHint({ pinned: true, aimed: h.aimed, dist: h.dist, gauge: m.momenGauge(d.who), minGauge: m.config.momenRideMinSteps, pad: d.device() === 'pad' });
+    hintIn.aimed = h.aimed;
+    hintIn.dist = h.dist;
+    hintIn.gauge = m.momenGauge(d.who);
+    hintIn.minGauge = m.config.momenRideMinSteps;
+    hintIn.pad = d.device() === 'pad';
+    hint = momenRideHint(hintIn, hintView);
   };
 
   return {
     riding,
+    /** 乗って いる か、降りる ぴょん の とちゅう */
+    aboard: (): boolean => riding() || hopT >= 0,
     /** カメラの 距離に 足す 分（`base` = 乗って いない ときの 距離） */
     cameraExtra: (base: number): number => (extra = camera.step(riding(), base)),
     hint: (): MomenRideHintView | null => hint,
@@ -208,6 +222,7 @@ export function createRideWire(d: RideWireDeps) {
       const info = m?.momenRide(d.who) ?? null;
       const on = info !== null && info.stage !== 'off';
       since = on ? since + 1 : 0;
+      if (!on) padLabels = null;
       // とびのる とちゅう（見た目だけ。乗る・飛ぶの 決まりは もう はじまって いる）
       const k = on ? Math.max(0, Math.min(1, (since - R.mountHopFrom) / R.mountHopSteps)) : 1;
       if (info && on) {
@@ -250,8 +265,12 @@ export function createRideWire(d: RideWireDeps) {
       view.ratio = info!.gauge / m!.config.momenGaugeSteps;
       view.low = info!.gauge <= m!.config.momenNoticeSteps;
       view.duo = d.duo();
-      view.hint = momenFlyHint({ seat: info!.seat, rides: flight.rides, step: flight.steps, pad });
-      view.labels = pad ? d.padLabels() : KEY_LABELS;
+      flyIn.seat = info!.seat;
+      flyIn.rides = flight.rides;
+      flyIn.step = flight.steps;
+      flyIn.pad = pad;
+      view.hint = momenFlyHint(flyIn);
+      view.labels = pad ? (padLabels ??= d.padLabels()) : KEY_LABELS;
       view.up = d.actions.isDown('jump');
       view.down = d.actions.isDown('run');
       view.off = info!.stage === 'down';

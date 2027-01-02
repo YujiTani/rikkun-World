@@ -137,6 +137,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     turnCamera: (deg) => controller.set({ yawDeg: controller.state.yawDeg + deg }),
     resetFall: () => combat.setRiding(false),
   });
+  shared.rideAboard = ride1.aboard;
   /** MOMEN-1: 1P の ハートと たこの 手がかり */
   const momenHud1 = createMomenHud({ who: 1, manager: () => yokaiM, night: () => time.phase() === 'night' });
   const momenSlots1 = () => inventory.slots();
@@ -179,6 +180,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       rig.pull.extra = grab1.cameraExtra(); // MOMEN-1: つかまって いる 間は 引く
       rig.pull.weight = rig.pull.extra / GRAB_DETAIL.cameraExtra;
       const rideBase = rig.distanceOverride ?? DEFAULT_CAMERA_CONFIG.thirdPersonDistance;
+      rig.keepDistance = ride1.aboard() ? RIDE_TUNING.camKeep : 0;
       const rideExtra = ride1.cameraExtra(rideBase); // MOMEN-1: 乗って いる 間は 中心から 7 ブロック
       if (rideExtra > 0) {
         rig.pull.extra = rideExtra;

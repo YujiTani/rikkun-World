@@ -5,6 +5,7 @@
 import type { Action, ActionState } from '../../input/actions';
 import { MomenMashUi } from '../../ui/momenMash';
 import type { Shared } from './shared';
+import { ridingNow } from './momenRidePorts';
 import type { Vec3 } from '../../contracts';
 import { createGrabControl, newGrabControlOut } from '../../yokai/ai/grabControls';
 import type { GrabInfo, GrabStage } from '../../yokai/ai/grabber';
@@ -89,6 +90,15 @@ interface Standing {
 
 const standing = (body: Standing, screenOpen: boolean, down: boolean): boolean => !screenOpen && !down && !body.onRope() && body.motion.hoverY === null;
 
+/** まきつける 人か。乗って いる 人は つかまない（MOMEN-1 §4.6。乗る 前に 始まった 急降下も） */
+export function grabAllowedFor(
+  who: 1 | 2,
+  d: { shared: Pick<Shared, 'yokaiManager' | 'gashaCarried'>; body: Standing; down: () => boolean },
+  screenOpen: () => boolean,
+): boolean {
+  return standing(d.body, screenOpen(), d.down()) && !d.shared.gashaCarried(who) && !ridingNow(d.shared.yokaiManager, who);
+}
+
 interface PersonDeps {
   shared: Pick<Shared, 'yokaiManager' | 'shop' | 'gashaCarried' | 'grabAllowed'>;
   actions: GrabWireDeps['actions'];
@@ -125,7 +135,7 @@ export function createP2Grab(d: {
 
 export function createPersonGrab(who: 1 | 2, d: PersonDeps): GrabWire {
   const screenOpen = (): boolean => d.screenOpen() || d.shared.shop.openBy(who);
-  d.shared.grabAllowed[who] = () => standing(d.body, screenOpen(), d.down()) && !d.shared.gashaCarried(who);
+  d.shared.grabAllowed[who] = () => grabAllowedFor(who, d, screenOpen);
   return createGrabWire({
     who,
     actions: d.actions,

@@ -80,8 +80,8 @@ describe('AC4 ファイル', () => {
       expect(a.motions[n].packed).toBeTruthy();
       expect(existsSync(`${OUT('boy')}/${n}.png`)).toBe(true);
     }
-    // face.png は START-1（§3.2）で 入った 顔の 絵。うごきの 絵ではない ので 数えない
-    expect(readdirSync(OUT('boy')).filter((f) => f.endsWith('.png') && f !== 'face.png').sort()).toEqual(BASE4.map((n) => `${n}.png`).sort());
+    // face.png は START-1（§3.2）で 入った 顔の 絵、sit_*.png は MOMEN-1 の 一反木綿に すわる 絵。うごきの 絵ではない ので 数えない
+    expect(readdirSync(OUT('boy')).filter((f) => f.endsWith('.png') && f !== 'face.png' && !f.startsWith('sit_')).sort()).toEqual(BASE4.map((n) => `${n}.png`).sort());
     expect(a.palette).toHaveLength(22);
     const sa = json(`${SRC('boy')}/atlas.json`);
     expect(sa.modelH).toBe(1.63);

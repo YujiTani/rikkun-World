@@ -227,6 +227,8 @@ export interface AnimalDeps {
   grewBefore?(): boolean;
   /** かえった ことが ある か（実績 `hatch:*` が 1 以上）。`hatch` 出来事 の `first` の もと */
   hatchedBefore?(): boolean;
+  /** その 人が 一反木綿に 乗って いる（乗って いる 間は にわとりは ワープせず 待つ。MOMEN-1 §4.6） */
+  riding?(who: 1 | 2): boolean;
   /** LIVE-4: いっしょ に たたかう ための 窓口（つなぎ込み が 渡す。ない とき は だれ も たたかわない） */
   fight?: AnimalFightPort;
 }

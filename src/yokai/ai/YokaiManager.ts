@@ -415,7 +415,7 @@ export class YokaiManager implements YokaiWorld {
   momenSit(who: 1 | 2, out: RideSit): boolean { return this.rides.sit(who, out); }
   momenSaveSpot(who: 1 | 2): Vec3 | null { return this.rides.saveSpot(who); }
   /** 操作の絵用: 持ち主の 何回目の 乗りか・乗ってからの ステップ */
-  momenFlight(who: 1 | 2): { rides: number; steps: number } { return { rides: this.rides.rides(who), steps: this.rides.steps(who) }; }
+  momenFlight(who: 1 | 2): { rides: number; steps: number } { return this.rides.flight(who); }
 
   // ---------------------------------------------------------------- テストの窓口用
 

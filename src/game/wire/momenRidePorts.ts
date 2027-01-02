@@ -7,6 +7,12 @@ import { remainingAhead } from '../../yokai/ai/rideAhead';
 import type { MomenRidePorts } from '../../yokai/ai/managerTypes';
 import type { Shared } from './shared';
 
+/** その 人が 今 一反木綿の 背中に いるか（ひろう・つかまる・にわとりの 決まりが 読む） */
+export function ridingNow(manager: { momenRide(who: 1 | 2): { stage: string } | null } | null | undefined, who: 1 | 2): boolean {
+  const info = manager?.momenRide(who);
+  return !!info && info.stage !== 'off';
+}
+
 export function momenRidePorts(shared: Pick<Shared, 'rideWho' | 'onMomenRideAch' | 'streamHost' | 'gashaBodyBlocks'>, seed: number): MomenRidePorts {
   const drawn = (x: number, z: number): boolean => shared.streamHost?.stream.isDrawn(Math.floor(x) >> 4, Math.floor(z) >> 4) ?? true;
   const remaining = { band: 0, near: 0 };

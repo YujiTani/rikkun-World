@@ -425,6 +425,7 @@ export function wireFrame(deps: WiredSave) {
     ctx.onGround = st.onGround;
     ctx.inWater = st.inWater;
     ctx.dead = combat.dead();
+    ctx.riding = shared.rideAboard();
     if (game.tick % 10 === 0) yokaiSample = yokaiM.list();
     ctx.yokai = yokaiSample;
     ctx.level = sharedLevel(level.get().level, shared.duoJoined() ? shared.p2.levels.level() : null);

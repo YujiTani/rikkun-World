@@ -62,6 +62,7 @@ import { DUO_TUNING } from '../../duo/tuning';
 import { bowActive } from '../../camera/weaponPose';
 import { wireBowAutoAim } from './bowAim';
 import { createP2Grab, type GrabWire } from './grab';
+import { RIDE_TUNING } from '../../yokai/ai/rideTuning';
 import { createP2Ride, type RideWire } from './momenRide';
 import type { DuoVec3 } from '../../duo/types';
 import type { FlashSrc } from '../../duo/flash';
@@ -560,6 +561,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     l.ride.place(); // MOMEN-1: 乗って いれば 体を 置く
     l.grab.place();
     deps.camFx2.extra = l.ride.cameraExtra(DUO_TUNING.cameraSplit) || l.grab.cameraExtra();
+    deps.camFx2.keep = l.ride.aboard() ? RIDE_TUNING.camKeep : 0;
     // 小太刀の 追い打ちは 先に 1 ステップ すすめ、このステップの 当たりは あとで 入れる（当てた ステップを 0 に する ため。1P と 同じ 順）
     l.kodachi.step();
     l.dig.update();

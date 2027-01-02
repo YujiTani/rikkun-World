@@ -68,6 +68,7 @@ export class YokaiMomenRides {
   private readonly farewells: Record<Who, Farewell | null> = { 1: null, 2: null };
   private readonly infos = { 1: newInfo(), 2: newInfo() };
   private readonly offs = { 1: false, 2: false };
+  private readonly flightOut = { 1: { rides: 0, steps: 0 }, 2: { rides: 0, steps: 0 } };
   private readonly cooldown = { 1: 0, 2: 0 };
   private readonly hintOut: RideHintState = { pinned: false, aimed: false, dist: 0, near: false, x: 0, y: 0, z: 0 };
 
@@ -188,6 +189,14 @@ export class YokaiMomenRides {
   /** 乗って からの ステップ */
   steps(who: Who): number {
     return this.seats[who]?.steps ?? 0;
+  }
+
+  /** 操作の 絵に 使う 2 つ（毎ステップ 呼ぶので 使い回す） */
+  flight(who: Who): { rides: number; steps: number } {
+    const out = this.flightOut[who];
+    out.rides = this.rides(who);
+    out.steps = this.steps(who);
+    return out;
   }
 
   /** 読みこみ・全部 消す: 降りた ことに しないで やめる */
@@ -438,18 +447,14 @@ export class YokaiMomenRides {
   private aimed(e: Ent, p: Vec3, o: Vec3, dir: Vec3, range: number = R.boardRange): boolean {
     if (Math.hypot(e.x - p.x, e.z - p.z) > range) return false;
     const h = R.aimWidth / 2;
-    let lo = 0;
-    let hi = Infinity;
-    const slab = (origin: number, d: number, min: number, max: number): void => {
-      const a = (min - origin) / (d || 1e-9);
-      const b = (max - origin) / (d || 1e-9);
-      lo = Math.max(lo, Math.min(a, b));
-      hi = Math.min(hi, Math.max(a, b));
-    };
-    slab(o.x, dir.x, e.x - h, e.x + h);
-    slab(o.y, dir.y, e.y, e.y + R.aimHeight);
-    slab(o.z, dir.z, e.z - h, e.z + h);
-    return lo <= hi;
+    const ax = (e.x - h - o.x) / (dir.x || 1e-9);
+    const bx = (e.x + h - o.x) / (dir.x || 1e-9);
+    const ay = (e.y - o.y) / (dir.y || 1e-9);
+    const by = (e.y + R.aimHeight - o.y) / (dir.y || 1e-9);
+    const az = (e.z - h - o.z) / (dir.z || 1e-9);
+    const bz = (e.z + h - o.z) / (dir.z || 1e-9);
+    const lo = Math.max(0, Math.min(ax, bx), Math.min(ay, by), Math.min(az, bz));
+    return lo <= Math.min(Math.max(ax, bx), Math.max(ay, by), Math.max(az, bz));
   }
 
   private inZone(x: number, z: number): boolean {

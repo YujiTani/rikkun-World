@@ -22,14 +22,14 @@ interface MomenRideHintInput {
   pad: boolean;
 }
 
-export function momenRideHint(i: MomenRideHintInput): MomenRideHintView {
+/** `out` を 渡すと そこに 書く（毎ステップ 作らない） */
+export function momenRideHint(i: MomenRideHintInput, out: MomenRideHintView = { show: false, strong: false, icon: 'ride', button: 'mouse' }): MomenRideHintView {
   const enough = i.gauge >= i.minGauge;
-  return {
-    show: i.pinned,
-    strong: i.pinned && enough && i.aimed && i.dist <= RIDE_TUNING.boardRange,
-    icon: enough ? 'ride' : 'sleepy',
-    button: i.pad ? 'l2' : 'mouse',
-  };
+  out.show = i.pinned;
+  out.strong = i.pinned && enough && i.aimed && i.dist <= RIDE_TUNING.boardRange;
+  out.icon = enough ? 'ride' : 'sleepy';
+  out.button = i.pad ? 'l2' : 'mouse';
+  return out;
 }
 
 export interface MomenFlyHintView {
@@ -38,8 +38,10 @@ export interface MomenFlyHintView {
 }
 
 const ITEMS = ['up', 'down', 'off'] as const;
+const FLY_KEY: MomenFlyHintView = Object.freeze({ items: ITEMS, device: 'key' });
+const FLY_PAD: MomenFlyHintView = Object.freeze({ items: ITEMS, device: 'pad' });
 
 export function momenFlyHint(i: { seat: RideSeat; rides: number; step: number; pad: boolean }): MomenFlyHintView | null {
   if (i.seat !== 'front' || i.rides > RIDE_TUNING.hintRides || i.step >= RIDE_TUNING.hintSteps) return null;
-  return { items: ITEMS, device: i.pad ? 'pad' : 'key' };
+  return i.pad ? FLY_PAD : FLY_KEY;
 }
