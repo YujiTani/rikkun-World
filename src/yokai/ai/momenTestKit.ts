@@ -30,7 +30,7 @@ interface Hit {
   by: YokaiKind;
 }
 
-export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; phase?: DayPhase; extra?: Partial<YokaiManagerOptions> } = {}) {
+export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; phase?: DayPhase; extra?: Partial<YokaiManagerOptions>; view?: { yaw: number } } = {}) {
   const world = o.world ?? flatWorld();
   const player = { position: { ...(o.player ?? { x: CENTER, y: FEET, z: CENTER }) } };
   /** 1P が 受けた 当たり（0 の ダメージは 数えない） */
@@ -55,6 +55,9 @@ export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; 
     heal: () => 0,
     drainEvents: () => [],
   };
+  // PR 2: 見て いる 向き（度。0 = 北・90 = 東）。o.view の 時だけ（まきつきの テストは 今のまま）
+  const view = o.view;
+  if (view) Object.assign(combat, { viewYawDeg: () => view.yaw });
   const inventory = { add: () => 0, count: () => 0 } as unknown as Inventory;
   const scattered: ItemStack[] = [];
   const m = new YokaiManager({

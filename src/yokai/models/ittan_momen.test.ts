@@ -43,3 +43,28 @@ describe('AC46: いったんもめん の 形', () => {
     });
   }
 });
+
+describe('AC46（PR2）: 友だちの 形（水色の リボン）', () => {
+  it('三角形 312 以下・描画 26 回 以下。ふつうより ふえる（待つ・動く・昼の 顔）', () => {
+    const m = createYokai('ittan_momen') as unknown as ReturnType<typeof createYokai> & { setDaylight(d: boolean): boolean; setFriend?(on: boolean): void };
+    m.setDaylight(true);
+    m.update(1 / 60);
+    const plain = stats(m.root);
+    expect(m.setFriend, 'setFriend が ある').toBeDefined();
+    m.setFriend!(true);
+    for (const motion of ['wait', 'move'] as const) {
+      m.setMotion(motion);
+      for (let i = 0; i < 60; i++) {
+        m.update(1 / 60);
+        const s = stats(m.root);
+        expect(s.tris).toBeGreaterThan(plain.tris);
+        expect(s.tris).toBeLessThanOrEqual(312);
+        expect(s.draws).toBeLessThanOrEqual(26);
+      }
+    }
+    m.setFriend!(false);
+    m.update(1 / 60);
+    expect(stats(m.root), 'もどすと リボンなし').toEqual(plain);
+    m.dispose();
+  });
+});
