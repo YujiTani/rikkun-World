@@ -23,6 +23,7 @@ import { YOKAI_STATS } from '../stats';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { KIND_TRAITS } from '../traits';
 import { boxesOf, hurtBoxesOf, syncTransform } from './body';
+import { isDayChild } from './soarCalm';
 import { YokaiChaser } from './chase';
 import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
@@ -147,7 +148,7 @@ export class YokaiManager implements YokaiWorld {
       settings: this.S,
       onFelled: (e) => this.pairs.felled(e),
     }));
-    this.hurt = new YokaiHurt({ f, config: this.config, stag: this.stagBook, events, opts, marks: presenter, reward });
+    this.hurt = new YokaiHurt({ f, config: this.config, stag: this.stagBook, events, opts, marks: presenter, reward, calmHit: (e, from) => this.soarer.calmHit(e, from) });
     const mover = (this.mover = new YokaiMover({ world, f, config: this.config }));
     const fall = (this.fall = new YokaiFall({ world, config: this.config, events, marks: presenter, reward }));
     const stone = (this.stone = new YokaiStone({ world, reward, opts }));
@@ -171,7 +172,8 @@ export class YokaiManager implements YokaiWorld {
     this.chaser = new YokaiChaser({ world, f, combat: target, config: this.config, events, opts, rng, circleRng, mover, fall, moves });
     this.swimmer = new YokaiSwimmer({ world, f, combat: target, events, group: this.group, rng, hasPartner: () => this.opts.partner?.() != null });
     this.shadows = new SoarShadows(this.group);
-    this.soarer = new YokaiSoarer({ world, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget') });
+    const driftRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x2b91f7);
+    this.soarer = new YokaiSoarer({ world, time, rng: driftRng, config: this.config, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget') });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
       world,
@@ -210,9 +212,11 @@ export class YokaiManager implements YokaiWorld {
   }
 
   /** ねらい補助用（CHAR-1 第 5.2 版）: 妖怪の当たりの箱（ねらいと同じに広げた箱）の 世界の外接の箱。毎回 同じ入れ物を使いまわす */
-  aimBoxes(): readonly { id: number; min: Vec3; max: Vec3 }[] {
+  aimBoxes(by: 'bow' | 'melee' = 'bow'): readonly { id: number; min: Vec3; max: Vec3 }[] {
     let n = 0;
     for (const e of this.ents) {
+      // MOMEN-1: 昼の 一反木綿は 弓の 自動ねらいの 相手に しない（すで・刀の 当て助けは する = たたける）
+      if (by === 'bow' && isDayChild(e, this.opts.time.phase())) continue;
       syncTransform(e);
       for (const b of hurtBoxesOf(e, this.boxList)) {
         b.hx += AI_CONST.hitPad;

@@ -548,7 +548,7 @@ export function wireFighters(deps: WiredWeapons) {
       pivot: aimPivot(world, controller.state.position, assistP),
       reach,
       assistDeg: aimCfg.aimAssistDeg,
-      boxes: shared.yokaiM.aimBoxes(),
+      boxes: shared.yokaiM.aimBoxes('melee'),
       blocked: (from, to) => {
         const dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
         const len = Math.hypot(dx, dy, dz);
