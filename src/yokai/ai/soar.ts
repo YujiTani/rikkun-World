@@ -1,10 +1,10 @@
-import type { PlayerCombat, VoxelWorld } from '../../contracts';
+import type { PlayerCombat, TimeOfDay, VoxelWorld } from '../../contracts';
 import type { Rng } from '../../world/gen/random';
 import { isDeepWater } from '../../world/blocks/water';
 import type { IttanMomen } from '../models/ittan_momen';
 import { YOKAI_STATS } from '../stats';
 import type { YokaiChaser } from './chase';
-import { AI_CONST, KIND_AI } from './config';
+import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
 import { DT, soarPinned, type Ent, type SoarPhase, type SoarState, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { yawToward } from './geometry';
@@ -15,6 +15,7 @@ import { askParry } from './parry';
 import type { YokaiReeler } from './reeler';
 import { SENSE } from './senseTuning';
 import { canSee, lineClear } from './sight';
+import { fleeFrom, isDayChild, leaveCalm, tickCalm } from './soarCalm';
 import { ascend, canBe, drift, faceToward, orbit, surfaceUnder } from './soarFlight';
 import { GRAB_DETAIL as GD, GRAB_TUNING as G, SOAR_DETAIL as D, SOAR_TUNING as T } from './soarTuning';
 
@@ -33,6 +34,10 @@ export interface SoarInfo {
 
 interface SoarDeps {
   world: VoxelWorld;
+  time: Pick<TimeOfDay, 'phase'>;
+  /** 昼の ふわふわの 向きの 乱数（ほかの 列を ずらさない） */
+  rng: Rng;
+  config: Pick<YokaiConfig, 'yokaiWander'>;
   f: YokaiField;
   combat: Pick<PlayerCombat, 'damage' | 'dead'>;
   events: Pick<YokaiEvents, 'emit' | 'tick' | 'cues'>;
@@ -43,7 +48,7 @@ interface SoarDeps {
   /** 攻撃を 始められない まま の 子を 去らせる */
   leave: (e: Ent) => void;
   /** まきつきの くじ（シード付き） */
-  rng: Rng;
+  grabRng: Rng;
   grabber: Pick<YokaiGrabber, 'canStart' | 'tryCatch'>;
 }
 
@@ -57,6 +62,7 @@ const newState = (): SoarState => ({
   aimX: 0, aimY: 0, aimZ: 0, dirX: 0, dirY: 0, dirZ: -1, remain: 0,
   shadowX: 0, shadowY: 0, shadowZ: 0, shadowYaw: 0, shadowLength: 0, shadowWidth: 0,
   struck: false, parried: false, fallSpeed: 0, pitch: 0,
+  calm: null, changeFrom: 0, changeStep: 0, fleeX: 0, fleeZ: 0, fleeLeft: 0, lonely: 0, driftYaw: 0, driftStep: 0,
 });
 
 /**
@@ -86,7 +92,7 @@ export class YokaiSoarer {
   /** テスト窓口 attackNow: すぐ 合図を 始める。線が 通らなければ null。hitInSteps = 合図 ＋ 道のり */
   attackNow(e: Ent, move: SoarMove = 'dive'): { hitInSteps: number } | null {
     const s = (e.soar ??= newState());
-    if (e.stag || !this.clearToPlayer(e) || (move === 'grab' && !this.d.grabber.canStart())) return null;
+    if (e.stag || isDayChild(e, this.d.time.phase()) || !this.clearToPlayer(e) || (move === 'grab' && !this.d.grabber.canStart())) return null;
     const { f } = this.d;
     e.yaw = yawToward(f.px - e.x, f.pz - e.z);
     const dist = Math.hypot(f.px - e.x, f.py + T.aimHeight - e.y, f.pz - e.z);
@@ -106,6 +112,13 @@ export class YokaiSoarer {
     this.startFall(e.soar);
   }
 
+  /** 昼の 子が たたかれた（体力は へらない）。昼の 子で なければ false */
+  calmHit(e: Ent, from: { x: number; z: number }): boolean {
+    if (!isDayChild(e, this.d.time.phase())) return false;
+    fleeFrom(e, (e.soar ??= newState()), from);
+    return true;
+  }
+
   /** 1 体の 1 ステップ（f.px… は この 子が ねらう 人） */
   tick(e: Ent): void {
     const s = (e.soar ??= newState());
@@ -115,7 +128,10 @@ export class YokaiSoarer {
       this.staggered(e, s);
     } else if (s.parried) {
       this.enterRise(e, s);
+    } else if (isDayChild(e, this.d.time.phase())) {
+      tickCalm(this.d, e, s, this.d.time.phase() === 'dusk');
     } else if (e.ai || (s.phase !== 'idle' && s.phase !== 'circle')) {
+      leaveCalm(e, s);
       s.step++;
       this.run(e, s);
     }
@@ -244,7 +260,7 @@ export class YokaiSoarer {
     s.ring = onRing ? s.ring + 1 : 0;
     if (s.ring > T.circleMinSteps && e.cool <= 0 && e.age >= AI_CONST.noAttackTicks && f.steps >= e.graceUntil && this.clearToPlayer(e)) {
       e.yaw = yawToward(f.px - e.x, f.pz - e.z);
-      const move = nextMove(s.move, this.d.rng());
+      const move = nextMove(s.move, this.d.grabRng());
       this.startWindup(e, s, move === 'grab' && !this.d.grabber.canStart() ? 'dive' : move);
       return;
     }

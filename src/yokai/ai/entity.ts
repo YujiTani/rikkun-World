@@ -121,6 +121,20 @@ export interface SoarState {
   fallSpeed: number;
   /** 見た目の 上下の かたむき（ラジアン。突進の とき 頭を 下げる） */
   pitch: number;
+  /** 昼の 子（soarCalm.ts）の 高さ: low = 昼・朝の 低い 所、high = 夕方の 高い 所。null = 夜の 動き */
+  calm: 'low' | 'high' | null;
+  /** 高さを うつす とちゅう: はじめの 高さと たった ステップ */
+  changeFrom: number;
+  changeStep: number;
+  /** たたかれて はなれる 1 ステップの ずれと のこり */
+  fleeX: number;
+  fleeZ: number;
+  fleeLeft: number;
+  /** 近くに だれも いない ステップ */
+  lonely: number;
+  /** ふわふわの 進む 向き（ラジアン）と たった ステップ */
+  driftYaw: number;
+  driftStep: number;
 }
 
 /**
@@ -223,8 +237,6 @@ export interface Ent {
   soar: SoarState | null;
   /** MINE-1A §4.3: 自動で 出た 妖怪か（手で 出した 物は false。見つけられなくても 消えない） */
   auto: boolean;
-  /** たこで 呼んだ 一反木綿は 夜明けでも すぐには 帰らない */
-  summonedByKite?: true;
   /** MINE-1A §4.3: 出た とき、または 最後に プレイヤーを 見つけて いた ステップ（YokaiField.steps）。ここから yokaiForgetSteps たつと 去る */
   foundAt: number;
   /** COOP-1: ねらっている 相手（1 = 1P・2 = 2P。ステップの はじめに 近い方から 決める） */

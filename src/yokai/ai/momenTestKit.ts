@@ -7,6 +7,7 @@ import { expect } from 'vitest';
 import { ArrayVoxelWorld } from '../../world/VoxelWorld';
 import { YokaiManager } from './YokaiManager';
 import type { YokaiManagerOptions } from './managerTypes';
+import * as soarTuning from './soarTuning';
 import { SOAR_TUNING } from './soarTuning';
 
 export const KIND = 'ittan_momen' as const;
@@ -110,4 +111,33 @@ export function blocks(r: Rig): string {
   const out: string[] = [];
   for (let y = 8; y < 30; y++) for (let x = 30; x < 70; x++) for (let z = 38; z < 60; z++) out.push(String(r.world.getBlock(x, y, z)));
   return out.join(',');
+}
+
+/** 段階 1（昼）の 調整表 `MOMEN_DAY`（docs/tickets/MOMEN-1-contract.md）。実装前は undefined */
+export interface MomenDayTuning {
+  intervalSteps: number;
+  chance: number;
+  minDist: number;
+  maxDist: number;
+  height: number;
+  bob: number;
+  speed: number;
+  fleeDistance: number;
+  changeSteps: number;
+  lonelyRange: number;
+  lonelySteps: number;
+}
+export const momenDay = (): MomenDayTuning | undefined => (soarTuning as unknown as { MOMEN_DAY?: MomenDayTuning }).MOMEN_DAY;
+
+/** 昼の くじの 数を 一時的に 書きかえて f を 回す */
+export function withDay<T>(change: Partial<MomenDayTuning>, f: () => T): T {
+  const day = momenDay();
+  expect(day, '昼の 調整表 MOMEN_DAY が ある').toBeDefined();
+  const was = { ...day! };
+  Object.assign(day!, change);
+  try {
+    return f();
+  } finally {
+    Object.assign(day!, was);
+  }
 }

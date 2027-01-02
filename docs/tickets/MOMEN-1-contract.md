@@ -122,6 +122,51 @@ interface SoarInfo {
 ## 後の PR で 足す 名前（まだ 決めない）
 PR 2 昼・仲良し、PR 3 乗る・ゲージ（`SOAR_TUNING` とは 別の 表）、PR 4 ヌシの わざ・マント、PR 5 まきつき。その PR の 前に、ここへ 節を 足す。
 
+## 段階 1: 昼の一反木綿は おとなしい（不具合直し。tester 2027-01-02）
+
+決定は `docs/decisions/2027-01-02-ittan-momen-day.md`、仕様は §4.2。仲良し・ハート・追従・保存・乗る は 作らない。
+
+### 名前
+- `ai/soarTuning.ts` に `MOMEN_DAY` を 足す（`SOAR_TUNING` とは 別の 表。使う 時に 読む。テストが 一時的に 書きかえる）。
+
+| キー | 値 | 中身 |
+|---|---|---|
+| `intervalSteps` | 600 | 昼の くじの 間かく |
+| `chance` | 0.01 | 1 回の 当たる 確率 |
+| `minDist`・`maxDist` | 12・28 | プレイヤーから よこの 出る 場所 |
+| `height`・`bob` | 3・0.5 | 地面からの 高さと ゆれ（±） |
+| `speed` | 1.5 | ふわふわの 速さ |
+| `fleeDistance` | 5 | たたかれたら はなれる きょり |
+| `changeSteps` | 180 | 夕方に 上がる・朝に 降りる 長さ |
+| `lonelyRange`・`lonelySteps` | 24・18,000 | この きょりに だれもいないまま これだけで いなくなる |
+
+### ふるまい（テストが 見る こと）
+- 昼の 子 = 時刻が `day`（朝の `dawn` も 同じ 姿）の 二つ名なしの 一反木綿。手で 出した 子・たこで 呼んだ 子・自動で 出た 子の どれも 同じ。
+- `state` は `'attack'` に ならない。`soarInfo().phase` は `windup`〜`recover` に ならない。`attackNow` は `null`（夕方も 同じ）。
+- `damage()` は 0 を 返し、体力は へらず、`fleeDistance` だけ よこに はなれる（180 ステップ以内。`knock` の 大きさに よらない）。たおれない・落とし物なし。
+- `aimBoxes()`（引数なし = 弓の 自動ねらい）に 昼の 子を 入れない。`aimBoxes('melee')`（すで・刀の 当て助け）には 入れる（PO OK 2027-01-02）。`raycast` は 今のまま（たたける・矢が 当たる）。
+- `yokaiWander = false` の ときは、ふわふわの 移動を 止める（高さは 合わせる）。
+- 昼の 子は `giveUpSteps` の `leave` も、`yokaiForgetSteps` の `leave` も 出ない。`lonelySteps` で いなくなる（手で 出した 子も）。64 より 遠いと 消える のは 今のまま。
+- 夕方: `changeSteps` で 高さ 12。攻撃しない。夕方の 間は `giveUpSteps` を 数えない。夜に なれば 今の 夜の 動き。顔は 昼のまま（#522）。
+- 朝: 二つ名なしは 帰らない。`changeSteps` で 高さ 3、体力は 最大、`leave`・`defeat`・`drop` なし。合図〜隙の とちゅうは、隙が おわってから。たこで 呼んだ 子も 同じ。二つ名は 今と同じに 帰る。
+
+### 昼の くじ（今の コードと ちがう 所）
+- 今は 陸の 妖怪の 出る 間かく（300・地下 480）の 中で、夜の はば `bands`（5%）を 使って 引き、数の 上限に 空きが ないと 引かない。出る 高さは 夜と 同じ（足 ＋ 12）。
+- これからは: **自分の タイマー**（`intervalSteps`）と **自分の 確率**（`chance`。`bands` は 見ない）。`yokaiSpawnInterval` と 数の 上限に よらない。乱数は 今の `dayMomenRng`（夜の 列を ずらさない）。
+- 昼の 子は 数の 上限（地上 3・世界 5）に 数えない。`yokaiAutoSpawn = false`・`yokaiWeights.ittan_momen = 0`・地下の 人・`noSpawnAt`・`canSpawnAt`・屋根・水 では 出ない。`light` の 明るさは 見ない（今は たいまつの 光で 外れる）。
+- 高さは 床 ＋ `height`。二つ名は つけない。世界に 1 体まで（今の `skyAt` と 同じ 数え方）。
+
+### たこの 呼び出し
+- `spawnFromKite` は、一反木綿が いれば（`dying`・`leaving` を のぞく）`false`。
+- `duo/p2Gadgets.ts`: たこを おろす（もう 1 回・持ちかえ・`clear()`）と 待ち時間を 取り消す。あげ直すと 30 秒から。1P・2P は 同じ 部品。
+
+### テスト
+- `ai/momenDay.test.ts`（新）・`duo/p2Gadgets.test.ts` の「たこで 一反木綿を 呼ぶ」・`e2e/momen1.spec.ts` の 昼の 1 本。
+
+### 夕方の ダメージ（PO 決定 2027-01-02）
+- 夕方（上がる とちゅうも、上がりきった あとも）は 昼と 同じ: `damage()` は 0、体力は へらない、大きな ダメージでも たおれない・落とし物なし、`fleeDistance` はなれる、`aimBoxes()` に 入れない。顔は 昼のまま。
+- 夕方の 子は まわらない（上がる だけ）。`yokaiWander = false` の ときは よこに 動かない。
+
 ## PR 5: まきつき落とし（仕様 §4.12・1.9 版。tester 2027-01-02）
 
 テスト: `src/yokai/ai/momenGrab.test.ts`、通し（AC66）`e2e/momen5.spec.ts`。

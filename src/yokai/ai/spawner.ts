@@ -20,7 +20,9 @@ import { nearestWho } from './target';
 import type { YokaiEvents } from './events';
 import type { SpawnOptions, YokaiManagerOptions } from './managerTypes';
 import type { YokaiPlacement } from './placement';
-import { SOAR_TUNING } from './soarTuning';
+import { findDaySpot } from './daySpawn';
+import { isDayChild } from './soarCalm';
+import { MOMEN_DAY, SOAR_TUNING } from './soarTuning';
 import { swimOf, swimTarget, waterDepthBelow, swimYAt } from './swimTerrain';
 import { collectFloors, groundSupport, isRoofed, isUnderground } from './terrain';
 import { findOnnaSpot } from './yukiSpawn';
@@ -79,6 +81,8 @@ const BY_EVENT: SpawnHow = { appear: true, auto: false };
 export class YokaiSpawner {
   private nextId = 1;
   private spawnCountdown = 0;
+  /** MOMEN-1: 昼の くじまでの ステップ（ひるの 間だけ 数える） */
+  private daySteps = 0;
   /** この ためしで 出せる 数（ペアは 2 つ いる） */
   private freeSlots = 0;
   private readonly floorScratch: number[] = [];
@@ -102,14 +106,14 @@ export class YokaiSpawner {
     return e.id;
   }
 
-  /** たこからの 出現は くじ・時刻・自然出現の 上限を 見ない。空間が なければ 呼び出し側で 待つ。 */
+  /** たこからの 出現は くじ・時刻・自然出現の 上限を 見ない（世界に 1 体だけ）。空間が なければ 呼び出し側で 待つ。 */
   spawnFromKite(center: Vec3, yawDeg: number): boolean {
+    if (this.hasSoarer()) return false;
     const kind = 'ittan_momen';
     const at = this.kiteSpawnSpot(center, yawDeg * DEG);
     if (!at) return false;
     const { events, placement } = this.d;
     const e = this.create(kind, at.x, at.y, at.z, yawToward(center.x - at.x, center.z - at.z), BY_EVENT);
-    e.summonedByKite = true;
     events.emit({ type: 'spawn', tick: events.tick(), id: e.id, kind, position: at });
     placement.decidePlace(e, 'none');
     return true;
@@ -232,6 +236,7 @@ export class YokaiSpawner {
   spawnTick(): void {
     const { f, config } = this.d;
     if (!config.yokaiAutoSpawn) return;
+    this.dayMomenTick();
     if (this.spawnCountdown > 0) {
       this.spawnCountdown--;
       return;
@@ -244,6 +249,31 @@ export class YokaiSpawner {
     this.spawnCountdown = Math.max(1, interval) - 1;
     if (who === 0) return;
     this.trySpawn(c, who === 2);
+  }
+
+  /** MOMEN-1 §4.2: 昼の 一反木綿は 自分の タイマーと くじ（陸の 妖怪の 間かく・数の 上限に よらない） */
+  private dayMomenTick(): void {
+    const { world, time, f, config, opts } = this.d;
+    if (time.phase() !== 'day') return;
+    if (++this.daySteps < MOMEN_DAY.intervalSteps) return;
+    this.daySteps = 0;
+    const rng = this.d.dayMomenRng;
+    if (!rollDayMomen(config.yokaiWeights, rng) || this.hasSoarer()) return;
+    const ok1 = !this.isUnder(f.p1) && opts.quietFor?.(1) !== true;
+    const ok2 = f.p2.on && !this.isUnder(f.p2) && opts.quietFor?.(2) !== true;
+    if (!ok1 && !ok2) return;
+    const center = ok1 && ok2 ? (rng() < 0.5 ? f.p1 : f.p2) : ok1 ? f.p1 : f.p2;
+    const at = findDaySpot(world, f, config, opts, rng, center);
+    if (!at) return;
+    const e = this.create('ittan_momen', at.x, at.y, at.z, rng() * Math.PI * 2, BY_AUTO, rng);
+    this.d.events.emit({ type: 'spawn', tick: this.d.events.tick(), id: e.id, kind: e.kind, position: at });
+    this.d.placement.decidePlace(e, 'none');
+  }
+
+  /** 空を 飛ぶ 妖怪が 世界に もう いるか（1 体まで） */
+  private hasSoarer(): boolean {
+    for (const e of this.d.f.ents) if (KIND_TRAITS[e.kind].soars && e.state !== 'dying' && e.state !== 'leaving') return true;
+    return false;
   }
 
   /** その人は 地下に いるか。groundY（生成の 地形の 高さ）が なければ いつも 地上 */
@@ -269,7 +299,7 @@ export class YokaiSpawner {
     let n1 = 0;
     let n2 = 0;
     for (const e of f.ents) {
-      if (e.free) continue;
+      if (!this.counted(e)) continue;
       if (nearestWho(f, e.x, e.y, e.z) === 2) n2++;
       else n1++;
     }
@@ -282,10 +312,15 @@ export class YokaiSpawner {
     return who;
   }
 
-  /** やかたの 二つ名〔free〕を のぞいた 妖怪の 数 */
+  /** 数の 上限に 数える 子か（やかたの 二つ名と、昼の 一反木綿は 数えない） */
+  private counted(e: Ent): boolean {
+    return !e.free && !isDayChild(e, this.d.time.phase());
+  }
+
+  /** 上限に 数える 妖怪の 数 */
   private countOrdinary(): number {
     let n = 0;
-    for (const e of this.d.f.ents) if (!e.free) n++;
+    for (const e of this.d.f.ents) if (this.counted(e)) n++;
     return n;
   }
 
@@ -318,7 +353,6 @@ export class YokaiSpawner {
     const { world, time, config, opts, rng, lotRng } = this.d;
     const phase = time.phase();
     const night = phase === 'night';
-    const dayMomen = phase === 'day' && !this.isUnder(c) && rollDayMomen(config.yokaiWeights, this.d.dayMomenRng);
     const minD = Math.max(config.yokaiSpawnMinDist, config.yokaiSpawnNearExclude);
     const maxD = Math.max(minD, config.yokaiSpawnMaxDist);
     // 出る 高さ: 床の 足の 高さが プレイヤーの 足 ±yokaiSpawnHeight の 中（地上も 地下も 同じ。MINE-1A §4.3）
@@ -349,13 +383,6 @@ export class YokaiSpawner {
       }
       if (floors.length === 0) continue;
       const top = floors[Math.floor(rng() * floors.length)]!;
-      if (dayMomen && !opts.noSpawnAt?.(ix, top, iz) && (opts.light?.isDarkForSpawn(x, top, z, true) ?? true)) {
-        const y = this.skyAt('ittan_momen', x, z, top, c.y);
-        if (!Number.isNaN(y)) {
-          this.spawnNatural('ittan_momen', x, y, z);
-          return;
-        }
-      }
       // COUNTRY-1 §3.3: 場所 → 国 → 種類。種類は その場所の 国の行で えらぶ（だめなら この ためしは しっぱい）
       const limitedFull = this.countLimited() >= config.nurikabeMax;
       const kind = pickYokaiKind(this.rowAt(x, z).row, config.yokaiWeights, limitedFull, rng());
@@ -444,8 +471,8 @@ export class YokaiSpawner {
    * 空が 見える・ほかに いない（世界に 1 体）・体が 入る、の ときだけ
    */
   private skyAt(kind: YokaiKind, x: number, z: number, top: number, playerY: number): number {
-    const { world, f } = this.d;
-    for (const e of f.ents) if (KIND_TRAITS[e.kind].soars && e.state !== 'dying' && e.state !== 'leaving') return NaN;
+    const { world } = this.d;
+    if (this.hasSoarer()) return NaN;
     const ai = KIND_AI[kind];
     if (isRoofed(world, x, top, z, ai.height)) return NaN;
     const y = Math.max(top + SOAR_TUNING.minGroundGap, playerY + SOAR_TUNING.circleHeight);
@@ -510,7 +537,8 @@ export class YokaiSpawner {
     const { world, time, f, config, rng, stag } = this.d;
     if (time.phase() !== 'dawn') return;
     for (const e of f.ents) {
-      if (KIND_TRAITS[e.kind].swims || e.free || e.summonedByKite) continue; // 水の 中の 妖怪は ひるも いる（あさに 帰らない）。やかたの 二つ名も 去らない（MINE-1F）
+      if (KIND_TRAITS[e.kind].swims || e.free) continue; // 水の 中の 妖怪は ひるも いる（あさに 帰らない）。やかたの 二つ名も 去らない（MINE-1F）
+      if (KIND_TRAITS[e.kind].soars && e.title === 'none') continue; // MOMEN-1: 二つ名なしの 一反木綿は 帰らず 昼の 姿に なる（soarCalm.ts）
       if (e.leaveAt < 0 && e.state !== 'dying' && e.state !== 'leaving') {
         if (isRoofed(world, e.x, e.y, e.z, e.dims.height)) {
           e.leaveAt = -2; // 屋根の下の妖怪は残ってよい
@@ -535,7 +563,7 @@ export class YokaiSpawner {
     const { f, config, stag } = this.d;
     for (const e of f.ents) {
       if (!e.auto || e.remove || e.state === 'dying' || e.state === 'leaving') continue;
-      if (FOUND_STATES.has(e.state)) {
+      if (FOUND_STATES.has(e.state) || isDayChild(e, this.d.time.phase())) {
         e.foundAt = f.steps;
         continue;
       }
