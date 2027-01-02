@@ -250,7 +250,8 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   // ---------------------------------------------------------- パンチ（DigSystem から）
 
   blocksInput(): boolean {
-    return this.isDead || this.flinch > 0 || this.knockdown.active() || this.chillNow.frozen();
+    // つかまって いる 間も: 引いて いた 弓・ためわざは やめる（MOMEN-1。止めた ボタンを「はなした」に しない）
+    return this.isDead || this.grabbed || this.flinch > 0 || this.knockdown.active() || this.chillNow.frozen();
   }
 
   placeBlocked(x: number, y: number, z: number): boolean {

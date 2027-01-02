@@ -30,3 +30,8 @@
 | 2 | dev | code-reviewer | 【重大】PR5 AC63 が水と天井だけ。がけ/穴・葉・マグマ・低い高さでほどく・はなす所がない時に戻す、がない | 場面の抜け | | 直した（テストと約束。確認待ち） |
 | 2 | dev | code-reviewer | 【軽微】PR5 AC55 の自然テストは捕まった回数 ≥1 を確かめない。AC62「突進はできる」を確かめていない。E2E のジャンプ抑えに対照（30 後は跳べる）がない。ヌシのおりかえしは PR 4 に回すと約束に書く | 対照の書き忘れ | | 直した（テストと約束。確認待ち） |
 | 3 | dev | code-reviewer | 【軽微】PR5 再確認（2675d636）: 重大 6 件は塞がった（68 件すべて赤を確認）。指摘なし | | | 直した |
+| 4 | dev | code-reviewer | 【軽微】`ui/momenMash.ts` パッドの字が「B」。このゲームの下のボタンは「×」（`ui/settings/padBadge.ts`）。割り当てを変えても「B」「スペース」のまま。`padLabel(binds,'jump')` を使う | 字を直書き | | 直した |
+| 4 | dev | code-reviewer | 【軽微】毎ステップの new: `ai/grabControls.ts` の out と、`MomenMashUi.update(null)` → `dispose()` の `this.dots = []` | 使い回していない | | 直した |
+| 4 | dev | code-reviewer | 【軽微】つかまる時に primary を止めると「はなした」に見え、引いていた弓・ためわざが出る可能性（`game/wire/grab.ts`。実機未確認） | block を isHeld の false にした | | 直した |
+| 4 | dev | code-reviewer | 【軽微】`ai/grabber.ts` fallStep のすべり降ろしは直線で、壁・天井を通り抜けることがある（着地点は安全） | 道を見ていない | | 直さない（着地点は安全。記録のみ） |
+| 4 | dev | code-reviewer | 【軽微】`viewYawDeg`・`CameraRig.pull`・2P の `camFx.extra` が約束にない | 書き足し忘れ | | 直した |

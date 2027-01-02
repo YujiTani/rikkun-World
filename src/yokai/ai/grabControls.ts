@@ -28,17 +28,19 @@ export interface GrabControlOut {
 
 const BUTTONS = ['jump', 'primary', 'secondary'] as const;
 
-export function createGrabControl(): { step(i: GrabControlIn): GrabControlOut } {
+export const newGrabControlOut = (): GrabControlOut => ({ press: false, jump: false, primary: false, secondary: false, cameraExtra: 0 });
+
+export function createGrabControl(): { step(i: GrabControlIn, out?: GrabControlOut): GrabControlOut } {
   const prev = { jump: false, primary: false };
   /** 止めて いた 間から おしっぱなしの ボタン（はなすまで 効かない） */
   const latched = { jump: false, primary: false, secondary: false };
   let after = 0;
   let camera = 0; // 0〜cameraSteps
   return {
-    step(i) {
+    /** out = 書きこむ 入れ物（本番は 毎ステップ 同じ 物を わたす） */
+    step(i, out = newGrabControlOut()) {
       const held = i.stage !== null;
       const mashing = i.stage === 'wrap' || i.stage === 'lift' || i.stage === 'top';
-      const out: GrabControlOut = { press: false, jump: false, primary: false, secondary: false, cameraExtra: 0 };
       out.press = mashing && !i.screenOpen && ((i.jump && !prev.jump) || (i.primary && !prev.primary));
       prev.jump = i.jump;
       prev.primary = i.primary;

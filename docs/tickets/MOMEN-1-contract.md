@@ -163,6 +163,9 @@ interface GrabInfo {
   - `grabLand`: `deps.noFall()` が true（天使の弓・街の中・もめんの マントは ここに重ねる）か、あしが `ninja_tabi` なら 0。ほかは `min(amount, hp - 1)`。防具の `cut` は 通さない。むてきの間でも 通る。そのあと（0 でも）むてき 90 ステップ。
 - 2P: 2P が つかまったら `grabInfo().who` は 2、`hold` は 2P の足の場所。1P には 何もしない（道の上に いても すりぬける）。つかまった本人（`damage` の `who`）の当たりでは ほどけない。
 - **自然の抽選**も `attackNow(id, 'grab')` と 同じ条件（空き・はなす所・水・`grabAllowed`・20 秒）を見る。だめなら 突進。
+- まきついた顔は つかまった人の カメラを向く（まきつく間に回る）。窓口 `viewYawDeg?(): number`（度。`PlayerCombatImpl` と `YokaiPartner` に同じ名前。無ければ飛んできた向きのまま）。
+- カメラのひき: 1P は `CameraRig.pull = { extra, weight }`（肩の点からの距離に `extra` を足す。`distanceToPivot` が 4 → 6）、2P は `camFx.extra`。
+- つかまっている間は `PlayerCombatImpl.blocksInput()` が true（引いていた弓・ためわざは出さずにやめる）。`createGrabControl().step(i, out?)` の `out` を渡すとそこへ書く（本番は使い回す）。
 - `ai/grabControls.ts`（つなぎ込みの 純粋な部品。1P・2P で 1 つずつ作る。本番の入力・カメラは これを通す）:
 ```ts
 createGrabControl(): {

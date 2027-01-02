@@ -6,7 +6,7 @@ import type { Action, ActionState } from '../../input/actions';
 import { MomenMashUi } from '../../ui/momenMash';
 import type { Shared } from './shared';
 import type { Vec3 } from '../../contracts';
-import { createGrabControl } from '../../yokai/ai/grabControls';
+import { createGrabControl, newGrabControlOut } from '../../yokai/ai/grabControls';
 import type { GrabInfo, GrabStage } from '../../yokai/ai/grabber';
 
 /** つかまって いる 間だけ 止める 行動（ジャンプ・たたく・右クリックは 部品が 決める） */
@@ -27,6 +27,7 @@ interface GrabWireDeps {
 export function createGrabWire(d: GrabWireDeps) {
   const control = createGrabControl();
   const input = { stage: null as GrabStage | null, jump: false, primary: false, secondary: false, screenOpen: false };
+  const out = newGrabControlOut();
   let held = false;
   let extra = 0;
   const mine = (): GrabInfo | null => {
@@ -45,7 +46,7 @@ export function createGrabWire(d: GrabWireDeps) {
       input.primary = d.actions.isDown('primary');
       input.secondary = d.actions.isDown('secondary');
       input.screenOpen = d.screenOpen();
-      const out = control.step(input);
+      control.step(input, out);
       if (out.press) d.manager()?.grabPress(d.who);
       d.actions.block('jump', input.jump && !out.jump);
       d.actions.block('primary', input.primary && !out.primary);
@@ -94,8 +95,6 @@ interface PersonDeps {
   body: Standing & { state: ReturnType<GrabWireDeps['body']> };
   screenOpen: () => boolean;
   down: () => boolean;
-  /** パッドで 遊んで いる */
-  pad: () => boolean;
   onCatch: () => void;
 }
 
@@ -106,8 +105,6 @@ export function createP2Grab(d: {
   body: PersonDeps['body'];
   invOpen: () => boolean;
   down: () => boolean;
-  /** キーボードで 遊んで いる */
-  keyboard: () => boolean;
   animals: { carrying(who: 2): unknown; dropCarried(at: Vec3, who: 2): unknown };
   gadgets: { stand(): void; kite: { onHeld(item: null): void } };
 }): GrabWire {
@@ -117,7 +114,6 @@ export function createP2Grab(d: {
     body: d.body,
     screenOpen: () => d.invOpen() || d.shared.p2House.panelOpen(),
     down: d.down,
-    pad: () => !d.keyboard(),
     onCatch: () => {
       d.gadgets.stand();
       const p = d.body.state.position;
@@ -137,6 +133,6 @@ export function createPersonGrab(who: 1 | 2, d: PersonDeps): GrabWire {
     screenOpen,
     body: () => d.body.state,
     onCatch: d.onCatch,
-    ui: new MomenMashUi(document.getElementById('hud')!, who, d.pad),
+    ui: new MomenMashUi(document.getElementById('hud')!, who),
   });
 }

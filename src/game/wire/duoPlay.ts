@@ -388,7 +388,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       inventory: p2.inventory,
       body: () => ctl.state,
       actions: c.actions,
-      active: () => !life.down && c.lock.playInputEnabled() && !combat.flinching() && animals.carrying(2) === null, // だっこ中は 何も しない（LIVE-1 §2.8）
+      active: () => !life.down && c.lock.playInputEnabled() && !combat.flinching() && !grab.held() && animals.carrying(2) === null, // だっこ中は 何も しない（LIVE-1 §2.8）
       sound: fxSound,
       fx: new HammerSlamFx(game.scene),
       reduced: () => deps.reducedMotionMq?.matches ?? false,
@@ -410,7 +410,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       combat,
       viewYawDeg: () => ctl.state.yawDeg,
     });
-    const grab = createP2Grab({ shared, actions: c.actions, body: ctl, invOpen: c.invOpen, down: () => life.down, keyboard: () => deps.gamepadApi.router.keyboardOwner() === 2, animals, gadgets });
+    const grab = createP2Grab({ shared, actions: c.actions, body: ctl, invOpen: c.invOpen, down: () => life.down, animals, gadgets });
     const wear = createP2Wear({
       inventory: p2.inventory,
       armor: p2.armor,
