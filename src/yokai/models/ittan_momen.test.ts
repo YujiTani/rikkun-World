@@ -68,3 +68,33 @@ describe('AC46（PR2）: 友だちの 形（水色の リボン）', () => {
     m.dispose();
   });
 });
+
+describe('友だちの ハート（4 秒ごとに 3 つ・約 1.2 秒）', () => {
+  const heartsOf = (root: THREE.Object3D) => root.getObjectByName('momen-hearts') as THREE.Points | undefined;
+
+  it('240 ステップごとに 72 ステップだけ 出て、上へ のぼる。同じ 物を 使いまわす。友だちでなければ 出ない', () => {
+    const m = createYokai('ittan_momen') as unknown as ReturnType<typeof createYokai> & { setFriend(on: boolean): void; friendStep(): void };
+    expect(heartsOf(m.root), '友だちで ない').toBeUndefined();
+    m.setFriend(true);
+    const h = heartsOf(m.root)!;
+    const pos = h.geometry.getAttribute('position') as THREE.BufferAttribute;
+    expect(pos.count, '3 つ').toBe(3);
+    const children = m.root.children.length;
+    const on: number[] = [];
+    const ys: number[] = [];
+    for (let step = 1; step <= 600; step++) {
+      m.friendStep();
+      if (h.visible) on.push(step);
+      if (h.visible && step < 240) ys.push(pos.getY(0));
+    }
+    const burst = (from: number) => Array.from({ length: 72 }, (_, i) => from + i);
+    expect(on).toEqual([...burst(1), ...burst(241), ...burst(481)]);
+    expect(ys.at(-1)!).toBeGreaterThan(ys[0]! + 0.5);
+    expect(heartsOf(m.root)).toBe(h);
+    expect(h.geometry.getAttribute('position')).toBe(pos);
+    expect(m.root.children.length).toBe(children);
+    m.setFriend(false);
+    expect(heartsOf(m.root)).toBeUndefined();
+    m.dispose();
+  });
+});

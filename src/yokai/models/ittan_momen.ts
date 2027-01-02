@@ -5,6 +5,7 @@ import { YOKAI_STATS } from '../stats';
 import { MomenCloth, type ClothPose } from './ittan_momenCloth';
 import { DAY, NIGHT, stageTextures, type FaceName } from './ittan_momenParts';
 import { GrabMarks, ringCenter, wrapAxis } from './ittan_momenWrap';
+import { MomenHearts } from './ittan_momenHearts';
 import { GRAB_TUNING as G } from '../ai/soarTuning';
 
 /**
@@ -119,6 +120,7 @@ export class IttanMomen extends YokaiBase {
   private grabMarks: GrabMarks | null = null;
   /** 友だちの しるし（水色の 大きい リボン。しっぽ。はじめて 使う とき 作る） */
   private ribbon: THREE.Mesh | null = null;
+  private hearts: MomenHearts | null = null;
   private flashing = false;
   private readonly plain = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
   private readonly tinted = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
@@ -383,12 +385,22 @@ export class IttanMomen extends YokaiBase {
 
   /** MOMEN-1 §3: 友だちは しっぽに 水色の リボン */
   setFriend(on: boolean): void {
+    if (on) {
+      this.hearts ??= new MomenHearts();
+      this.hearts.restart();
+      this.root.add(this.hearts.points);
+    } else this.hearts?.points.removeFromParent();
     if (on && !this.ribbon) this.ribbon = makeRibbon();
     if (!this.ribbon) return;
     if (on && this.ribbon.parent !== this.body) {
       this.body.add(this.ribbon);
       this.cloth.tailInto(this.ribbon.position);
     } else if (!on) this.body.remove(this.ribbon);
+  }
+
+  /** 友だちの ハートを 1 ステップ すすめる */
+  friendStep(): void {
+    this.hearts?.step();
   }
 
   protected poseDie(k: number): void {
@@ -399,6 +411,7 @@ export class IttanMomen extends YokaiBase {
     super.dispose();
     this.cloth.dispose();
     this.grabMarks?.dispose();
+    this.hearts?.dispose();
     this.ribbon?.geometry.dispose();
     (this.ribbon?.material as THREE.Material | undefined)?.dispose();
   }

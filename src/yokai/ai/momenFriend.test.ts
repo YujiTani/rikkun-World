@@ -1,3 +1,4 @@
+import type * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import type { Vec3, YokaiKind } from '../../contracts';
 import type { IttanMomen } from '../models/ittan_momen';
@@ -597,5 +598,22 @@ describe('数を 短くする 設定（momenFriendSteps。AC26 の 通しで 使
     expect(s.bond(id).hearts).toBe(1);
     until(s, id, 180, 130);
     expect(s.bond(id)).toMatchObject({ hearts: 3, friendOf: 1 });
+  });
+});
+
+describe('友だちの ハート（つなぎ）', () => {
+  it('友だちは 毎ステップ すすみ、600 ステップで 3 回 出る', () => {
+    const s = setup();
+    const id = friend(s);
+    const ents = (s.r.m as unknown as { ents: { id: number; model: { root: THREE.Object3D } }[] }).ents;
+    const hearts = ents.find((e) => e.id === id)!.model.root.getObjectByName('momen-hearts')!;
+    let was = false;
+    let bursts = 0;
+    for (let i = 0; i < 600; i++) {
+      s.r.step(1);
+      if (hearts.visible && !was) bursts++;
+      was = hearts.visible;
+    }
+    expect(bursts).toBe(3);
   });
 });

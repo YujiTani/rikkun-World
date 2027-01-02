@@ -245,6 +245,7 @@ export class YokaiMomenFriends {
       s.calm = null;
       s.phase = 'idle';
       followMove(this.d, e, b, this.walkers[b.friendOf]);
+      (e.model as IttanMomen).friendStep();
       return true;
     }
     const kite = b.joying ? this.d.opts.kiteOf?.(b.kiteWho) : null;
