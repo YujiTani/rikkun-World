@@ -10,6 +10,11 @@ export interface YokaiPartner {
   armor?: { equipped(slot: ArmorSlot): ItemId | null };
   /** 妖怪の 攻撃が 当たった。むてきなどで 受けなかったら false。damageKind = ダメージの 種類（火の玉は 'ball'。なければ 'normal'） */
   hurt(amount: number, kind: YokaiKind, from: Vec3, damageKind?: DamageKind, knock?: KnockSpec, effect?: ChillEffect): boolean;
+  /** MOMEN-1: まきつき落としの 窓口（PlayerCombatImpl と 同じ 名前） */
+  setGrabbed?(on: boolean): void;
+  grabLand?(amount: number, by: YokaiKind): number;
+  invincibleTicks?(): number;
+  viewYawDeg?(): number;
 }
 
 /** プレイヤー 1 人ぶんの 足もと */

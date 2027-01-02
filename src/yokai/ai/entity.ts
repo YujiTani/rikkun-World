@@ -42,7 +42,7 @@ export interface SwimState {
 /** 空を 飛ぶ 妖怪の 合図〜行きすぎ（体を 押されない。影 = 当たる 所が ずれないように） */
 export function soarPinned(e: { soar: SoarState | null }): boolean {
   const p = e.soar?.phase;
-  return p === 'windup' || p === 'dive' || p === 'overshoot';
+  return p === 'windup' || p === 'dive' || p === 'overshoot' || p === 'hold';
 }
 
 /** 回りこみの 段: 近づく・まわる・とびこむ・はなれる・まっすぐ（まわれない とき） */
@@ -79,13 +79,15 @@ interface CircleState {
 }
 
 /** 空を 飛ぶ 妖怪の 段（MOMEN-1）。idle = 気づく 前と 忘れた あと。fall = 壁・屋根・パリィで 落ちる */
-export type SoarPhase = 'idle' | 'circle' | 'windup' | 'dive' | 'overshoot' | 'fall' | 'recover' | 'rise';
+export type SoarPhase = 'idle' | 'circle' | 'windup' | 'dive' | 'overshoot' | 'hold' | 'fall' | 'recover' | 'rise';
 
 /**
  * 空を 飛ぶ 妖怪（traits.soars）の 1 体ぶんの 状態（ai/soar.ts が 読み書きする）。時間は ステップ、数は ai/soarTuning.ts。
  */
 export interface SoarState {
   phase: SoarPhase;
+  /** 今の（最後の）攻撃。まだ なければ null（1 回目は かならず 突進） */
+  move: 'dive' | 'grab' | null;
   /** その 段の 何ステップ目か（段に 入った ステップが 0） */
   step: number;
   /** 攻撃を 始められない まま の ステップ（giveUpSteps で 去る） */

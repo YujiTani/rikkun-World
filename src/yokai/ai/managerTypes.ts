@@ -41,6 +41,8 @@ export interface YokaiManagerOptions {
   /** COOP-1: 仲間（2P）。null / なし = 1 人のときと 同じ。targetable=false の 2P は ねらわない・数えない */
   partner?: () => YokaiPartner | null;
   inventory: Inventory;
+  /** MOMEN-1: まきつきを 始めて・つかまえて よい 人か（画面を 開いて いる・ロープ などは false。なければ いつも true） */
+  grabAllowed?: (who: 1 | 2) => boolean;
   /** あれば ドロップを地面にばらまく（なければ そのまま持ち物に入れる）。`DropField` がそのまま使える */
   drops?: {
     scatter(position: Vec3, stacks: ItemStack[], opts?: { kind?: 'death' | 'yokai' }): number;

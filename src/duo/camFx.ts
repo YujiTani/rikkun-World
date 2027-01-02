@@ -57,8 +57,11 @@ abstract class CamFxCore implements DuoCamFx {
     return this.dist;
   }
   distance(): number {
-    return this.dist ?? this.base();
+    return (this.dist ?? this.base()) + this.extra;
   }
+
+  /** MOMEN-1: まきつかれて いる 間の ひき（2P。1P は step.ts が distanceOverride に 足す） */
+  extra = 0;
 
   /** 止めの のこりを 見て このステップが 止めの ステップか 決める（のこりを 1 へらす） */
   protected beginStep(): void {
@@ -129,6 +132,7 @@ export class P2CamFx extends CamFxCore {
     this.sh.pitch = 0;
     this.sh.roll = 0;
     this.hasHeld = false;
+    this.extra = 0;
     this.setDistance(null);
   }
 }

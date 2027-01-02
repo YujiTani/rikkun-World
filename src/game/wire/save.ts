@@ -78,7 +78,11 @@ export function wireSave(deps: WiredAchievements) {
     restored,
     inventory,
     player: {
-      get: () => controller.state,
+      // MOMEN-1: まきつかれて いる とちゅうは「はなす所」の 地面を 書く
+      get: () => {
+        const at = shared.yokaiManager?.grabSavePos(1);
+        return at ? { ...controller.state, position: { x: at.x, y: at.y, z: at.z } } : controller.state;
+      },
       // 読みこんだら 向きはカメラの yaw と同じ（背中が見える）
       set: (v) => controller.set({ position: v.position, velocity: v.velocity, yawDeg: v.yawDeg, pitchDeg: START_PITCH_DEG, facingDeg: v.yawDeg }),
     },

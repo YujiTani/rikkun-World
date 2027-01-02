@@ -85,3 +85,59 @@ export const SOAR_HURT_BOXES = {
     { cx: 0, cy: 0.45, cz: 1.1, hx: 0.6, hy: 0.3, hz: 0.8 }, // 胴: うしろへ 0.3〜1.9（その 先の 細い しっぽは 当たらない）
   ],
 } as const satisfies Record<(typeof SOARING_YOKAI_IDS)[number], readonly Readonly<OBox>[]>;
+
+/**
+ * まきつき落とし（MOMEN-1 §4.12）の 数。時間は ステップ（60 = 1 秒）、長さは ブロック、速さは ブロック/秒。
+ * テストが `chance` を 一時的に 書きかえるので `as const` に しない（使う ときに 読む）。
+ */
+export const GRAB_TUNING = {
+  chance: 0.4, // 0〜1: 突進の 次が まきつきに なる 割合
+  windupSteps: 90, // ステップ: 合図
+  downSteps: 60, // ステップ: 合図の はじめに 高さ 3 へ 降りる
+  aimLockStep: 60, // ステップ: 向きが 決まって 点の道が 出る
+  speed: 7, // ブロック/秒: つかみに 来る
+  reach: 1.5, // ブロック: 体が 人の よこ これだけ 手前で 届く
+  flashSteps: 18, // ステップ: 合図の はじめの 青い フラッシュ
+  overshootSteps: 17, // ステップ: よけられた あとの 行きすぎ
+  overshootDistance: 2, // ブロック: 行きすぎ
+  missRecoverSteps: 150, // ステップ: よけられた・ぶつかった あとの 隙
+  wrapSteps: 27, // ステップ: まきつく
+  liftSteps: 120, // ステップ: 空へ 上がる
+  liftHeight: 8, // ブロック: つかまった 地面からの 高さ
+  topSteps: 30, // ステップ: てっぺんで ふわふわ
+  mashCount: 4, // 回: これだけ 押すと ほどける
+  mashGapSteps: 6, // ステップ: これより 短い 間の 2 回は 1 回
+  cooldownSteps: 1200, // ステップ: 同じ 人は もう つかまらない
+  headroom: 10, // ブロック: 頭の 上に いる 空き
+  releaseSearch: 8, // ブロック: はなす所を さがす 横の 広さ
+};
+
+/** 約束の 表の 外の まきつきの 細かい 数 */
+export const GRAB_DETAIL = {
+  /** ブロック: 合図で 降りる 高さ（プレイヤーの 足から） */
+  windupHeight: 3,
+  /** ステップ: 突進の あと・まきつきの 間に 妖怪が 人の 所へ 寄る */
+  wrapMoveSteps: 14,
+  /** ステップ: 着地の あと ジャンプ・たたく・ほる・右クリックが 出ない */
+  inputLockSteps: 30,
+  /** ブロック・ステップ: カメラを ひく 量と かける 時間 */
+  cameraExtra: 2,
+  cameraSteps: 30,
+  /** ブロック: はなす所の 高さの 差の 上限・はじの 落差の 上限 */
+  releaseDy: 3,
+  /** ブロック/秒: すべり降ろす 速さ。ステップ: すべり降ろしの 短い・長い 限り */
+  glideSpeed: 5,
+  glideMinSteps: 20,
+  glideMaxSteps: 85,
+  /** ブロック: これより 大きく 動いたら（おふだ など で 移った）まきつきを やめる */
+  teleport: 4,
+  /** ブロック: プレイヤーの 体の はばの 半分（はなす所・天井を 見る） */
+  bodyHalf: 0.3,
+} as const;
+
+/** 高さ（はなれた 足の 高さ。つかまった 地面から）ごとの いたみ（体力の 単位）。上から 見る */
+export const GRAB_DAMAGE = [
+  { from: 8, damage: 3 },
+  { from: 6, damage: 2 },
+  { from: 4, damage: 1 },
+] as const;

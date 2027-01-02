@@ -136,6 +136,8 @@ export const DEFAULT_MOUSE_BINDINGS: Readonly<Record<number, Action>> = {
 export class ActionState {
   private held = new Map<Action, number>();
   private pressedThisFrame = new Set<Action>();
+  /** ゲームに わたさない 行動（まきつき落とし の 間など。押して いる ことは `isDown` で 見える） */
+  private blocked = new Set<Action>();
   private pressListeners: Array<(action: Action) => void> = [];
 
   /**
@@ -161,12 +163,23 @@ export class ActionState {
 
   /** 押しっぱなしか（移動など） */
   isHeld(action: Action): boolean {
-    return this.held.has(action);
+    return this.held.has(action) && !this.blocked.has(action);
+  }
+
+  /** 止めて いても 見る: 押して いるか・このフレームで 押されたか（れんだの 数えかた） */
+  isDown(action: Action): boolean {
+    return this.held.has(action) || this.pressedThisFrame.has(action);
+  }
+
+  /** この 行動を ゲームに わたさない（次に 呼ぶまで。空に すれば もどる） */
+  block(action: Action, on: boolean): void {
+    if (on) this.blocked.add(action);
+    else this.blocked.delete(action);
   }
 
   /** このフレームで押されたか（切り替えなど） */
   wasPressed(action: Action): boolean {
-    return this.pressedThisFrame.has(action);
+    return this.pressedThisFrame.has(action) && !this.blocked.has(action);
   }
 
   /** 1 回の更新が終わったら呼ぶ */
