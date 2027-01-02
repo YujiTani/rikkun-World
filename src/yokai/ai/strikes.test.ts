@@ -220,7 +220,7 @@ describe('ステップ', () => {
     expect((def.distance * 60) / def.periodSteps).toBeLessThanOrEqual(2);
     const dirs = { front: 0, side: 0, back: 0 };
     for (let seed = 1; seed <= 8; seed++) {
-      const r = mindRig({ seed, temper: 'careful', d: 9 });
+      const r = mindRig({ seed, temper: 'trickster', d: 9 });
       let prev = { ...r.info(r.id).position };
       let len = 0;
       let total = 0;

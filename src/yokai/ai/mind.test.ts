@@ -7,7 +7,7 @@ import { CENTER, FEET, MIND_KIND, mindRig, px, run } from './mindTestKit';
 import { TEMPERS, TEMPER_TUNING, MIND_TUNING, type Temper } from './mindTuning';
 
 const count = (title: 'none' | 'taisho' | 'nushi', n: number) => {
-  const out: Record<Temper, number> = { bold: 0, careful: 0, timid: 0, fickle: 0 };
+  const out: Record<Temper, number> = { bold: 0, trickster: 0, timid: 0, fickle: 0 };
   const r = mindRig({ d: 40, seed: 3 });
   for (let i = 0; i < n; i++) {
     const id = r.m.spawn(MIND_KIND, CENTER, FEET, CENTER, { title });
@@ -18,7 +18,7 @@ const count = (title: 'none' | 'taisho' | 'nushi', n: number) => {
 };
 
 describe('性格', () => {
-  it('強気 30・慎重 30・おくびょう 20・気まぐれ 20 の わりあい', () => {
+  it('強気 30・いたずらっこ 30・おくびょう 20・気まぐれ 20 の わりあい', () => {
     const n = 2000;
     const c = count('none', n);
     for (const t of TEMPERS) expect(Math.abs(c[t] / n - TEMPER_TUNING[t].share / 100), t).toBeLessThan(0.04);
@@ -28,7 +28,7 @@ describe('性格', () => {
   it.each(['taisho', 'nushi'] as const)('%s に おくびょうは いない', (title) => {
     const c = count(title, 400);
     expect(c.timid).toBe(0);
-    for (const t of ['bold', 'careful', 'fickle'] as const) expect(c[t]).toBeGreaterThan(50);
+    for (const t of ['bold', 'trickster', 'fickle'] as const) expect(c[t]).toBeGreaterThan(50);
   });
 
   it('あとから ヌシに なった おくびょうも 別の 性格に なる', () => {
@@ -116,7 +116,7 @@ describe('行動の くじ', () => {
     expect(new Set(gaps).size).toBeGreaterThan(8);
   });
 
-  it('強気は 動く 相手を ねらって 慎重より 多く 外し、止まった 相手には 当てる', () => {
+  it('強気は 動く 相手を ねらうので 外し、止まった 相手には 当てる', () => {
     const tally = (temper: Temper, moving: boolean) => {
       let miss = 0;
       let hit = 0;
@@ -134,8 +134,7 @@ describe('行動の くじ', () => {
       return { miss, hit };
     };
     const bold = tally('bold', true);
-    const careful = tally('careful', true);
-    expect(bold.miss).toBeGreaterThan(careful.miss * 1.5);
+    expect(bold.miss).toBeGreaterThan(10);
     const still = tally('bold', false);
     expect(still.hit).toBeGreaterThan(20);
     expect(still.miss).toBe(0);
@@ -189,10 +188,10 @@ describe('だるまさんが ころんだ', () => {
   it('背中を 向けて いる 間に 近づき、ふりむくと 18 ステップ あとに 固まって、1.5 秒 までで 動く', () => {
     let frozen = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const r = mindRig({ seed, temper: 'careful', d: 11 });
+      const r = mindRig({ seed, temper: 'trickster', d: 11 });
       const facing = r.player as unknown as { facingDeg: number };
       facing.facingDeg = 90; // 東 = からかさに 背中
-      run(r, 150);
+      run(r, 90);
       expect(flatDist(r.info(r.id).position, r.player.position)).toBeLessThan(10);
       facing.facingDeg = 270; // ふりむく
       let first = -1;

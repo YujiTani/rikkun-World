@@ -117,7 +117,7 @@ export class YokaiChaser {
     switch (e.state) {
       case 'attack':
         if (isCircler(e.kind)) this.circler.attackTick(e, dt, combat.dead());
-        else this.strikes.tick(e);
+        else if (this.strikes.tick(e)) this.feintEnd(e);
         return;
       case 'idle':
       case 'wander': {
@@ -270,6 +270,17 @@ export class YokaiChaser {
     if (isSoarer(e.kind) || KIND_TRAITS[e.kind].swims) return 0;
     if (YOKAI_DEFS[e.kind].mind) return this.mind.tick(e, dt, dist, dy, speed, canAttack, ux, uz);
     return this.approacher.tick(e, dt, dist, dy, speed, canAttack, ux, uz);
+  }
+
+  /** フェイント: 攻撃を やめる（形の 当たりの 時刻も 消える）。べろを 出す 間は 心（mind.ts）が もつ */
+  private feintEnd(e: Ent): void {
+    e.state = 'chase';
+    e.attackSteps = 0;
+    e.motion = 'wait';
+    e.model.setMotion('wait');
+    e.bestDist = Infinity;
+    e.lastProgress = this.d.f.steps;
+    this.mind.feinted(e);
   }
 
   private lose(e: Ent): void {

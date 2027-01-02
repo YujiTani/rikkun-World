@@ -9,6 +9,7 @@ export const KARAKASA_STRIKES = {
     maxDy: 2.7,
     weight: 3,
     cueSteps: 30, // 0.5 秒（小さく 跳んで いる 間も 合図）
+    feintStep: 11, // フェイントは 足が はなれる（12）前に やめる
     hitStep: 30,
     totalSteps: 72, // 1.2 秒
     attackMul: 1,

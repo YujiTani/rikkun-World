@@ -37,6 +37,8 @@ export interface YokaiStrikeDef {
   againSteps?: number;
   /** 合図の 長さ（ステップ）。体の 移動（leap）は このあとに 始まる */
   cueSteps: number;
+  /** フェイント（いたずらっこ）で やめる ステップ（書かない = 合図の 7 割。体が 地面を はなれる 前に する） */
+  feintStep?: number;
   /** 始めてから 当たりを 見るまで・全体の 長さ（ステップ） */
   hitStep: number;
   totalSteps: number;

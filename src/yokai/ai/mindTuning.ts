@@ -1,8 +1,8 @@
 /**
  * 妖怪の 心の 数（#529 段階 1。妖怪 共通。ここ 1 か所）。妖怪ごとの 数（様子見の 距離・わざ）は content/yokai/<kind>.ts。
  */
-export const TEMPERS = ['bold', 'careful', 'timid', 'fickle'] as const;
-/** 性格: 強気・慎重・おくびょう・気まぐれ */
+export const TEMPERS = ['bold', 'trickster', 'timid', 'fickle'] as const;
+/** 性格: 強気・いたずらっこ・おくびょう・気まぐれ */
 export type Temper = (typeof TEMPERS)[number];
 /** 心が えらぶ 行動: 攻撃・様子見・近づく・にげる */
 export const INTENTS = ['attack', 'watch', 'approach', 'flee'] as const;
@@ -31,19 +31,25 @@ interface TemperRow extends Record<keyof Nature, Range> {
   boss: boolean;
   /** true: 決まった 性格（1 体ずつ ±NATURE_JITTER）。false: はばの 中から 1 つずつ 引く */
   fixed: boolean;
+  /** 様子見の うち、ふまずに しぐさを 見せる わりあい */
+  gesture: number;
+  /** 様子見と 近づくで、相手の 背中がわへ 横に 回りこむか */
+  flank: boolean;
+  /** 攻撃の うち、フェイント（合図だけで やめる）の わりあい（0〜0.5。続けて 2 回は しない） */
+  feint: number;
 }
 
 const same = (n: number): Range => [n, n];
 
 export const TEMPER_TUNING = {
   /** 強気: 動いて いても・届く ぎりぎりでも 始める（だから 空振りも 多い。わざと 外す 確率は 入れない） */
-  bold: { share: 30, boss: true, fixed: true, attack: same(1.5), watch: same(0.5), flee: same(0), distance: same(0.85), edge: same(1), onMoving: same(1) },
-  /** 慎重: はなれて 見て、止まった ところを ねらう */
-  careful: { share: 30, boss: true, fixed: true, attack: same(0.8), watch: same(2), flee: same(1), distance: same(1.25), edge: same(0.85), onMoving: same(0.12) },
+  bold: { share: 30, boss: true, fixed: true, attack: same(1.5), watch: same(0.5), flee: same(0), distance: same(0.85), edge: same(1), onMoving: same(1), gesture: 0.5, flank: false, feint: 0 },
+  /** いたずらっこ: 背中がわへ 回りこむ・ときどき フェイント */
+  trickster: { share: 30, boss: true, fixed: true, attack: same(1), watch: same(0.8), flee: same(0.4), distance: same(1), edge: same(0.95), onMoving: same(1), gesture: 0.3, flank: true, feint: 0.35 },
   /** おくびょう: よく にげる */
-  timid: { share: 20, boss: false, fixed: true, attack: same(0.6), watch: same(1), flee: same(2.5), distance: same(1.4), edge: same(0.9), onMoving: same(0.5) },
+  timid: { share: 20, boss: false, fixed: true, attack: same(0.6), watch: same(1), flee: same(2.5), distance: same(1.4), edge: same(0.9), onMoving: same(0.5), gesture: 0.5, flank: false, feint: 0 },
   /** 気まぐれ: 1 体ごとに ばらばら */
-  fickle: { share: 20, boss: true, fixed: false, attack: [0.5, 1.5], watch: [0.5, 2], flee: [0, 2], distance: [0.85, 1.4], edge: [0.8, 1], onMoving: [0.2, 1] },
+  fickle: { share: 20, boss: true, fixed: false, attack: [0.5, 1.5], watch: [0.5, 2], flee: [0, 2], distance: [0.85, 1.4], edge: [0.8, 1], onMoving: [0.2, 1], gesture: 0.5, flank: false, feint: 0 },
 } as const satisfies Record<Temper, TemperRow>;
 
 /** 1 体ずつの ちがい（±わりあい。0〜1 の 数 = edge・onMoving には かけない） */
@@ -56,8 +62,6 @@ export const MIND_TUNING = {
   maxRepeat: 2,
   /** 1 回 えらんだ 行動の 長さ（ステップ。この 間の くじ） */
   hold: { approach: [48, 72], watch: [60, 96] },
-  /** 様子見の うち、ふまずに しぐさを 見せる わりあい */
-  gestureChance: 0.5,
   /** 様子見で まわる 向きを 変える わりあい */
   turnSideChance: 0.35,
 
@@ -101,6 +105,18 @@ export const MIND_TUNING = {
   backDeg: 105,
   /** 背中の 間に この 長さ たったら だるまさんが ころんだ の 用意（ステップ） */
   sneakSteps: 30,
+
+  // ---- フェイント
+  /** 合図の どこで やめるか（わりあい。わざの feintStep が あれば そちら） */
+  feintAt: 0.7,
+  /** やめた あと、べろを 出して ぴょこぴょこする 長さ（ステップ = 反撃の チャンス） */
+  feintSteps: 60,
+
+  // ---- 回りこみ
+  /** 相手の まうしろから この 角度の 内なら 回りこみ おわり（度） */
+  flankDoneDeg: 30,
+  /** 回りこむ ときの 前後の 向きの 上限（わりあい。小さい ほど 横へ ふむ） */
+  flankRadial: 0.45,
 
   // ---- にげる
   /** 1 回の 長さの 上限（ステップ） */

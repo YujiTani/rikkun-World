@@ -139,16 +139,16 @@ const GESTURES = {
     o.squash = (-0.12 + 0.2 * (1 - Math.min(1, Math.abs(beat) * 3))) * k;
     o.open = 1 + 0.16 * k;
   },
-  /** かさを 半分 閉じて、すき間から のぞく */
-  careful: (t, o) => {
-    const k = smooth(t / 0.25);
-    const peek = Math.sin(TAU * 0.55 * t);
-    o.open = 1 - 0.36 * k;
-    o.hood = 0.75 * k - 0.3 * k * smooth((Math.abs(peek) - 0.5) * 3);
-    o.x = 0.16 * k * smooth(Math.abs(peek) * 1.5) * Math.sign(peek);
-    o.roll = 12 * DEG * k * peek;
-    o.squash = 0.1 * k;
-    o.tongue = 1 - 0.8 * k;
+  /** べろを 長く 出して くるっと 1 回転 */
+  trickster: (t, o) => {
+    const k = smooth(t / 0.12);
+    const u = clamp01((t % 1.4) / 0.7);
+    o.tongue = 1 + 1.9 * k;
+    o.yaw = TAU * smooth(u);
+    o.y = 0.35 * Math.sin(Math.PI * u) * k;
+    o.squash = (u < 1 ? -0.12 * Math.sin(Math.PI * u) : 0.14 * wobble((t % 1.4) - 0.7, 3, 0.5)) * k;
+    o.open = 1 + 0.14 * Math.sin(Math.PI * u);
+    o.roll = 10 * DEG * k * Math.sin(TAU * 1.4 * t);
   },
   /** 小さく ふるえて きょろきょろ */
   timid: (t, o) => {
@@ -184,6 +184,20 @@ function frozen(t: number, o: KarakasaPose): void {
   o.roll = 5 * DEG * wobble(t, 4, 0.5);
 }
 
+/** フェイントの あと: べろを 出して 左右に ぴょこぴょこ（ぽんっと 力が ぬけてから） */
+function feint(t: number, o: KarakasaPose): void {
+  const k = overshoot(t / 0.16);
+  const beat = Math.sin(TAU * 1.6 * t);
+  const up = Math.abs(beat);
+  o.x = 0.42 * k * beat;
+  o.y = 0.35 * k * up;
+  o.roll = 18 * DEG * k * beat;
+  o.squash = (0.16 * (1 - Math.min(1, up * 3)) - 0.1 * up) * k;
+  o.open = 1 + 0.15 * k;
+  o.pitch = -8 * DEG * k;
+  o.tongue = 1 + 1.6 * k + 0.35 * k * Math.sin(TAU * 6.4 * t);
+}
+
 /** ステップの 高さ（ブロック） */
 const HOP_HEIGHT = 0.75;
 
@@ -198,6 +212,9 @@ export function mindPose(v: MindView, o: KarakasaPose): void {
       GESTURES.timid(t, o);
       o.x *= 1.8;
       o.hood = 0.35 * smooth(t / 0.2);
+      return;
+    case 'feint':
+      feint(t, o);
       return;
     case 'gesture':
       GESTURES[v.temper](t, o);

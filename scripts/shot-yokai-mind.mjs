@@ -1,5 +1,6 @@
-// #529: 心を もつ 妖怪（content の mind・strikes）の 動画。わざの 一覧と、4 つの 性格の 見くらべ（GIF ＋ mp4 ＋ コマの 一覧 png）
-//   node scripts/shot-yokai-mind.mjs --out <フォルダ> [--kind karakasa] [--part waza,seikaku]
+// #529: 心を もつ 妖怪（content の mind・strikes）の 動画。わざの 一覧と、4 つの 性格の 見くらべ、いたずらっこ 1 体の 大写し（GIF ＋ mp4 ＋ コマの 一覧 png）
+//   node scripts/shot-yokai-mind.mjs --out <フォルダ> [--kind karakasa] [--part waza,seikaku,itazura]
+//     [--feint spin]                                                            … itazura の フェイントと 本物に 使う わざ
 //     [--strikes "stomp:ふみつけ:2.3,bigJump:だいジャンプ:5.5,spin:かさまわし:1.9"]   … わざの 名前:画面の 名前:はじめの 距離（ブロック）
 //     [--seconds 12]                                                            … 性格の 動画の 長さ
 //     [--skips 6,7,4,8]                                                         … 性格ごとに、何体目の 子を うつすか（1 体ごとに くじが ちがう）
@@ -17,7 +18,8 @@ const { values: arg } = parseArgs({
   options: {
     out: { type: 'string' },
     kind: { type: 'string', default: 'karakasa' },
-    part: { type: 'string', default: 'waza,seikaku' },
+    part: { type: 'string', default: 'waza,seikaku,itazura' },
+    feint: { type: 'string', default: 'spin' },
     strikes: { type: 'string', default: 'stomp:ふみつけ:2.3,bigJump:だいジャンプ:5.5,spin:かさまわし:1.9' },
     seconds: { type: 'string', default: '12' },
     skips: { type: 'string', default: '6,7,4,8' },
@@ -29,7 +31,7 @@ const OUT = arg.out;
 const BASE = process.env.BASE ?? 'http://localhost:5173';
 const FPS = 20;
 const STEPS = 60 / FPS; // 1 コマの ステップ数
-const TEMPERS = [['bold', 'つよき'], ['careful', 'しんちょう'], ['timid', 'おくびょう'], ['fickle', 'きまぐれ']];
+const TEMPERS = [['bold', 'つよき'], ['trickster', 'いたずらっこ'], ['timid', 'おくびょう'], ['fickle', 'きまぐれ']];
 /** 舞台の まん中 */
 const X = 0.5, Z = 200.5;
 /** ひるの 明るい 時刻（1 日の はじめからの ステップ） */
@@ -227,7 +229,75 @@ async function seikaku() {
   for (const d of dirs) rmSync(d, { recursive: true });
 }
 
+/**
+ * いたずらっこ 1 体の 大写し: はじめは 回りこみ（相手が 1 回 向きを かえる）→ フェイント 1 回 → 本物 1 回。
+ * 回りこみの 間は、今の 距離では 使えない わざを 指定して 攻撃させない。
+ */
+async function itazura() {
+  const stage = await open(960, 540);
+  const dir = mkdtempSync(join(tmpdir(), 'itazura-'));
+  const id = await setup(stage, { kind: arg.kind, temper: 'trickster', label: 'まわりこみ', d: 3, skip: 0, safe: true });
+  const FLANK = 6 * FPS;
+  await stage.page.evaluate((id) => {
+    const h = window.__rikkun;
+    h.yokaiMind.forceStrike(id, 'bigJump'); // 近すぎて 使えない = 撮り始める 前に 攻撃させない
+    h.step(40); // はじめの 赤い 点滅を やりすごす
+  }, id);
+  let cam = null;
+  let attacks = 0;
+  let was = false;
+  let tail = -1;
+  let n = 0;
+  for (; n < 30 * FPS && tail !== 0; n++) {
+    const now = await stage.page.evaluate(({ id, flank, attacks, strike, turned }) => {
+      const h = window.__rikkun;
+      const p = h.player.get().position, e = h.yokai.list().find((q) => q.id === id).position;
+      let i = h.yokaiMind.info(id);
+      const dx = e.x - p.x, dz = e.z - p.z;
+      const toward = (Math.atan2(dx, -dz) * 180) / Math.PI;
+      // はじめは 東を 向き、とちゅうで 西へ（妖怪が 反対へ 回りこむ）。攻撃の ばんは、わざの 間だけ 妖怪の ほうを 向く
+      const facing = flank ? (turned ? 270 : 90) : e.state === 'attack' || i.feinting ? toward : null;
+      if (facing !== null) h.player.set({ facing: (facing + 360) % 360 });
+      if (i.strike === null || e.state !== 'attack') {
+        if (flank) h.yokaiMind.forceStrike(id, Math.hypot(dx, dz) >= 3 ? 'spin' : 'bigJump');
+        else if (attacks < 2) {
+          // 本物は 今の 距離で 届く わざ（待ち時間を 短く する）
+          const d = Math.hypot(dx, dz);
+          h.yokaiMind.forceStrike(id, attacks === 0 || d <= 2 ? strike : d < 4 ? 'stomp' : 'bigJump');
+          h.yokaiMind.forceFeint(id, attacks === 0);
+        }
+      }
+      i = h.yokaiMind.info(id);
+      const attacking = h.yokai.list().find((q) => q.id === id).state === 'attack';
+      const label = i.feinting || (attacking && i.feint) ? 'フェイント' : attacking ? 'ほんもの' : flank ? 'まわりこみ' : 'いたずらっこ';
+      document.getElementById('shotLabel').textContent = label;
+      // 攻撃の ばんは、わざが 届く 所まで 歩いて よる（目は 南なので 東 = moveLeft）
+      h.input.releaseAll();
+      const walk = !flank && !attacking && !i.feinting && attacks < 2 && Math.hypot(dx, dz) > (attacks === 0 ? 1.8 : 2.4) ? (dx > 0 ? 'moveLeft' : 'moveRight') : null;
+      return { attacking, walk };
+    }, { id, flank: n < FLANK, attacks, strike: arg.feint, turned: n >= FLANK / 2 });
+    if (now.attacking && !was) attacks++;
+    was = now.attacking;
+    if (attacks >= 2 && !now.attacking && tail < 0) tail = FPS;
+    if (tail > 0) tail--;
+    // 上から 見おろす（前・うしろの 回りこみが わかる）
+    const at = await stage.page.evaluate(({ id, x, z }) => {
+      const h = window.__rikkun;
+      const p = h.player.get().position, e = h.yokai.list().find((q) => q.id === id).position;
+      return { cx: (p.x + e.x) / 2 - x, cz: (p.z + e.z) / 2 - z, far: Math.max(1, Math.hypot(p.x - e.x, p.z - e.z) / 4) };
+    }, { id, x: X, z: Z });
+    cam = cam ? { cx: cam.cx + (at.cx - cam.cx) * 0.1, cz: cam.cz + (at.cz - cam.cz) * 0.1, far: cam.far + (at.far - cam.far) * 0.1 } : at;
+    await camera(stage, [cam.cx, 3.6 * cam.far, cam.cz + 4.4 * cam.far, cam.cx, 0.5, cam.cz]);
+    await frame(stage, dir, n, { press: now.walk ? [now.walk] : [] });
+  }
+  await stage.page.close();
+  console.log('いたずらっこの コマ', n, '攻撃', attacks);
+  encode('3-itazura', ['-framerate', String(FPS), '-i', join(dir, 'f%04d.png')], '[0:v]null[v]', 320);
+  rmSync(dir, { recursive: true });
+}
+
 const parts = arg.part.split(',');
 if (parts.includes('waza')) await waza();
 if (parts.includes('seikaku')) await seikaku();
+if (parts.includes('itazura')) await itazura();
 await browser.close();

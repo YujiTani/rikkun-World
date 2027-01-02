@@ -158,7 +158,7 @@ export interface TestHook {
   level: ReturnType<typeof createLevelHook>;
   yokai: ReturnType<typeof createYokaiHook>['yokai'];
   /** #529: 妖怪の 心（性格・次の わざを 決める・中身を 見る。テスト・動画用） */
-  yokaiMind: Pick<YokaiMind, 'forceTemper' | 'forceStrike' | 'info'>;
+  yokaiMind: Pick<YokaiMind, 'forceTemper' | 'forceStrike' | 'forceFeint' | 'info'>;
   /** M6 §6.1: 実績・おめでとう画面 */
   achievements: ReturnType<typeof createAchievementsHook> & { modal(): unknown; sounds(): string[]; mute(on: boolean): void };
   /** FIX-action-hint: 照準の下に出している 絵（アイテム名）と 1 語 */

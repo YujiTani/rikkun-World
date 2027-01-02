@@ -7,6 +7,7 @@ import { boxFreeAt } from './body';
 import { AI_CONST } from './config';
 import { DT, HEAVY_G, type Ent, type YokaiField } from './entity';
 import { toLocalXZ, toWorldXZ } from './geometry';
+import { MIND_TUNING } from './mindTuning';
 import type { YokaiMover } from './mover';
 import { groundSupport, settleGround } from './terrain';
 
@@ -72,6 +73,9 @@ interface StrikeState {
   landX: number;
   landY: number;
   landZ: number;
+  /** 次に 始める 攻撃は フェイント・今の 攻撃を やめる ステップ（-1 = 本物） */
+  feintNext: boolean;
+  feintAt: number;
   /** たおれた ときに 落ちる 先の 高さ（跳んで いる 間の 足もとの 地面） */
   floorY: number;
   readonly fx: StrikeFxQueue;
@@ -147,10 +151,15 @@ export class YokaiStrikes {
     if (!s) {
       const all = YOKAI_DEFS[e.kind].strikes!;
       const name = Object.keys(all)[0]!;
-      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y, fx: this.fx };
+      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y, fx: this.fx, feintNext: false, feintAt: -1 };
       states.set(e, s);
     }
     return s;
+  }
+
+  /** 次に 始める 攻撃を フェイントに する */
+  feint(e: Ent): void {
+    this.state(e).feintNext = true;
   }
 
   /** 攻撃の 始まり（chase.ts の startAttack から）。えらんで なければ はじめの わざ */
@@ -161,22 +170,30 @@ export class YokaiStrikes {
     s.name = s.next ?? Object.keys(all)[0]!;
     s.def = all[s.name]!;
     s.next = null;
-    s.usedAt[s.name] = this.d.f.steps;
+    s.feintAt = s.feintNext ? (s.def.feintStep ?? Math.round(s.def.cueSteps * MIND_TUNING.feintAt)) : -1;
+    // フェイントは「使った」に 数えない（againSteps）
+    if (!s.feintNext) s.usedAt[s.name] = this.d.f.steps;
+    s.feintNext = false;
     s.leaping = false;
     (e.model as Partial<StrikePosed>).setStrike?.(s.name, s.def);
   }
 
-  /** 攻撃中の 毎ステップ（動く 前）: 合図が おわったら 跳び、hitStep に ちょうど 着く */
-  tick(e: Ent): void {
+  /** 攻撃中の 毎ステップ（動く 前）: 合図が おわったら 跳び、hitStep に ちょうど 着く。true = フェイントなので ここで やめる */
+  tick(e: Ent): boolean {
     const s = states.get(e);
-    if (!s?.def.leap) return;
+    if (!s) return false;
+    if (s.feintAt >= 0 && e.attackSteps >= s.feintAt) {
+      s.feintAt = -1;
+      return true;
+    }
+    if (!s.def.leap) return false;
     const { def } = s;
     const now = e.attackSteps + 1;
     if (now === def.cueSteps + 1) this.launch(e, s);
-    if (!s.leaping) return;
+    if (!s.leaping) return false;
     if (now > def.hitStep) {
       s.leaping = false;
-      return;
+      return false;
     }
     const left = def.hitStep - now + 1;
     const u = 1 - (left - 1) / (def.hitStep - def.cueSteps);
@@ -185,7 +202,7 @@ export class YokaiStrikes {
     const ownUp = (4 * def.leap!.height + Math.abs(s.landY - s.fromY)) / ((def.hitStep - def.cueSteps) * DT);
     if (e.knockLeft > 0 && e.knockUpV > ownUp + 1) {
       s.leaping = false;
-      return;
+      return false;
     }
     e.knockLeft = 0; // ふつうに たたかれても 着地点は ずれない
     const dx = s.landX - e.x;
@@ -198,6 +215,7 @@ export class YokaiStrikes {
     e.knockUpV = vy > HEAVY_G * DT ? vy : 0;
     e.vy = vy < 0 ? -vy - HEAVY_G * DT : 0;
     s.floorY = settleGround(this.d.world, e.x, e.z, e.y, e.dims);
+    return false;
   }
 
   /** 落ちる 所を 決める: 相手の 少し 手前。道が だめなら 手前、それも だめなら その場で 小さく 跳ぶ */
@@ -240,9 +258,9 @@ export class YokaiStrikes {
   }
 
   /** 1 体の 今の わざ（テスト・動画用） */
-  info(e: Ent): { strike: string | null; landing: { x: number; y: number; z: number } | null } {
+  info(e: Ent): { strike: string | null; feint: boolean; landing: { x: number; y: number; z: number } | null } {
     const s = strikeOf(e);
-    return { strike: s?.name ?? null, landing: s?.leaping && e.attackSteps < s.def.hitStep ? { x: s.landX, y: s.landY, z: s.landZ } : null };
+    return { strike: s?.name ?? null, feint: s !== null && s.feintAt >= 0, landing: s?.leaping && e.attackSteps < s.def.hitStep ? { x: s.landX, y: s.landY, z: s.landZ } : null };
   }
 }
 

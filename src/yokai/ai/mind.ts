@@ -20,8 +20,8 @@ import type { StrikeFxQueue, YokaiStrikes } from './strikes';
 /** 形（model）が 毎ステップ 読む 心の ようす（同じ 入れ物を 使いまわす） */
 export interface MindView {
   temper: Temper;
-  /** gesture = 性格の しぐさ・frozen = 固まる・tremble = ふるえる */
-  pose: 'none' | 'gesture' | 'frozen' | 'tremble';
+  /** gesture = 性格の しぐさ・frozen = 固まる・tremble = ふるえる・feint = フェイントの あと べろを 出して ぴょこぴょこ */
+  pose: 'none' | 'gesture' | 'frozen' | 'tremble' | 'feint';
   /** その ようすに なってからの ステップ */
   poseSteps: number;
   /** ステップ: 跳んで いる わりあい（0〜1。-1 = 止まって いる）・ふむ 前の ため（0〜1）・着地してからの ステップ */
@@ -61,6 +61,10 @@ interface MindState {
   zigzag: number;
   fleeSteps: number;
   trembleLeft: number;
+  /** フェイント: のこりの ぴょこぴょこ（ステップ）・前の 攻撃が フェイントだった・テストの 指定 */
+  feintLeft: number;
+  feinted: boolean;
+  feintForce: boolean | null;
   // 相手の 見え方
   lastStep: number;
   who: 1 | 2;
@@ -68,6 +72,9 @@ interface MindState {
   tz: number;
   headX: number;
   headZ: number;
+  /** 相手の 向き（わからなければ 0, 0） */
+  faceX: number;
+  faceZ: number;
   still: number;
   // だるまさんが ころんだ
   backSteps: number;
@@ -129,7 +136,7 @@ interface MindDeps {
   /** getPlayer = 1P の 向き（ゲームでは PlayerState が 来る） */
   opts: Pick<YokaiManagerOptions, 'getPlayer' | 'seed'>;
   mover: Pick<YokaiMover, 'walk'>;
-  strikes: Pick<YokaiStrikes, 'any' | 'pick' | 'force' | 'info' | 'fx'>;
+  strikes: Pick<YokaiStrikes, 'any' | 'pick' | 'force' | 'info' | 'feint' | 'fx'>;
   turn: (e: Ent, want: number, dt: number) => void;
   /** 向きを 変えながら 歩く（向いて いる 方へしか 進まない 妖怪も ここで まもる） */
   advance: (e: Ent, dirx: number, dirz: number, speed: number, dt: number) => number;
@@ -170,12 +177,17 @@ export class YokaiMind {
       zigzag: 0,
       fleeSteps: 0,
       trembleLeft: 0,
+      feintLeft: 0,
+      feinted: false,
+      feintForce: null,
       lastStep: -2,
       who: 1,
       tx: f.px,
       tz: f.pz,
       headX: 0,
       headZ: 0,
+      faceX: 0,
+      faceZ: 0,
       still: 0,
       backSteps: 0,
       sneaking: false,
@@ -210,6 +222,11 @@ export class YokaiMind {
 
     // 跳んで いる とちゅうは さいごまで 跳ぶ
     if (s.steps && s.steps.hop > 0) return this.move(e, s, dt, dist, speed, ux, uz);
+    if (s.feintLeft > 0) {
+      s.feintLeft--;
+      this.d.turn(e, yawToward(ux, uz), dt);
+      return this.stand(s, 'feint');
+    }
     if (this.frozen(e, s, def, dist, back)) return this.stand(s, 'frozen');
     if (s.trembleLeft > 0) {
       s.trembleLeft--;
@@ -230,12 +247,33 @@ export class YokaiMind {
           s.ready = false;
           s.view.pose = 'none';
           this.d.turn(e, yawToward(ux, uz), 1);
+          if (this.rollFeint(s)) this.d.strikes.feint(e);
           this.d.startAttack(e);
           return 0;
         }
       }
     }
     return this.move(e, s, dt, dist, speed, ux, uz);
+  }
+
+  /** この 攻撃を フェイントに するか。続けて 2 回は しないので、本物の あとの くじは 多めに（ぜんぶで feint の わりあい） */
+  private rollFeint(s: MindState): boolean {
+    const share = TEMPER_TUNING[s.temper].feint;
+    s.feinted = s.feintForce ?? (share > 0 && !s.feinted && s.rng() < share / (1 - share));
+    s.feintForce = null;
+    return s.feinted;
+  }
+
+  /** フェイントで やめた（chase.ts）: ぴょこぴょこを 始める。次の 攻撃までは ふつうの 間 */
+  feinted(e: Ent): void {
+    const s = this.state(e);
+    s.feintLeft = T.feintSteps;
+    s.thinkIn = 0;
+    s.hold = 0;
+    s.lastStep = this.d.f.steps;
+    const cool = YOKAI_DEFS[e.kind].cooldownSteps!;
+    e.cool = Math.round(between(s.rng, [cool.min, cool.max]));
+    this.show(null, s, 'feint');
   }
 
   /** 相手を 見る: 動いて いるか・どちらを 向いて いるか。背中を 見せて いれば true */
@@ -249,6 +287,7 @@ export class YokaiMind {
       s.hold = 0;
       s.ready = false;
       s.still = T.stillSteps;
+      s.feintLeft = 0; // よろけた
     }
     s.lastStep = f.steps;
     s.who = f.who;
@@ -266,6 +305,8 @@ export class YokaiMind {
     const facing = f.who === 1 ? (opts.getPlayer() as Partial<PlayerState>).facingDeg : undefined;
     const hx = facing === undefined ? s.headX : Math.sin(facing * DEG);
     const hz = facing === undefined ? s.headZ : -Math.cos(facing * DEG);
+    s.faceX = hx;
+    s.faceZ = hz;
     if (hx === 0 && hz === 0) return false;
     // 相手から 妖怪への 向きは (-ux, -uz)
     return dist > 1e-6 && -(hx * ux + hz * uz) < Math.cos(T.backDeg * DEG);
@@ -358,7 +399,7 @@ export class YokaiMind {
         break;
       case 'watch':
         s.hold = between(s.rng, T.hold.watch);
-        s.gesture = s.rng() < T.gestureChance;
+        s.gesture = s.rng() < TEMPER_TUNING[s.temper].gesture;
         if (s.rng() < T.turnSideChance) s.side = s.side === 1 ? -1 : 1;
         break;
       case 'approach':
@@ -390,6 +431,12 @@ export class YokaiMind {
       case 'attack':
       case 'approach': {
         const room = dist - (def.approach?.hold ?? 0);
+        const side = s.intent === 'approach' ? this.flankSide(s, ux, uz) : 0;
+        if (side !== 0) {
+          this.sideways(s, room > 0.2 ? T.flankRadial : 0, side, ux, uz);
+          wish.length = max;
+          return;
+        }
         if (room < 0.2) return;
         // 近くでは まっすぐ、遠くでは ななめに
         const a = room > max ? s.zigzag : 0;
@@ -401,9 +448,13 @@ export class YokaiMind {
       case 'watch': {
         if (s.gesture) return;
         const r = Math.max(-1, Math.min(1, (dist - def.mind!.keep * s.nature.distance) / T.keepSlack)); // ＋ = 遠い
-        const t = Math.sqrt(1 - r * r) * s.side;
-        wish.x = ux * r - uz * t;
-        wish.z = uz * r + ux * t;
+        const side = this.flankSide(s, ux, uz);
+        if (side !== 0) {
+          this.sideways(s, Math.max(-T.flankRadial, Math.min(T.flankRadial, r)), side, ux, uz);
+          wish.length = max;
+          return;
+        }
+        this.sideways(s, r, s.side, ux, uz);
         wish.length = max * Math.max(s.stride, Math.abs(r));
         return;
       }
@@ -420,6 +471,23 @@ export class YokaiMind {
         throw new Error(`mind: 知らない 行動 ${String(unreachable)}`);
       }
     }
+  }
+
+  /** 相手への 向き (ux, uz) を r、横（side）を のこり、で 行きたい 向きに する */
+  private sideways(s: MindState, r: number, side: 1 | -1, ux: number, uz: number): void {
+    const t = Math.sqrt(1 - r * r) * side;
+    wish.x = ux * r - uz * t;
+    wish.z = uz * r + ux * t;
+    s.side = side;
+  }
+
+  /** 背中がわへ 回る 横の 向き。回りこまない 性格・相手の 向きが わからない・もう うしろ なら 0 */
+  private flankSide(s: MindState, ux: number, uz: number): 1 | -1 | 0 {
+    if (!TEMPER_TUNING[s.temper].flank || (s.faceX === 0 && s.faceZ === 0)) return 0;
+    if (ux * s.faceX + uz * s.faceZ > Math.cos(T.flankDoneDeg * DEG)) return 0;
+    const turn = uz * s.faceX - ux * s.faceZ;
+    // まっすぐ 正面では 今の 向きの まま（左右に ふるえない）
+    return Math.abs(turn) < 0.1 ? s.side : turn > 0 ? 1 : -1;
   }
 
   private move(e: Ent, s: MindState, dt: number, dist: number, speed: number, ux: number, uz: number): number {
@@ -512,6 +580,14 @@ export class YokaiMind {
     return true;
   }
 
+  /** 次の 攻撃を フェイント／本物に 決める（テスト・動画用） */
+  forceFeint(id: number, feint: boolean): boolean {
+    const e = this.find(id);
+    if (!e) return false;
+    this.state(e).feintForce = feint;
+    return true;
+  }
+
   /** 次の わざを 決める（テスト・動画用。距離や 道の きまりは そのまま） */
   forceStrike(id: number, name: string): boolean {
     const e = this.find(id);
@@ -530,6 +606,7 @@ export class YokaiMind {
       log: [...s.log],
       frozen: s.freezeLeft > 0 && s.view.pose === 'frozen',
       trembling: s.trembleLeft > 0 || s.view.pose === 'tremble',
+      feinting: s.feintLeft > 0,
       cool: e.cool,
       ...this.d.strikes.info(e),
     };

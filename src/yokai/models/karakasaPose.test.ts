@@ -1,6 +1,7 @@
 /** #529: からかさの 動きの 数 */
 import { describe, expect, it } from 'vitest';
-import { STRIKE_POSES, newKarakasaPose, resetPose } from './karakasaPose';
+import type { MindView } from '../ai/mind';
+import { STRIKE_POSES, mindPose, newKarakasaPose, resetPose } from './karakasaPose';
 
 describe('かさ回しの ため', () => {
   it('まわり始めるまで ひねりつづけ、かさは 細く なりつづけ、ふるえる', () => {
@@ -23,5 +24,36 @@ describe('かさ回しの ため', () => {
     expect(yaw).toBeGreaterThan(2);
     expect(open).toBeLessThan(0.5);
     expect(shakes).toBeGreaterThan(5);
+  });
+});
+
+describe('いたずらっこの しぐさ・フェイント', () => {
+  const view = (pose: MindView['pose']): MindView => ({ temper: 'trickster', pose, poseSteps: 0, hop: -1, crouch: 0, landed: 999, leanF: 0, leanR: 0, live: 2 });
+  const sweep = (pose: MindView['pose'], steps: number) => {
+    const v = view(pose);
+    const o = newKarakasaPose();
+    const out = { tongue: 0, yaw: 0, left: 0, right: 0 };
+    for (v.poseSteps = 0; v.poseSteps < steps; v.poseSteps++) {
+      resetPose(o);
+      mindPose(v, o);
+      out.tongue = Math.max(out.tongue, o.tongue);
+      out.yaw = Math.max(out.yaw, o.yaw);
+      out.left = Math.min(out.left, o.x);
+      out.right = Math.max(out.right, o.x);
+    }
+    return out;
+  };
+
+  it('しぐさ: べろを 長く 出して くるっと 1 回転', () => {
+    const o = sweep('gesture', 60);
+    expect(o.tongue).toBeGreaterThan(2.4);
+    expect(o.yaw).toBeGreaterThan(5.5);
+  });
+
+  it('フェイント: べろを 出して 左右に ぴょこぴょこ', () => {
+    const o = sweep('feint', 60);
+    expect(o.tongue).toBeGreaterThan(2);
+    expect(o.left).toBeLessThan(-0.25);
+    expect(o.right).toBeGreaterThan(0.25);
   });
 });
