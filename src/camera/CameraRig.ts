@@ -5,6 +5,7 @@ import type { ActionState } from '../input/actions';
 import type { KidControls } from '../input/kidControls';
 import { aimPivot } from './pivot';
 import { clearDistance, firstSolidDistance, pushOutOfSolids } from './clearance';
+import { LiftView } from './liftView';
 import { SHAKE, shakeAngles } from '../fx/impact';
 import { BlockDoll } from './BlockDoll';
 import { BowZoom } from './bowZoom';
@@ -443,6 +444,10 @@ export class CameraRig {
   distanceOverride: number | null = null;
   /** MOMEN-1: まきつかれて いる 間の ひき。中心 P からの きょりを `extra` ブロック のばす（weight 0〜1 = ひき はじめ → ひき きった） */
   readonly pull = { extra: 0, weight: 0 };
+  /** MOMEN-1: これより 近くに 寄せたく ない きょり（乗っている間と 降りる とびの 間だけ > 0。後ろに 葉が あれば 上から 見る） */
+  keepDistance = 0;
+  private readonly lift = new LiftView();
+
   /** テスト用: カメラだけ 体の 向きから この 角度 ずらす（遊びでは 0 のまま。斬撃の 横・うしろの 絵を 撮り分ける） */
   testYawOffsetDeg = 0;
   /** テスト用: 三人称の きょりを きめうちに する（null = きめない。スクショ用） */
@@ -464,6 +469,14 @@ export class CameraRig {
       const want = dist + this.pull.extra;
       const need = along + Math.sqrt(Math.max(0, along * along - (ox * ox + oy * oy + oz * oz) + want * want));
       dist += (need - dist) * this.pull.weight;
+    }
+    const yaw = -this.baseYaw;
+    const pitch = this.basePitch;
+    const lifted = this.lift.pitch(this.isSolid, P, yaw, pitch, dist, this.keepDistance, dt);
+    if (lifted !== pitch) {
+      this.dir.set(Math.sin(yaw) * Math.cos(lifted), Math.sin(lifted), -Math.cos(yaw) * Math.cos(lifted));
+      this.camera.rotation.x += lifted - pitch;
+      this.basePitch = lifted;
     }
     const dx = -dist * this.dir.x;
     const dy = -dist * this.dir.y;

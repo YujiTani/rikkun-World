@@ -25,6 +25,9 @@ export interface MomenMarkView {
   fill: number;
   /** この 人に たこの ふきだしを 出すか */
   bubble: boolean;
+  /** 休み中の 友だちの ゲージ 0〜1（なければ 出さない）と ねむい 目（まだ 乗れない） */
+  rest?: number;
+  sleepy?: boolean;
 }
 
 const tmp = new Vector3();
@@ -34,6 +37,10 @@ export class MomenMarks {
   private readonly bubble: HTMLDivElement;
   private readonly heartsEl: HTMLDivElement;
   private readonly hearts: HTMLSpanElement[] = [];
+  private readonly restEl: HTMLDivElement;
+  private readonly restFill: HTMLElement;
+  private restShown = -1;
+  private sleepy = false;
   private shown = '';
   private third = -1;
   private count = -1;
@@ -65,7 +72,13 @@ export class MomenMarks {
       this.hearts.push(h);
       this.heartsEl.append(h);
     }
-    this.el.append(this.bubble, this.heartsEl);
+    this.restEl = document.createElement('div');
+    this.restEl.className = 'momen-rest';
+    this.restEl.setAttribute('data-testid', who === 1 ? 'momen-rest' : 'momen-rest-p2');
+    this.restEl.innerHTML = '<svg class="momen-rest__sleepy" viewBox="0 0 12 6" width="24" height="12" shape-rendering="crispEdges"><path d="M0 2h1v1h3V2h1v2H0zM7 2h1v1h3V2h1v2H7z" fill="#fff"/></svg><div class="momen-rest__bar"><i></i></div>';
+    this.restFill = this.restEl.querySelector('i')!;
+    this.restEl.hidden = true;
+    this.el.append(this.bubble, this.heartsEl, this.restEl);
     this.el.hidden = true;
     parent.append(this.el);
   }
@@ -76,7 +89,7 @@ export class MomenMarks {
 
   /** view = null で かくす。pane を 渡せば その 区画の 中だけに 出す */
   update(view: MomenMarkView | null, camera: Camera, pane?: MarkPane): void {
-    if (!view || (!view.heartsShown && !view.bubble)) {
+    if (!view || (!view.heartsShown && !view.bubble && view.rest === undefined)) {
       this.el.hidden = true;
       return;
     }
@@ -91,9 +104,19 @@ export class MomenMarks {
     this.el.hidden = false;
     const third = Math.floor(view.fill * 60); // 次の ハートの たまり具合（20 きざみ × 3）
     // 文字列は 毎ステップ 作らない: 出す 物の 組（4 通り）と 数で くらべる
-    const shown = view.heartsShown ? (view.bubble ? 'both' : 'hearts') : 'bubble';
+    const shown = view.heartsShown ? (view.bubble ? 'both' : 'hearts') : view.bubble ? 'bubble' : 'rest';
     const count = view.heartsShown ? view.hearts : 0;
     const changed = shown !== this.shown || third !== this.third || count !== this.count;
+    const rest = view.rest === undefined ? -1 : Math.round(Math.max(0, Math.min(1, view.rest)) * 100);
+    const sleepy = view.sleepy === true;
+    if (rest !== this.restShown || sleepy !== this.sleepy) {
+      this.restShown = rest;
+      this.sleepy = sleepy;
+      this.restEl.hidden = rest < 0;
+      this.restEl.toggleAttribute('data-sleepy', sleepy);
+      this.restFill.style.width = `${Math.max(0, rest)}%`;
+      this.boxW = 0;
+    }
     if (changed) {
       this.shown = shown;
       this.third = third;

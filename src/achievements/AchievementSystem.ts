@@ -76,6 +76,8 @@ export interface StepContext {
   inWater: boolean;
   /** やられた画面のあいだ */
   dead: boolean;
+  /** 一反木綿に 乗って いる（降りる ぴょん も）。あるいた・ジャンプに 数えない */
+  riding?: boolean;
   /** 妖怪の位置（しずか判定用） */
   yokai: ReadonlyArray<{ position: Vec3; state?: string; friend?: boolean }>;
   level: number;
@@ -325,6 +327,11 @@ export class AchievementSystem implements AchievementShowSource {
   /** MOMEN-1: 一反木綿と 仲良しに なった（持ち主は 呼ぶ 側が withWho で 決める） */
   feedMomenFriend(): void {
     this.run(() => this.bump('momenFriend', 1));
+  }
+
+  /** MOMEN-1: 一反木綿で 飛んだ 1 ステップ */
+  feedMomenRide(): void {
+    this.run(() => this.bump('momenRide', 1));
   }
 
   feedStorage(events: readonly StorageEvent[]): void {
@@ -674,14 +681,14 @@ export class AchievementSystem implements AchievementShowSource {
     const last = this.lastPos;
     if (last) {
       const d = Math.hypot(p.x - last.x, p.z - last.z);
-      if (d > 0 && d <= 1 && !ctx.dead) this.bump('walk', d);
+      if (d > 0 && d <= 1 && !ctx.dead && !ctx.riding) this.bump('walk', d);
       last.x = p.x;
       last.y = p.y;
       last.z = p.z;
     } else {
       this.lastPos = { x: p.x, y: p.y, z: p.z };
     }
-    if (this.prevOnGround && !ctx.onGround && ctx.velocityY > 0) this.bump('jump', 1);
+    if (this.prevOnGround && !ctx.onGround && ctx.velocityY > 0 && !ctx.riding) this.bump('jump', 1);
     this.prevOnGround = ctx.onGround;
     this.sampleVisits(ctx.regions, ctx.peak ?? null, p, ctx.inWater);
   }

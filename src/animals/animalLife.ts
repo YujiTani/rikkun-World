@@ -189,7 +189,13 @@ function stepAnimal(core: LifeCtx, e: Ent, p: Vec3): boolean {
   }
   if (e.rollLeft > 0) e.rollLeft--;
   // なかまが ついてくる・ワープする 相手は 近い 方の 人（2 人が 近い ふだんは 1P と 同じ。2P が おろした 子は その場に いる）
-  if (e.friend) p = nearerPlayer(core, e, p);
+  // MOMEN-1 §4.6: その 人が 一反木綿に 乗って いる 間は ワープせず その場で 待つ（ついてくる 時間も へらさない）
+  let waiting = false;
+  if (e.friend) {
+    const near = nearerPlayer(core, e, p);
+    waiting = e.home === null && e.follow > 0 && core.d.riding?.(near === p ? 1 : 2) === true;
+    p = near;
+  }
   const d = dist2d(e.x, e.z, p.x, p.z);
 
   if (!e.friend) {
@@ -201,7 +207,7 @@ function stepAnimal(core: LifeCtx, e: Ent, p: Vec3): boolean {
   }
   const loaded = core.world.isLoaded(Math.floor(e.x), Math.floor(e.z));
   if (!loaded) {
-    if (e.friend && e.home === null) friendWarpChecks(core, e, p, d, true);
+    if (e.friend && e.home === null && !waiting) friendWarpChecks(core, e, p, d, true);
     return true;
   }
   // うまった
@@ -209,15 +215,15 @@ function stepAnimal(core: LifeCtx, e: Ent, p: Vec3): boolean {
     if (!unbury(core, e)) {
       if (e.home !== null) kidRespawn(core, e, p);
       else if (!e.friend) return removeAnimal(core, e, 'buried');
-      else if (warpToPlayer(core, e, p)) return true;
+      else if (!waiting && warpToPlayer(core, e, p)) return true;
       else e.warpWait = 60;
     }
   }
   // かえる 動き の あいだ は ついてくる 時間 を へらさず、ワープ も しない（かえった とき まんたん）
   const hatching = e.lock > 0 && e.lockKind === 'hatch';
   if (e.home !== null) kidKeepInside(core, e);
-  else if (e.friend && !hatching && friendWarpChecks(core, e, p, d, false)) return true;
-  if (e.friend && e.follow > 0 && !hatching && --e.follow === 0) endFollow(core, e);
+  else if (e.friend && !hatching && !waiting && friendWarpChecks(core, e, p, d, false)) return true;
+  if (e.friend && e.follow > 0 && !hatching && !waiting && --e.follow === 0) endFollow(core, e);
 
   if (e.lock > 0) {
     e.lock--;
@@ -227,6 +233,7 @@ function stepAnimal(core: LifeCtx, e: Ent, p: Vec3): boolean {
   if (e.lock === 0) {
     if (e.home !== null && core.night) sleepKid(core, e);
     else if (e.fs !== 'none') fightStep(core, e, p, d);
+    else if (waiting) waitForRider(core, e);
     else behaveAnimal(core, e, p, d);
   }
   if (e.home !== null) {
@@ -237,6 +244,15 @@ function stepAnimal(core: LifeCtx, e: Ent, p: Vec3): boolean {
   settleOnGround(core, e);
   turnAnimal(core, e, p, d);
   return true;
+}
+
+/** 乗って いる 人を 待つ: その場に 立って いる */
+function waitForRider(core: LifeCtx, e: Ent): void {
+  e.following = false;
+  e.walking = false;
+  e.bestDist = Infinity;
+  e.stuck = 0;
+  core.setState(e, 'idle');
 }
 
 /** 2 人 いる とき、なかま に 近い 方の 人の 足もと（同じ なら 1P）。2P が いなければ 1P */

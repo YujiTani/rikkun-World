@@ -20,12 +20,19 @@ const WHOS = [1, 2] as const;
 const MOVED = 1e-4;
 
 /** 友だちの 記録（id = いま 出て いる 体。出て いなければ null） */
-interface FriendRecord {
+export interface FriendRecord {
   x: number;
   y: number;
   z: number;
   id: number | null;
+  /** 乗れる のこり（ステップ）・のこり 1 分を 知らせた・乗った 回数（PR 3） */
+  gauge: number;
+  noticed: boolean;
+  rides: number;
 }
+
+/** セーブに 書く 1 人ぶん */
+type FriendSave = Vec3 & Partial<Pick<FriendRecord, 'gauge' | 'noticed' | 'rides'>>;
 
 /** テスト窓口 `yokai.momen(id)` の 形 */
 export interface MomenBondInfo {
@@ -38,8 +45,8 @@ export interface MomenBondInfo {
 }
 
 export interface MomenSave {
-  p1: Vec3 | null;
-  p2: Vec3 | null;
+  p1: FriendSave | null;
+  p2: FriendSave | null;
 }
 
 /** 画面の ハート・手がかり用（入れ物は 使いまわす） */
@@ -80,11 +87,17 @@ export class YokaiMomenFriends {
   private readonly records: Record<Who, FriendRecord | null> = { 1: null, 2: null };
   private readonly walkers = { 1: newWalker(), 2: newWalker() };
   private readonly markOut: MomenMark = { x: 0, y: 0, z: 0, heartsShown: false, hearts: 0, fill: 0 };
+  /** その 人が 背中に 乗って いるか（momenRide.ts が 入れる。その 人の 友だちは ついて こない） */
+  held: (who: Who) => boolean = () => false;
 
   constructor(private readonly d: FriendDeps) {}
 
   has(who: Who): boolean {
     return this.records[who] !== null;
+  }
+
+  record(who: Who): FriendRecord | null {
+    return this.records[who];
   }
 
   idOf(who: Who): number | null {
@@ -216,7 +229,7 @@ export class YokaiMomenFriends {
     b.joying = b.joyed = false;
     b.walked = true;
     b.landing = true;
-    this.records[who] = { x: e.x, y: e.y, z: e.z, id: e.id };
+    this.records[who] = { x: e.x, y: e.y, z: e.z, id: e.id, gauge: this.d.config.momenGaugeSteps, noticed: false, rides: 0 };
     e.hp = e.maxHp;
     e.free = false;
     e.auto = false;
@@ -244,6 +257,7 @@ export class YokaiMomenFriends {
     if (b.friendOf !== null) {
       s.calm = null;
       s.phase = 'idle';
+      if (this.held(b.friendOf)) return true; // 乗せて いる・持ち主が ほかの 背中の 上
       followMove(this.d, e, b, this.walkers[b.friendOf]);
       (e.model as IttanMomen).friendStep();
       return true;
@@ -304,10 +318,20 @@ export class YokaiMomenFriends {
   }
 
   serialize(): MomenSave | null {
-    const at = (r: FriendRecord | null): Vec3 | null => (r ? { x: r.x, y: r.y, z: r.z } : null);
+    const at = (r: FriendRecord | null): FriendSave | null => (r ? { x: r.x, y: r.y, z: r.z, gauge: r.gauge, noticed: r.noticed, rides: r.rides } : null);
     const p1 = at(this.records[1]);
     const p2 = at(this.records[2]);
     return p1 || p2 ? { p1, p2 } : null;
+  }
+
+  /** 無い・数で ない ゲージは 満タン。はんいの 外は おさめる */
+  private rideValues(s: FriendSave): Pick<FriendRecord, 'gauge' | 'noticed' | 'rides'> {
+    const max = this.d.config.momenGaugeSteps;
+    return {
+      gauge: Number.isFinite(s.gauge) ? Math.max(0, Math.min(max, s.gauge!)) : max,
+      noticed: s.noticed === true,
+      rides: Number.isFinite(s.rides) ? Math.max(0, s.rides!) : 0,
+    };
   }
 
   /** 読めない 中身は 友だちなし。今いる 友だちは いったん 消して 入れかえる（次の ステップに 出る） */
@@ -317,8 +341,9 @@ export class YokaiMomenFriends {
       const old = this.records[who];
       const e = old?.id == null ? undefined : this.find(old.id);
       if (e) e.remove = true;
-      const at = finiteVec(who === 1 ? o.p1 : o.p2);
-      this.records[who] = at ? { ...at, id: null } : null;
+      const saved = who === 1 ? o.p1 : o.p2;
+      const at = finiteVec(saved);
+      this.records[who] = at ? { ...at, id: null, ...this.rideValues(saved as FriendSave) } : null;
     }
   }
 }

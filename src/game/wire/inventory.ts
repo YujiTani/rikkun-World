@@ -11,6 +11,7 @@ import { createW2Settings, createCraft2Settings, createM6Settings, createM7Setti
 import { DropField } from '../../drops';
 import { createHarapanRoll } from '../../drops/harapan';
 import { createAnimalManager } from '../../animals';
+import { ridingNow } from './momenRidePorts';
 import { coopBlocks, coopPlan } from '../../animals/coop';
 import { applyFlatten } from '../../world/flatten';
 import { countryAt } from '../../world/gen/biome';
@@ -139,7 +140,7 @@ export function wireDrops(deps: WiredInventory) {
     },
     // COOP-1 5b（AC132）: 1P の 知らせは shared.onDropPicked・2P の 知らせは shared.p2DropPicked（実績 obtain:*・pickup:*・妖怪の たね）
     onPickup: routeDropPicked({ p1: (item, count, fromYokai) => shared.onDropPicked(item, count, fromYokai), p2: (item, count, fromYokai) => shared.p2DropPicked(item, count, fromYokai) }),
-    partner: () => shared.duoDropMate(),
+    partner: () => (ridingNow(shared.yokaiManager, 2) ? null : shared.duoDropMate()),
   });
   /** 置いて たいら に した 足もと の 列（土けむり。次 の ステップ で AnimalFx へ） */
   const pendingDust: Array<{ x: number; y: number; z: number }> = [];
@@ -192,6 +193,7 @@ export function wireDrops(deps: WiredInventory) {
       day: () => time.day(),
       phase: () => time.phase(),
       countryAt,
+      riding: (who) => ridingNow(shared.yokaiManager, who),
       // LIVE-4: いっしょ に たたかう マッチョ が 妖怪 に さわる 口（体力 を へらす・押す・うかす は 刀 の 切り上げ と 同じ 口〈`YokaiManager.damage`〉）
       fight: {
         playerDead: () => shared.combat.dead(),

@@ -76,6 +76,7 @@ export const MOMEN_FRIEND = {
   restHeight: 0.5, // ブロック: 休む・固定の 高さ（地面から）
   stillSteps: 15, // ステップ: プレイヤーが 止まって 固定するまで
   pinDist: 6, // ブロック: 固定する きょり
+  pinMinDist: 1, // ブロック: これより 近い（真下・真上）と 固定しない
   pinAngle: 30, // 度: 固定する 画面の 中の はば（±）
   unpinAngle: 60, // 度: これより 外に …
   unpinSteps: 60, // ステップ: … これだけ 続けて いると また ついてくる

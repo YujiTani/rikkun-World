@@ -1,5 +1,6 @@
 import { clearDistance, firstSolidDistance, pushOutOfSolids } from '../camera/clearance';
 import { DEFAULT_CAMERA_CONFIG, SHOULDER_DROP, SHOULDER_OFFSET, SHOULDER_WALL_MARGIN } from '../camera/config';
+import type { LiftView } from '../camera/liftView';
 import type { DuoVec3 } from './types';
 
 /**
@@ -28,12 +29,12 @@ export interface P2Pose {
  * firstPerson（0〜1。省くと 0）＝ 弓の 目の 高さへの 寄り（`BowZoom.ease`）。
  * eyeDrop（マス。省くと 0）＝ すわって いる 間の `SeatSystem.eyeDrop()`。先に 足もとを その ぶん さげてから 肩の 点・うしろへの 光線を 決める（COOP-1 5e。1P の CameraRig と 同じ 考え方）。
  */
-export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0, firstPerson = 0): P2Pose {
+export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, distance: number, isSolid: (x: number, y: number, z: number) => boolean, out: P2Pose, eyeDrop = 0, firstPerson = 0, view?: { readonly lift: LiftView; readonly keep: number }): P2Pose {
   const yaw = yawDeg * DEG;
   const pitch = pitchDeg * DEG;
-  const dx = Math.sin(yaw) * Math.cos(pitch);
-  const dy = Math.sin(pitch);
-  const dz = -Math.cos(yaw) * Math.cos(pitch);
+  let dx = Math.sin(yaw) * Math.cos(pitch);
+  let dy = Math.sin(pitch);
+  let dz = -Math.cos(yaw) * Math.cos(pitch);
   // 肩の点 S: 目の 高さ + 少し 上 - 肩の 落ち、カメラの 右へ 少し
   const sy = feet.y - eyeDrop + DEFAULT_CAMERA_CONFIG.eyeHeight + DEFAULT_CAMERA_CONFIG.thirdPersonHeight - SHOULDER_DROP;
   // 肩の ずらし s: 1P と 同じく 壁ぎわで 小さくする
@@ -47,6 +48,13 @@ export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, di
   S.y = sy;
   S.z = feet.z + rz * s;
   pushOutOfSolids(isSolid, S);
+  // MOMEN-1: 乗り降りの 間は 1P と 同じく、後ろが ふさがれば 上から 見る
+  const lifted = view ? view.lift.pitch(isSolid, S, yaw, pitch, distance, view.keep, 1 / 60) : pitch;
+  if (lifted !== pitch) {
+    dx = Math.sin(yaw) * Math.cos(lifted);
+    dy = Math.sin(lifted);
+    dz = -Math.cos(yaw) * Math.cos(lifted);
+  }
   let allowed = clearDistance(isSolid, S.x, S.y, S.z, -dx, -dy, -dz, distance);
   // KIDCTRL-1: 弓の 寄り（CameraRig.zoomToEye と 同じ。S を 目へ、きょりを 0 へ）
   if (firstPerson > 0) {
@@ -63,6 +71,6 @@ export function p2CameraPose(feet: DuoVec3, yawDeg: number, pitchDeg: number, di
   out.y = S.y - dy * allowed;
   out.z = S.z - dz * allowed;
   out.yawDeg = yawDeg;
-  out.pitchDeg = pitchDeg;
+  out.pitchDeg = lifted !== pitch ? lifted / DEG : pitchDeg;
   return out;
 }

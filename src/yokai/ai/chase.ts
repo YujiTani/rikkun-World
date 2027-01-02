@@ -137,10 +137,15 @@ export class YokaiChaser {
 
   /** プレイヤーに 気づくか（高さの差・距離。忍び装束なら 距離が 半分）。maxDy = 高さの 差の 上限（空を 飛ぶ 妖怪は 大きい） */
   notices(e: Ent, sense: KindSense, targetable: boolean, dy: number, dist: number, maxDy: number = SENSE.sightDy): boolean {
-    if (!targetable || Math.abs(dy) > maxDy || dist > sense.sight) return false;
+    if (!targetable || this.rider(this.d.f.who) || Math.abs(dy) > maxDy || dist > sense.sight) return false;
     if (e.circle && this.d.f.steps < e.circle.ignoreUntil) return false; // とどかなくて あきらめた すぐあと（NOPPERA-1）
     if (sense.shinobi && dist > sense.sight * SENSE.shinobiSightMul && this.targetBody() === NINJA_GEAR.body) return false;
     return this.sees(e);
+  }
+
+  /** MOMEN-1: 一反木綿に 乗って いる 人 */
+  private rider(who: 1 | 2): boolean {
+    return (who === 2 ? this.d.f.riding2 : this.d.f.riding1) === true;
   }
 
   /** いま ねらっている 人（f.px…）が e から 見えるか（SIGHT-1。あいだに 固いブロックが ない） */
@@ -152,6 +157,7 @@ export class YokaiChaser {
   /** 人 p に 気づける か（距離・高さ・見通し。忍び装束は 見ない）。2 人の ときの ねらい えらびで 使う */
   noticeable(e: Ent, p: { x: number; y: number; z: number }): boolean {
     const maxDy = isSoarer(e.kind) ? SOAR_TUNING.noticeDy : SENSE.sightDy;
+    if (this.rider(p === this.d.f.p2 ? 2 : 1)) return false;
     if (Math.abs(p.y - e.y) > maxDy || Math.hypot(p.x - e.x, p.z - e.z) > SENSE.kinds[e.kind].sight) return false;
     return canSee(this.isSolid, e.x, e.y, e.z, e.dims.height, p.x, p.y, p.z);
   }

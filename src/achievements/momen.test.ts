@@ -26,3 +26,27 @@ describe('いったんもめんと なかよし', () => {
     expect(got()).toBe(1);
   });
 });
+
+/** PR 3: 「おそらの さんぽ」= 合わせて 3,600 ステップ 乗る。3 ダマ */
+const RIDE = 'momen.ride.1';
+
+describe('おそらの さんぽ', () => {
+  it('1 段だけ・名前・記録 momenRide・3 ダマ', () => {
+    const d = ACHIEVEMENT_DEFS.filter((x) => x.series === 'momen.ride');
+    expect(d).toHaveLength(1);
+    expect(d[0]).toMatchObject({ id: RIDE, stat: 'momenRide', goal: 3600, name: 'おそらの さんぽ' });
+    expect(damaForAchievement(RIDE)).toBe(3);
+  });
+
+  it('feedMomenRide を 合わせて 3,600 回で 1 回だけ つく', () => {
+    const s = new AchievementSystem(() => ({ ...M6_SETTING_DEFAULTS, achieveCooldown: 0, achieveCooldownEarly: 0 })) as AchievementSystem & { feedMomenRide?(): void };
+    expect(s.feedMomenRide, 'feedMomenRide が ある').toBeDefined();
+    const got = () => s.list().filter((x) => x.id === RIDE && x.unlocked).length;
+    for (let i = 0; i < 3599; i++) s.feedMomenRide!();
+    expect(got()).toBe(0);
+    s.feedMomenRide!();
+    expect(got()).toBe(1);
+    s.feedMomenRide!();
+    expect(got()).toBe(1);
+  });
+});

@@ -23,6 +23,7 @@ import type { WiredHouse } from './house';
 import { emptyKitSize } from './coopMenuView';
 import { townSafe } from './town';
 import { townGuards } from '../../town/townGuard';
+import { momenRidePorts } from './momenRidePorts';
 import { createDamaService, screenOpenOf, walletOf } from './dama';
 import { createShopService } from './shopService';
 import { createVendorServices } from './vendorService';
@@ -101,6 +102,7 @@ export function wireYokai(deps: WiredFighters) {
     kiteOf: (who) => shared.kiteOf[who](),
     onMomenFriend: (who) => shared.onMomenFriendAch(who),
     grabAllowed: (who) => shared.grabAllowed[who](),
+    ...momenRidePorts(shared, seed),
     bowAim: (who) => {
       if (who === 2) return shared.duoBowAim();
       if (!tools.bow().state().drawing) return null;

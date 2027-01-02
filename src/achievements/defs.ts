@@ -116,6 +116,8 @@ interface Tier {
 }
 
 interface SeriesSpec {
+  /** 1 段だけの 系列で、目標の 数を id に 入れない ときの id */
+  soleId?: string;
   series: string;
   category: AchievementCategory;
   stat: StatKey;
@@ -324,6 +326,7 @@ function build(): AchievementDef[] {
   add({ series: 'yuki.pair', category: 'fight', stat: 'yukiPair', tiers: [t(1)], name: () => 'ゆきの ふたり を たおした！' });
   // MOMEN-1: たこで 一反木綿と 仲良しに なった（世界で 1 回）
   add({ series: 'momen.friend', category: 'fight', stat: 'momenFriend', tiers: [t(1)], name: () => 'いったんもめんと なかよし' });
+  add({ series: 'momen.ride', soleId: 'momen.ride.1', category: 'fight', stat: 'momenRide', tiers: [t(3600)], name: () => 'おそらの さんぽ' }); // 乗って 飛んだ ステップ（1 分）
   add({
     series: 'guard.all',
     category: 'fight',
@@ -640,7 +643,7 @@ function build(): AchievementDef[] {
   for (const s of specs) {
     s.tiers.forEach((tier, i) => {
       out.push({
-        id: `${s.series}.${tier.goal}`,
+        id: s.soleId ?? `${s.series}.${tier.goal}`,
         series: s.series,
         category: s.category,
         stat: s.stat,

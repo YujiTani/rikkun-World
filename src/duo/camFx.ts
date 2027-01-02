@@ -1,5 +1,6 @@
 import { SHAKE, shakeAngles } from '../fx/impact';
 import { STEPS_PER_SECOND } from '../tools/config';
+import { LiftView } from '../camera/liftView';
 import type { P2Pose } from './p2Pose';
 
 /**
@@ -80,6 +81,9 @@ export class P2CamFx extends CamFxCore {
   private readonly sh = { yaw: 0, pitch: 0, roll: 0 };
   private readonly held: P2Pose = { x: 0, y: 0, z: 0, yawDeg: 0, pitchDeg: 0 };
   private hasHeld = false;
+  /** MOMEN-1: 1P の CameraRig.keepDistance と 同じ（乗り降りの 間だけ > 0） */
+  keep = 0;
+  readonly lift = new LiftView();
 
   constructor(o: { baseDistance: () => number }) {
     super(o.baseDistance);

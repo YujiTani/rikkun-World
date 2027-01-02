@@ -15,6 +15,8 @@ export interface YokaiPartner {
   grabLand?(amount: number, by: YokaiKind): number;
   invincibleTicks?(): number;
   viewYawDeg?(): number;
+  /** MOMEN-1: 一反木綿に 乗った・降りた */
+  setRiding?(on: boolean): void;
 }
 
 /** プレイヤー 1 人ぶんの 足もと */

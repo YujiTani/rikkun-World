@@ -329,4 +329,7 @@ export interface YokaiField {
   p1: { x: number; y: number; z: number };
   /** ねらえる 2P の 足もと（on = いる） */
   p2: { on: boolean; x: number; y: number; z: number };
+  /** MOMEN-1: 一反木綿に 乗って いる 人は どの 妖怪にも ねらわれない */
+  riding1?: boolean;
+  riding2?: boolean;
 }

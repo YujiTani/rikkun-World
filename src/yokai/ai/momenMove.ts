@@ -186,7 +186,8 @@ export function followMove(d: MoveDeps, e: Ent, b: MomenBond, p: Walker): void {
     }
     b.settling = false;
   }
-  const seen = h <= M.pinDist && viewAngle(e, p) <= M.pinAngle;
+  // 真下・真上（降りた すぐ）は「見て いる」に しない（ななめ前へ 出てから 固定する）
+  const seen = h >= M.pinMinDist && h <= M.pinDist && viewAngle(e, p) <= M.pinAngle;
   if (p.still === 0) {
     b.rest = null;
   } else if (b.walked) {

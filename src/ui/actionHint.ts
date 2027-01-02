@@ -135,11 +135,19 @@ export class ActionHint {
 /** 'full'・'carry' の 専用 の 絵 が できるまで は にわとり の 絵（ひとめ で 分かる ように 語 を そえる） */
 function iconUrl(icon: ActionHintItem['icon']): string {
   if (icon === 'heart') return heartUrl();
+  if (icon === 'momen_ride') return MOMEN_RIDE_URL;
+  if (icon === 'momen_sleepy') return MOMEN_SLEEPY_URL;
   if (icon === 'talk') return houseTalkIconUrl();
   if (icon === 'chest') return chestUrl();
   if (icon === 'chicken' || icon === 'carry' || icon === 'full') return animalIconUrl('chicken');
   return itemIconUrl(icon);
 }
+
+/** MOMEN-1: 「のる」の 一反木綿（ねむい ときは 目を とじる） */
+const momenUrl = (eyes: string): string =>
+  `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 13 12" width="26" height="24" shape-rendering="crispEdges"><path d="M1 1h9v6h1v2h1v2h-3v-1h-2v-1H1z" fill="#335"/><path d="M2 2h7v6h1v2h-1V9H7V8H2z" fill="#fff"/><path d="${eyes}" fill="#223"/></svg>`)}`;
+const MOMEN_RIDE_URL = momenUrl('M3 4h1v2H3zM6 4h1v2H6z');
+const MOMEN_SLEEPY_URL = momenUrl('M3 5h2v1H3zM6 5h2v1H6z');
 
 let chestCache: string | undefined;
 /** MINE-1C: ヒント「あける」の 絵（art/MINE-1/chest_hint） */

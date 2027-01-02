@@ -12,6 +12,8 @@ import { DUO_COLORS, DUO_TUNING } from './tuning';
 /** ▼ の 大きさ（マス）と ゆらぎ */
 /** 色案 B で 今の 1.5 倍（0.17 → 0.255・0.3 → 0.45）。COOP-1 §11.1 */
 const MARK = { radius: 0.255, height: 0.45, bobTiles: 0.05, bobSteps: 90 } as const;
+/** すわって いる 間に ▼ を さげる 分（マス） */
+const SEATED_MARK_DROP = 0.75;
 /** キャラの 板が 使えない（?char=block）ときの 箱の 体（マス） */
 const BOX = { w: 0.6, h: 1.7, d: 0.4 } as const;
 
@@ -45,6 +47,7 @@ export class DuoBody {
   private inScene = false;
   private shown = true;
   private stepCount = 0;
+  private seated = false;
 
   constructor(private readonly d: DuoBodyDeps) {
     this.group.name = 'duoBody';
@@ -111,7 +114,7 @@ export class DuoBody {
     this.group.position.set(s.position.x, s.position.y, s.position.z);
     this.group.updateMatrixWorld(true);
     const bob = Math.sin((this.stepCount / MARK.bobSteps) * Math.PI * 2) * MARK.bobTiles;
-    if (this.mark) this.mark.position.y = DUO_TUNING.markHeightTiles + bob;
+    if (this.mark) this.mark.position.y = DUO_TUNING.markHeightTiles + bob - (this.seated ? SEATED_MARK_DROP : 0);
     if (!this.sprite || this.kindNow === null) return;
     const i = this.input;
     Object.assign(i.position, s.position);
@@ -142,6 +145,15 @@ export class DuoBody {
   /** COOP-1 4d-1: パリィの 絵を 先に 読む（刀を 持って Shift を 押した とき） */
   preloadParry(): void {
     this.sprite?.preloadParry();
+  }
+
+  /** MOMEN-1: 一反木綿に すわって いる 間は 立って いる 体を かくして ▼ を さげる（すわる 絵は char/sitRider.ts） */
+  setSeated(on: boolean): void {
+    if (this.seated === on) return;
+    this.seated = on;
+    this.group.traverse((o) => {
+      if (o.name === 'charSprite') o.layers.mask = on ? 0 : 1;
+    });
   }
 
   /** 倒れている あいだは 体と ▼ を 消す（戻ると また 出る。世界には 入ったまま） */

@@ -61,6 +61,8 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
   /** MOMEN-1: まきつき落とし中（ほかの ダメージを 受けない・落下の 高さを 数えない）・着地の 次の 落下の 数えなおし */
   private grabbed = false;
   private fallReset = false;
+  /** MOMEN-1: 一反木綿の 背中（落下の 高さを 数えない・押されない・ひろわない。体力は へる） */
+  private riding = false;
 
   private punchTickNow = 0;
   /** いまのパンチを始めたときの値（途中で持ちかえても そのまま） */
@@ -133,6 +135,15 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.flinch = this.kbTicks = this.punchTickNow = 0;
     this.knockdown.clear();
     this.chillNow.clear();
+  }
+
+  /** MOMEN-1: 一反木綿に 乗った（true）・降りた（false） */
+  setRiding(on: boolean): void {
+    this.riding = on;
+    this.fallReset = true;
+    if (!on) return;
+    this.kbTicks = 0;
+    this.knockdown.clear();
   }
 
   /** MOMEN-1: まきつき落としの 着地。まもりは 通さない・むてきでも 通る・1 より 下に しない。実際に へった 数 */
@@ -486,7 +497,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
 
     // 2P(tickDrops=false)は 落とし物を 進めない（1P 側の 1 回だけ）
     if (this.d.tickDrops !== false) {
-      const picked = this.drops.update(!this.isDead);
+      const picked = this.drops.update(!this.isDead && !this.riding, !this.isDead); // 乗って いて ひろえないのは 本人だけ（2P は ひろえる）
       for (const id of picked) this.emit({ type: 'pickup', tick: this.tickCount, bagId: id, ...(this.drops.walletPicked.includes(id) ? { wallet: true as const } : {}) });
     }
     this.tickCount++;
@@ -544,7 +555,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     // 1 ステップで大きく動いたら置き直し（復活・テレポート）。落ちる速さは 1 ステップ 0.5 まで
     if (Math.abs(y - this.fallPrevY) > 1.5) this.fallPeak = y;
     this.fallPrevY = y;
-    if (this.grabbed || this.fallReset || this.knockdown.fallFree(st) || st.inWater || this.d.noFall?.()) {
+    if (this.grabbed || this.riding || this.fallReset || this.knockdown.fallFree(st) || st.inWater || this.d.noFall?.()) {
       this.fallReset = false;
       this.fallPeak = y;
       return;
@@ -598,7 +609,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
       this.kbTicks = 0; // 氷は すべらない
     }
     const still = froze || (this.d.holdStill?.() ?? false) || (knock !== undefined && (this.d.noKnockdown?.() ?? false));
-    if (from && !still && this.hpNow > 0) this.push(from, knock);
+    if (from && !still && !this.riding && this.hpNow > 0) this.push(from, knock);
     if (this.hpNow <= 0) this.die();
     return true;
   }
@@ -682,7 +693,7 @@ export class PlayerCombatImpl implements PlayerCombat, PunchGate {
     this.isDead = false;
     this.deadTicks = 0;
     this.d.armor?.resetHits();
-    this.grabbed = false;
+    this.grabbed = this.riding = false;
     this.hpNow = this.config.playerMaxHp;
     this.invincible = this.config.respawnInvincibleTicks;
     this.flinch = 0;

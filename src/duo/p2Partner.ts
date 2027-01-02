@@ -16,7 +16,7 @@ export interface P2PartnerDeps {
   /** 2P の カメラの 向き（度） */
   viewYawDeg?: () => number;
   /** 2P の ハート（まきつき落としの 間の むてきと 着地。MOMEN-1） */
-  combat?: Pick<PlayerCombatImpl, 'setGrabbed' | 'grabLand' | 'invincibleTicks'>;
+  combat?: Pick<PlayerCombatImpl, 'setGrabbed' | 'grabLand' | 'invincibleTicks' | 'setRiding'>;
 }
 
 export function createP2Partner(d: P2PartnerDeps): YokaiPartner {
@@ -29,6 +29,7 @@ export function createP2Partner(d: P2PartnerDeps): YokaiPartner {
     },
     armor: d.armor,
     setGrabbed: (on) => d.combat?.setGrabbed(on),
+    setRiding: (on) => d.combat?.setRiding(on),
     grabLand: (amount, by) => d.combat?.grabLand(amount, by) ?? 0,
     invincibleTicks: () => d.combat?.invincibleTicks() ?? 0,
     viewYawDeg: d.viewYawDeg,

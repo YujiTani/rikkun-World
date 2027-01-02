@@ -40,7 +40,32 @@ interface MomenPorts {
   onMomenFriend?: (who: 1 | 2) => void;
 }
 
-export interface YokaiManagerOptions extends MomenPorts {
+/** MOMEN-1 PR 3: 乗る・飛ぶ の 窓口（無ければ「何も ない」） */
+export interface MomenRidePorts {
+  /** 地上・いす・だっこ・おふだ・まきつき などで 乗って よいか */
+  rideAllowed?: (who: 1 | 2) => boolean;
+  /** やられて いる */
+  rideDown?: (who: 1 | 2) => boolean;
+  /** 生成の 地形の 高さ（上の 上限） */
+  terrainHeight?: (x: number, z: number) => number;
+  /** まだ 絵の ない 列までの 残り距離（yawDeg の 向き） */
+  rideRemaining?: (x: number, z: number, yawDeg: number) => { band: number; near: number };
+  noRideZones?: () => readonly { x0: number; z0: number; x1: number; z1: number }[];
+  /** 降りられない 所（がしゃどくろ・アスレチック） */
+  noLandAt?: (x: number, y: number, z: number) => boolean;
+  /** 壁と 同じに 通れない 体（がしゃどくろ） */
+  solidBody?: (x: number, y: number, z: number) => boolean;
+  /** 乗った（たこを おろす） */
+  onMomenMount?: (who: 1 | 2, seat: 'front' | 'back') => void;
+  /** のこり 1 分（持ち主。1 回の 飛行で 1 回） */
+  onMomenNotice?: (who: 1 | 2) => void;
+  /** 飛んで いる 1 ステップ（持ち主。実績） */
+  onMomenRideStep?: (who: 1 | 2) => void;
+  /** 降りる 所が ない（首を ふる） */
+  onMomenRefuse?: (who: 1 | 2) => void;
+}
+
+export interface YokaiManagerOptions extends MomenPorts, MomenRidePorts {
   world: VoxelWorld;
   time: TimeOfDay;
   /** 足もとの中央 */

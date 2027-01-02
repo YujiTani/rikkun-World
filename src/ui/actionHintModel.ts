@@ -1,5 +1,6 @@
 import type { ItemId } from '../contracts';
 import type { LeftClickKind, RightClickPreview } from '../dig/rightClick';
+import type { MomenRideHintView } from './momenRideHint';
 
 /** ヒント 1 つ: どのボタンで・どの絵で・どの 1 語か */
 export interface ActionHintItem {
@@ -9,7 +10,7 @@ export interface ActionHintItem {
    * HOUSE-1A: 'talk' = ふきだし（建築士さんに はなす）
    * MINE-1C: 'chest' = 宝箱（あける）
    */
-  icon: ItemId | 'heart' | 'full' | 'carry' | 'chicken' | 'talk' | 'chest';
+  icon: ItemId | 'heart' | 'full' | 'carry' | 'chicken' | 'talk' | 'chest' | 'momen_ride' | 'momen_sleepy';
   /** ひらがなの 1 語 */
   word: string;
   /** MINE-1F: 絵の よこに おやぶんの バッジを 出す（まだ あけて いない やかたの 宝箱。「妖怪が 出る」と 分かる） */
@@ -44,6 +45,8 @@ export interface ActionHintCtx {
   throwSpot?: { ok: boolean; toss: boolean } | null;
   /** MOMEN-1: たこを あげる 手がかりを 出す */
   momenKite?: boolean;
+  /** MOMEN-1: 友だちが 固定して 待って いる 間の「乗る」手がかり */
+  momenRide?: MomenRideHintView | null;
 }
 
 /**
@@ -218,5 +221,9 @@ export function actionHintLines(right: RightClickPreview | null, left: LeftClick
   else if (left === 'hit') out.left = { icon: c.held && c.heldIsBlade ? c.held : 'bokuto', word: 'たたく' };
   else if (left === 'harvest') out.left = { icon: 'tomato', word: 'とる' };
   else if (left === 'shoot') out.left = { icon: 'yumi', word: 'うつ' };
+  if (c.momenRide && !c.carrying) {
+    const ride = c.momenRide.icon === 'ride';
+    out.right = { icon: ride ? 'momen_ride' : 'momen_sleepy', word: ride ? 'のる' : 'ねむい', ...(c.momenRide.strong ? {} : { disabled: true }) };
+  }
   return out;
 }

@@ -25,6 +25,8 @@ import { KIND_TRAITS } from '../traits';
 import { syncTransform } from './body';
 import { YokaiHitQuery } from './hitQuery';
 import { YokaiMomenFriends, type MomenBondInfo, type MomenMark, type MomenSave } from './momenFriend';
+import { YokaiMomenRides, type RideHintState, type RideInfo, type RideMount, type RideSit } from './momenRide';
+import type { RideInput } from './rideControls';
 import { YokaiChaser } from './chase';
 import { AI_CONST, createYokaiConfig, type YokaiConfig } from './config';
 import { YokaiContact } from './contact';
@@ -106,6 +108,7 @@ export class YokaiManager implements YokaiWorld {
 
   private readonly hits: YokaiHitQuery;
   private readonly momen: YokaiMomenFriends;
+  private readonly rides: YokaiMomenRides;
 
   /** 妖怪の列（係どうしで共有する入れ物 `f` の中身。テストも この名前で のぞく） */
   private get ents(): Ent[] {
@@ -174,6 +177,7 @@ export class YokaiManager implements YokaiWorld {
     const grabRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x93a2b); // MOMEN-1: まきつきの くじ
     const driftRng: Rng = createRng((opts.seed ?? 20240612) ^ 0x2b91f7);
     const momen = (this.momen = new YokaiMomenFriends({ world, time, f, config: this.config, opts, spawn: (x, y, z) => this.byId(this.spawner.spawnByHand('ittan_momen', x, y, z, {}))! }));
+    this.rides = new YokaiMomenRides({ world, time, f, config: this.config, opts, friends: momen });
     this.soarer = new YokaiSoarer({ momen, world, time, rng: driftRng, config: this.config, f, combat: target, events, opts, reeler, chaser: this.chaser, leave: (e) => this.spawner.startLeave(e, 'forget'), grabRng, grabber });
     const placement = (this.placement = new YokaiPlacement({ world, f, events, opts, titleRng, marks: presenter }));
     this.spawner = new YokaiSpawner({
@@ -390,6 +394,7 @@ export class YokaiManager implements YokaiWorld {
   }
 
   restoreMomen(data: unknown): void {
+    this.rides.clear();
     this.momen.restore(data);
   }
 
@@ -397,6 +402,20 @@ export class YokaiManager implements YokaiWorld {
   momenMark(): MomenMark | null {
     return this.momen.mark();
   }
+
+  // ---------------------------------------------------------------- MOMEN-1 PR 3: 乗る・飛ぶ（momenRide.ts）
+
+  momenRideTarget(origin: Vec3, dir: Vec3, who: 1 | 2): number | null { return this.rides.target(origin, dir, who); }
+  momenMount(who: 1 | 2, origin: Vec3, dir: Vec3): RideMount { return this.rides.mount(who, origin, dir); }
+  momenRideInput(who: 1 | 2, input: RideInput): void { this.rides.input(who, input); }
+  momenRide(who: 1 | 2): RideInfo | null { return this.rides.info(who); }
+  momenGauge(who: 1 | 2): number { return this.rides.gauge(who); }
+  setMomenGauge(who: 1 | 2, n: number): void { this.rides.setGauge(who, n); }
+  momenRideHintState(who: 1 | 2, origin: Vec3, dir: Vec3): RideHintState { return this.rides.hintState(who, origin, dir); }
+  momenSit(who: 1 | 2, out: RideSit): boolean { return this.rides.sit(who, out); }
+  momenSaveSpot(who: 1 | 2): Vec3 | null { return this.rides.saveSpot(who); }
+  /** 操作の絵用: 持ち主の 何回目の 乗りか・乗ってからの ステップ */
+  momenFlight(who: 1 | 2): { rides: number; steps: number } { return this.rides.flight(who); }
 
   // ---------------------------------------------------------------- テストの窓口用
 
@@ -417,6 +436,7 @@ export class YokaiManager implements YokaiWorld {
   /** 妖怪と火の玉をすぐ全部消す（イベントは出さない） */
   clear(): void {
     this.placement.clearAnnounce();
+    this.rides.clear();
     for (const e of this.ents) this.disposeEnt(e);
     this.f.ents = [];
     this.grabber.clear();
@@ -467,6 +487,7 @@ export class YokaiManager implements YokaiWorld {
     this.spawner.spawnTick();
     this.spawner.leaveTick();
     this.spawner.farTick();
+    this.rides.tick(); // MOMEN-1: 乗せて いる 友だちは 先に 動かす（2P が やめたら 友だちが 消える 前に 降ろす）
     this.momen.tick();
     this.grabber.tick();
 

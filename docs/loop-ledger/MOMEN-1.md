@@ -48,3 +48,19 @@
 | 1 | dev | code-reviewer | 【重大】PR2 27033efb: 友だちを `yokai.list()` で当たりを取る所で除いていない。`tools/blade/BladeSystem.ts` の突きは 1 体だけなので前で待つ友だちが吸って敵に当たらない。けさ・`legend/WaveSystem.ts`・`LegendSystem.ts`（雷・ドーム）・`gnomeSweep.ts` も友だちに当たりの演出と摩耗。`PlayerController.nearYokai` は踏み込みが友だちで止まる | `friend` の印を一部の場所だけで見た | 除き忘れ | 直した（各所で friend を飛ばす。突き・けさ・切り上げの後ろの敵のユニット 3 件） |
 | 1 | dev | code-reviewer | 【軽微】PR2: 毎ステップの new（`game/step.ts` の momenHud1 の引数と closure、`momenHud.ts` の 2P、`presenter.infoOf` の spread）と `momenMarks.ts` の毎回の offsetWidth | 使い回していない | | 直した |
 | 2 | dev | code-reviewer | 【軽微】PR2 再確認（49f92c8a・ecef978a）: 重大（友だちに当たる）は塞がった。毎ステップの new の軽微も直った。ハートは毎フレームの new なし・2P にも出る。新しい指摘なし | | | 直した |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: `momenRideParts.test.ts` の 'oak_leaves' は無いブロック id（葉は 'leaves'）。正しい実装が落ちる／葉を確かめていない | id の書きまちがい | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC38「ぜんぶ妖怪の近くなら一番遠い所」は (95.5,48.5) が 10 以上離れていて逃げ道の分岐を通らない。マネージャが threats・noLandAt を渡すことも未確認（降下中の妖怪の確認が空振り。前から居る妖怪の対照がない） | 数の確かめ不足・対照なし | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: 落下ダメージ 0（AC37・41・88・89）と AC36（ダメージ 4・降ろされない・押されない）がどこにもない。ユニットの combat は代役、E2E は体力を見ない | 本物の PlayerCombat を使っていない | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC33 の葉・滝・世界のはし・地下の入口、AC48 の「30 ステップに 1 回まで」がない（地下の判定の口が約束にない） | 基準の抜け | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC89 うしろの人がやられた、2P が前（操縦）、後ろの人の友だちのゲージが減らない（PO 判断。約束は「決めていない」のまま）、時間切れで 2 人とも降りる、がない | 2 人の場面の抜け | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【軽微】PR3 テスト: 乗っている間ハートを出さない、AC93 の 1 人 3 サイズ、AC92 の 2P の＋、カメラ 7 のつなぎ込み（AC44）、AC35 の E2E（primary でブロックが変わらないことを見ていない）、AC87 の E2E（布の向きを前と比べていない）、AC77 の回数の上限がゆるい | | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 6 | dev | code-reviewer | 【軽微】PR3 テスト再確認（334501ef）: 重大 5 件は塞がった（ユニット 4 ファイル 95 件すべて赤）。残り: 昼の一反木綿を妖怪の距離に数えない確認がない | | | 直した（残りも 足した: momenRideLand.test「昼の一反木綿は数えない」。外すと赤を確認 2027-01-02） |
+| 1 | dev | code-reviewer | 【重大】PR3 b53f9d64: 1P が乗っている間、2P が落とし物をひろえない（`combat/PlayerCombat.ts:500` の `drops.update(!isDead && !riding)` は `DropField` で 2P の分も止める） | ひろえるかが 2 人で 1 つの引数 | 2P の抜け | 直した（`DropField.update` を 本人と 2P の 2 つの 引数に。乗って いる 人だけ ひろえない。combat/ridingPickup.test 赤→緑 2027-01-02） |
+| 1 | dev | code-reviewer | 【軽微】PR3: `grabAllowed`（`game/wire/grab.ts:128`）が乗っている人を除かない。乗る前に始まった急降下のまきつきがつかめる | 乗っている状態の除き忘れ | | 直した（`grabAllowedFor` が 乗って いる 人を 除く。grabRiding.test 赤→緑 2027-01-02） |
+| 1 | dev | code-reviewer | 【軽微】PR3: 飛んだ距離が「あるいた」実績に入る（`AchievementSystem.sampleBody`） | 乗っている状態の除き忘れ | | 直した（乗って いる 間と 降りる ぴょん は あるいた・ジャンプに 数えない。ridingWalk.test 赤→緑 2027-01-02） |
+| 1 | dev | code-reviewer | 【軽微】PR3: §4.6「乗っている間はにわとりはワープしてこない」の対応がない（`src/animals` に変更なし。実機未確認） | 仕様の表の抜け | | 直した（乗って いる 人の にわとりは ワープせず その場で 待つ。ついてくる 時間も へらさない。animals/riding.test 赤→緑 2027-01-02） |
+| 1 | dev | code-reviewer | 【軽微】PR3: 毎ステップの new（`momenFlight`・`momenFlyHint`・`momenRideHint`・`aimed` の closure・`rider.preload`/`show` の URL 文字列） | 使い回していない | | 直した（入れ物と 文字列を 使い回す 2027-01-02） |
+| 1 | dev | developer | 【軽微】PR3: 降りる とき、後ろの 木の 葉で カメラが 体の 1.1 ブロックまで 寄り、画面が いっぱいに なる（撮り直しで 見つけた） | 葉の 手前へ 寄せる だけで、乗り降りの 見せ方を 見て いない | | 直した（乗り降りの 間は 3.5 より 近づけず、上から 見る。camera/liftView.test 2027-01-02） |
+| 1 | dev | developer | 【軽微】PR3: すわる 絵（`boy/sit_*.png`）で `char/charFiles.test.ts` が 赤（前の 確認は src/char を 回して いなかった） | 確認の はんいの 抜け | | 直した（うごきの 絵で ない ので 数えない 2027-01-02） |
+| 2 | dev | code-reviewer | 【軽微】PR3 再確認（12353b09）: 重大 1 件と軽微 4 件は直った（35 ファイル 327 件・check:ratchet 緑）。残り: `keepDistance` はコメントが「乗り降りの間だけ」だが、`step.ts` では乗っている間ずっと効く（どちらかに合わせる） | コメントと実装のずれ | 表記 | 未対応 |
+| 2 | dev | owner(yuzu) | 【軽微】PR3: 乗ろうとすると 一反木綿が くるっと 後ろを 向くのが 違和感（向きは プレイヤーが 自分で 合わせる） | 見本の 動きを そのまま 入れた | | 直した（乗る時は 向きを 変えない。移動の 入力が 入ってから カメラの 向きへ。momenRideTurn.test 赤→緑 2027-01-03） |

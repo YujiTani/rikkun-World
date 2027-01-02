@@ -47,7 +47,7 @@ function artOf(d: AchievementDef): ItemId | 'droplet' | 'heart' | 'chicken' | nu
   if (s === 'wearAll') return 'kabuto';
   if (s === 'arrowShot' || s === 'arrowHit') return 'ya';
   if (s === 'bagBack') return 'cloth';
-  if (s === 'momenFriend') return 'kite';
+  if (s === 'momenFriend' || s === 'momenRide') return 'kite';
   return null;
 }
 
