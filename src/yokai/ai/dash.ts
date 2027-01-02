@@ -51,7 +51,9 @@ function endOf(kind: YokaiKind, s: Strike, k: number, hit: boolean): number {
 /** 朝に 帰る 時刻の 計算に 使う いちばん 長い 攻撃（ステップ） */
 export function longestAttackSteps(kind: YokaiKind): number | null {
   const s = dashOf(kind);
-  return s ? endOf(kind, s, s.countMax, false) : null;
+  if (s) return endOf(kind, s, s.countMax, false);
+  const { strikes } = YOKAI_DEFS[kind];
+  return strikes ? Math.max(...Object.values(strikes).map((x) => x.totalSteps)) : null;
 }
 
 /** ダッシュの 回数の くじ（rng は 出現の 乱数と 別の 列） */

@@ -13,6 +13,7 @@ import { lineOfSight, rayObb, yawToward, type OBox } from './geometry';
 import type { IceWalls } from './iceWall';
 import { ICE_WALL_TUNING as W } from './iceWallTuning';
 import type { YokaiManagerOptions } from './managerTypes';
+import { mindRng } from './mind';
 import { YUKI_TUNING as Y } from './yukiTuning';
 
 export type YokaiMoveName = 'staff' | 'snowball' | 'wall' | 'breath' | 'icicle' | 'freeze';
@@ -208,11 +209,12 @@ export class YokaiMoves {
     return yokaiMoveAttack(e.kind, move, e.m, e.title, this.d.opts.strength);
   }
 
-  /** 攻撃が 終わった ときの「次の 攻撃まで」（ステップ）。わざの 表が ない 妖怪は null */
+  /** 攻撃が 終わった ときの「次の 攻撃まで」（ステップ）。cooldownSteps を 書いて いない 妖怪は null */
   coolAfter(e: Ent): number | null {
     const c = e.widow ? Y.widowCool : YOKAI_DEFS[e.kind].cooldownSteps;
-    if (!YOKAI_DEFS[e.kind].moves || !c) return null;
-    return c.min + Math.floor(this.state(e).rng() * (c.max - c.min + 1));
+    const rng = YOKAI_DEFS[e.kind].moves ? this.state(e).rng : mindRng(e);
+    if (!c || !rng) return null;
+    return c.min + Math.floor(rng() * (c.max - c.min + 1));
   }
 
   /** 動けない 間（攻撃・よろけ・ひるみ）: ねらいの 数えを やめ、その間の ダメージは きっかけに しない */

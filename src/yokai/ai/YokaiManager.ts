@@ -42,6 +42,7 @@ import { YokaiHurt } from './hurt';
 import { YokaiIceMoves, type IcicleShadow } from './iceMoves';
 import { IceWalls } from './iceWall';
 import { YokaiPairs } from './pairs';
+import type { YokaiMind } from './mind';
 import { YokaiMoves, type MoveInfo, type YokaiMoveName } from './moves';
 import type { AnnounceInfo, FireballView, HookYokaiEvent, PlayerLike, SpawnOptions, YokaiManagerOptions } from './managerTypes';
 import { YokaiMover } from './mover';
@@ -111,6 +112,9 @@ export class YokaiManager implements YokaiWorld {
   private get ents(): Ent[] {
     return this.f.ents;
   }
+
+  /** 心（性格・行動・わざ）の 窓口（#529。テスト・動画の 指定も ここ） */
+  get mind(): YokaiMind { return this.chaser.mind; }
 
   constructor(options: YokaiManagerOptions) {
     this.opts = options;

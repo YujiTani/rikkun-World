@@ -72,11 +72,20 @@ export const STRENGTH_MUL: Record<StrengthLevel, { hp: number; attack: number }>
   hard: { hp: 1.5, attack: 1.25 },
 };
 
+/** 攻撃力の 上限（妖怪ごとの attackCap、なければ ATTACK_CAP） */
+function attackCapOf(kind: YokaiKind, title: YokaiTitle): number {
+  const cap = YOKAI_DEFS[kind].attackCap;
+  return cap ? cap[title === 'nushi' ? 'nushi' : 'normal'] : ATTACK_CAP;
+}
+
+/** わざの 表（strikes）の 攻撃力: 妖怪の 攻撃力（場所・つよさ・二つ名 込み）× わざの 倍率。上限は 同じ */
+export function strikeAttack(kind: YokaiKind, title: YokaiTitle, attack: number, mul: number): number {
+  return Math.max(1, Math.min(attackCapOf(kind, title), ceilEps(attack * mul)));
+}
+
 /** 攻撃力の式は ここの 1 か所だけ: 元の 攻撃力に 場所・つよさ・二つ名を かけて、上限（妖怪ごとの attackCap、なければ ATTACK_CAP）で 止める */
 function attackFrom(kind: YokaiKind, base: number, m: number, title: YokaiTitle, level: StrengthLevel): number {
-  const def = YOKAI_DEFS[kind];
-  const cap = def.attackCap ? def.attackCap[title === 'nushi' ? 'nushi' : 'normal'] : ATTACK_CAP;
-  return Math.max(1, Math.min(cap, ceilEps(base * (1 + (m - 1) * ATTACK_M_RATE) * STRENGTH_MUL[level].attack) + TITLE_RULES[title].attackAdd));
+  return Math.max(1, Math.min(attackCapOf(kind, title), ceilEps(base * (1 + (m - 1) * ATTACK_M_RATE) * STRENGTH_MUL[level].attack) + TITLE_RULES[title].attackAdd));
 }
 
 /** わざの 攻撃力（上限 込み。わざの 表が ない 妖怪は ふつうの 攻撃力） */

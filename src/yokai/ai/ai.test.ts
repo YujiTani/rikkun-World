@@ -314,7 +314,10 @@ describe('AI（距離だけで動く）', () => {
   it('からかさ: ふみつけが当たると 1 のダメージ。ぬりかべは 90 ステップ目に 2', () => {
     const k = setup();
     k.player.position = { x: 2.5, y: 9, z: 6.5 };
-    k.m.spawn('karakasa', 4.5, 9, 6.5, { yawDeg: 270 });
+    const kid = k.m.spawn('karakasa', 4.5, 9, 6.5, { yawDeg: 270 });
+    // #529: 性格と わざは くじ なので、ふみつけを すぐ する 子に 決める
+    k.m.mind.forceTemper(kid, 'bold');
+    k.m.mind.forceStrike(kid, 'stomp');
     let start = -1;
     let hit = -1;
     for (let i = 1; i <= 100; i++) {

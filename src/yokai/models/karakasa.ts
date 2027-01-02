@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { DEG, YokaiBase, boxGeo, makeBlinkRows, makePixelTexture } from '../common';
 import type { HitBox, YokaiPoseInput } from '../common';
+import { KARAKASA_STRIKES } from '../../content/yokai/karakasa';
+import type { YokaiStrikeDef } from '../../content/yokai/mindTypes';
+import type { MindPosed, MindView } from '../ai/mind';
+import type { StrikePosed } from '../ai/strikes';
 import { YOKAI_STATS } from '../stats';
+import { STRIKE_POSES, mindPose, newKarakasaPose, resetPose, type KarakasaPose, type StrikeTimes } from './karakasaPose';
+import { squash } from './poseKit';
 
 const FACE = [
   '................',
@@ -122,12 +128,18 @@ export function courseState(moveT: number): CourseState {
   };
 }
 
-/** からかさおばけ（跳ねて ふみつける かさ）。設計書 4 章 */
-export class Karakasa extends YokaiBase {
+/** かさ回しの 地面の 輪の はば（ブロック） */
+const RING_WIDTH = 0.14;
+/** 心の 動きが 急に おわった とき、体が 下りる 速さ（ブロック/秒） */
+const DROP_SPEED = 7;
+
+/** からかさおばけ（跳ねて ふみつける かさ）。設計書 4 章。わざ・しぐさの 動きは karakasaPose.ts */
+export class Karakasa extends YokaiBase implements StrikePosed, MindPosed {
   readonly id = 'karakasa';
   readonly displayName = 'からかさおばけ';
-  readonly attackSeconds = ST.attackSeconds;
-  readonly hitAt = ST.hitSeconds;
+  /** 今の わざの 長さ（setStrike が かえる。はじめは ふみつけ） */
+  attackSeconds = ST.attackSeconds;
+  hitAt = ST.hitSeconds;
   readonly moveSpeed = ST.speed;
   /** 1 回の跳ねで進む距離（ブロック） */
   readonly hopDistance = HOP_DISTANCE;
@@ -136,6 +148,10 @@ export class Karakasa extends YokaiBase {
   courseNow: CourseState = { forward: 0, rise: 0, squash: 0, scale: 1, stage: 'hop' };
 
   private readonly body = this.group(this.rig);
+  /** かさ（布と ふち）と 顔。開く・閉じる・下げる */
+  private readonly canopy = this.group(this.body, [0, 0.84, 0]);
+  private readonly brim = this.group(this.canopy);
+  private readonly face: THREE.Mesh;
   private readonly tongue = this.group(this.body, [0, 0.92, -0.56]);
   private readonly legs = this.group(this.body, [0, 0.5, 0]);
   /** 着地の目印（黒い丸影）。世界側に置く（体と一緒に動かない） */
@@ -143,17 +159,26 @@ export class Karakasa extends YokaiBase {
   /** ふみつけの着地点（0.2 秒の時点のプレイヤーの足もと、root から見た位置） */
   readonly landing = new THREE.Vector3();
   private landingLatched = false;
+  /** 大ジャンプの 落ちる 所の 丸い 影・かさ回しの 届く 輪（大きさは わざの 表の 半径） */
+  private readonly disc: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private readonly ring: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  private strike: keyof typeof STRIKE_POSES = 'stomp';
+  private readonly times: StrikeTimes = { cue: 0, hit: 0, total: 0 };
+  private mind: MindView | null = null;
+  private readonly now: KarakasaPose = newKarakasaPose();
+  private lastY = 0;
 
   constructor() {
     super();
     const b = this.body;
     const brown = 0x8b4a2b;
     const red = 0xe0503a;
-    this.addBox(b, 1.1, 0.5, 1.1, [0, 1.1, 0], this.mat(red), red);
-    this.addBox(b, 0.3, 0.1, 0.3, [0, 1.55, 0], this.mat(brown), brown);
-    this.addBox(b, 0.7, 0.15, 0.7, [0, 1.425, 0], this.mat(red), red);
-    this.addBox(b, 1.5, 0.08, 1.5, [0, 0.84, 0], this.mat(0xf2c14e), 0xf2c14e);
-    this.addFace(b, 0.5, [0, 1.1, -0.56], makePixelTexture(FACE), makePixelTexture(FACE_CLOSED));
+    const c = this.canopy;
+    this.addBox(c, 1.1, 0.5, 1.1, [0, 0.26, 0], this.mat(red), red);
+    this.addBox(c, 0.3, 0.1, 0.3, [0, 0.71, 0], this.mat(brown), brown);
+    this.addBox(c, 0.7, 0.15, 0.7, [0, 0.585, 0], this.mat(red), red);
+    this.addBox(this.brim, 1.5, 0.08, 1.5, [0, 0, 0], this.mat(0xf2c14e), 0xf2c14e);
+    this.face = this.addFace(c, 0.5, [0, 0.26, -0.56], makePixelTexture(FACE), makePixelTexture(FACE_CLOSED));
     this.addBox(b, 0.12, 0.3, 0.12, [0, 0.65, 0], this.mat(0xa0703c), 0xa0703c);
     this.addBox(this.legs, 0.16, 0.4, 0.16, [0, -0.2, 0], this.mat(0xf2c9a0), 0xf2c9a0);
     this.addBox(this.legs, 0.3, 0.1, 0.4, [0, -0.45, -0.03], this.mat(0x6b4226), 0x6b4226);
@@ -165,11 +190,68 @@ export class Karakasa extends YokaiBase {
     );
     this.marker.visible = false;
     this.root.add(this.marker);
+    const flat = (geo: THREE.BufferGeometry, color: number): THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> => {
+      const m = new THREE.Mesh(geo.rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.4, depthWrite: false }));
+      m.visible = false;
+      this.root.add(m);
+      return m;
+    };
+    this.disc = flat(new THREE.CircleGeometry(KARAKASA_STRIKES.bigJump.shape.radius, 32), 0x000000);
+    this.ring = flat(new THREE.RingGeometry(KARAKASA_STRIKES.spin.shape.radius - RING_WIDTH, KARAKASA_STRIKES.spin.shape.radius, 40), 0xffe9a8);
+    this.ring.position.y = 0.03;
     this.finish();
   }
 
   protected onAttackStart(): void {
     this.landingLatched = false;
+  }
+
+  setStrike(name: string, def: YokaiStrikeDef): void {
+    if (!(name in STRIKE_POSES)) throw new Error(`Karakasa: 知らない わざ ${name}`);
+    this.strike = name as keyof typeof STRIKE_POSES;
+    this.times.cue = def.cueSteps / 60;
+    this.times.hit = this.hitAt = def.hitStep / 60;
+    this.times.total = this.attackSeconds = def.totalSteps / 60;
+  }
+
+  setLanding(at: { x: number; y: number; z: number } | null): void {
+    this.disc.visible = at !== null;
+    if (at) this.disc.position.set(at.x, at.y, at.z);
+  }
+
+  setMind(view: MindView): void {
+    this.mind = view;
+  }
+
+  override dispose(): void {
+    super.dispose();
+    for (const m of [this.disc, this.ring]) {
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+  }
+
+  /** 動きの 数を 形へ うつす */
+  private apply(o: KarakasaPose): void {
+    const b = this.body;
+    squash(b, o.squash);
+    b.position.set(o.x, o.y, 0);
+    b.rotation.set(-o.pitch, o.yaw, -o.roll);
+    // 閉じると 細く 長く、開くと ひらたく 広い
+    const tall = 1 + (1 - o.open) * 0.45;
+    this.canopy.scale.set(o.open, tall, o.open);
+    this.canopy.position.y = 0.84 - 0.2 * o.hood;
+    this.brim.position.y = -0.1 * o.hood;
+    this.brim.scale.y = 1 + 1.6 * o.hood;
+    this.face.visible = !o.faceless;
+    this.legs.scale.y = 1 - 0.45 * o.tuck;
+    this.legs.rotation.x = -30 * DEG * o.tuck;
+    this.tongue.visible = o.tongue > 0.05;
+    this.tongue.position.z = -0.56 * o.open;
+    this.tongue.position.y = 0.92 - 0.2 * o.hood;
+    this.tongue.scale.z = Math.max(0.05, o.tongue);
+    this.ring.visible = o.ring > 0.01;
+    this.ring.material.opacity = 0.75 * o.ring;
   }
 
   protected override headGroup(): THREE.Object3D {
@@ -193,12 +275,30 @@ export class Karakasa extends YokaiBase {
     this.legs.rotation.x = 0;
     this.marker.visible = false;
     this.tongue.rotation.x = 10 * DEG * Math.sin((tau * p.time) / 1);
-    this.tongue.scale.z = 1;
+    const o = this.now;
+    resetPose(o);
+    this.apply(o);
 
     if (p.attackT >= 0) {
-      this.poseStomp(p.attackT);
+      this.lastY = 0;
+      const strike = STRIKE_POSES[this.strike];
+      if (!strike) {
+        this.poseStomp(p.attackT);
+        return;
+      }
+      strike(p.attackT, this.times, o);
+      this.apply(o);
       return;
     }
+    if (p.dieP < 0 && this.mind && this.mind.live > 0) {
+      this.mind.live--;
+      mindPose(this.mind, o);
+      // 跳んで いる とちゅうで 止まっても、ぱっと 消えずに 下りる
+      this.lastY = o.y = Math.max(o.y, this.lastY - DROP_SPEED / 60);
+      this.apply(o);
+      return;
+    }
+    this.lastY = 0;
     if (p.moving) {
       if (this.course) {
         const c = courseState(p.moveT);
