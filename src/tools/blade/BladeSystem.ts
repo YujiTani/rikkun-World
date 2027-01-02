@@ -312,7 +312,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       let best: YokaiInfo | null = null;
       let bestD = Infinity;
       for (const y of list) {
-        if (y.state === 'dying' || y.state === 'leaving' || shielded.has(y.id)) continue;
+        if (y.friend || y.state === 'dying' || y.state === 'leaving' || shielded.has(y.id)) continue;
         // WEAPON-4 §4.2: ＋マークの 線で 当てる近道は なくす（当たり判定の 箱が 絵の 半径より 広く R を こえて とどくため）。カプセルだけ
         const d = capsuleDist(bodyStart, aimDir, reach, S.bladeShape.thrust.radius, y);
         if (d < 0) continue;
@@ -330,7 +330,7 @@ export function createBladeSystem(deps: BladeDeps): BladeSystem {
       return count;
     }
     for (const y of list) {
-      if (y.state === 'dying' || y.state === 'leaving') continue;
+      if (y.friend || y.state === 'dying' || y.state === 'leaving') continue;
       if (hitSet.has(y.id) || shielded.has(y.id)) continue;
       if (!inFan(t, ctx, fx, fz, y)) continue;
       const { h } = boxOf(y);

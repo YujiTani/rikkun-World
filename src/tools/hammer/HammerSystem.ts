@@ -280,7 +280,7 @@ export function createHammerSystem(d: HammerDeps): HammerSystem {
       }
     }
     for (const y of yw.list() as readonly YokaiInfo[]) {
-      if (y.state === 'dying' || y.state === 'leaving' || hitSet.has(y.id)) continue;
+      if (y.friend || y.state === 'dying' || y.state === 'leaving' || hitSet.has(y.id)) continue;
       if (curDive) {
         const r = boxOf(y).r;
         if (Math.hypot(y.position.x - p.x, y.position.z - p.z) > T.diveRadius + r) continue;

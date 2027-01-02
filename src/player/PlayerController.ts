@@ -228,7 +228,7 @@ export class PlayerController {
   /** (nx, nz) が 高さの かさなる 妖怪の 手前の きょりより 近く、しかも 今より 近づくか */
   private nearYokai(list: ReadonlyArray<YokaiInfo>, ox: number, oz: number, nx: number, y: number, nz: number): boolean {
     for (const e of list) {
-      if (e.state === 'dying' || e.state === 'leaving') continue;
+      if (e.friend || e.state === 'dying' || e.state === 'leaving') continue;
       const ai = KIND_AI[e.kind];
       if (e.position.y + ai.height * e.scale <= y || e.position.y >= y + BODY_HEIGHT) continue;
       const lim = ai.radius * e.scale + BODY_HALF + 0.1;

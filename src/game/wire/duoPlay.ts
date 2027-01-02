@@ -2,6 +2,7 @@ import { lookDirection } from '../../dig/raycast';
 // main.ts の 流れ 9 の つづき: 2P の あそび（COOP-1 作業 3a。docs/design/COOP-1.md §2.5・§2.6・§9.5）。
 // 2P の ほる・おく・こうげき・ハート・たおれて もどる・けいけんち。歩く・カメラ・えらびは wire/duo.ts。
 // 2P が 参加する たびに 一式を 作り、やめる たびに 片づける（倒れたまま やめても 次は 元気）。
+import { createP2MomenHud } from './momenHud';
 import { chillMulOf, createKnockdownWatch, noKnockdownOf, noMoveInputFor } from '../../combat/knockStop';
 import { withTownTalk } from './townTalkPort';
 import { createTenshiWire, type TenshiWire } from './tenshiWire';
@@ -63,6 +64,7 @@ import { kiteInfo, seatInfo } from '../../duo/p2Gadgets';
 import { DUO_TUNING } from '../../duo/tuning';
 import { bowActive } from '../../camera/weaponPose';
 import { wireBowAutoAim } from './bowAim';
+import { createP2Grab, type GrabWire } from './grab';
 import { shoulderAimDeg } from '../../duo/shoulderAim';
 import type { DuoPlayHook, DuoVec3 } from '../../duo/types';
 import type { ThunderHook } from '../../fx/thunderFx';
@@ -157,6 +159,8 @@ interface Live {
   animals: DuoAnimals;
   /** COOP-1 5e: 2P の いす・おふろ・たこ・わらじ・ふとんの 待ちを 起こす 入力 */
   gadgets: DuoGadgets;
+  /** MOMEN-1: 2P の まきつき落とし */
+  grab: GrabWire;
 }
 
 /** 2P の パリィの 火花を 出す 刀の まん中（毎回 同じ 入れものに 書く） */
@@ -307,7 +311,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       detachSeat: deps.detachSeat2,
       scene: game.scene,
       tick: () => game.tick,
-      summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg) ?? false,
+      summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg, 2) ?? false,
       ctl,
       actions: c.actions,
       combat,
@@ -385,7 +389,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       inventory: p2.inventory,
       body: () => ctl.state,
       actions: c.actions,
-      active: () => !life.down && c.lock.playInputEnabled() && !combat.flinching() && animals.carrying(2) === null, // だっこ中は 何も しない（LIVE-1 §2.8）
+      active: () => !life.down && c.lock.playInputEnabled() && !combat.flinching() && !grab.held() && animals.carrying(2) === null, // だっこ中は 何も しない（LIVE-1 §2.8）
       sound: fxSound,
       fx: new HammerSlamFx(game.scene),
       reduced: () => deps.reducedMotionMq?.matches ?? false,
@@ -404,7 +408,10 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       targetable: () => c.joined() && !life.down && c.padPresent(),
       life,
       armor: p2.armor,
+      combat,
+      viewYawDeg: () => ctl.state.yawDeg,
     });
+    const grab = createP2Grab({ shared, actions: c.actions, body: ctl, invOpen: c.invOpen, down: () => life.down, animals, gadgets });
     const wear = createP2Wear({
       inventory: p2.inventory,
       armor: p2.armor,
@@ -451,7 +458,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       },
       lowerKite: () => gadgets.kite.onHeld(null),
     });
-    return { knockWatch, combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets };
+    return { knockWatch, combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets, grab };
   }
 
   /** 2P の 足音。1P の step.ts と 同じ 決まり: 遊び画面が 開いて いない・やられて いない・ひるんで いない ときだけ 歩く */
@@ -471,6 +478,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     const l = live;
     if (!l) return;
     const tick = game.tick + 1;
+    l.grab.input();
     if (l.life.down) l.parry.cancel(tick); // 倒れた: 取り消し（入力が 通らない ので update も 自分で 取り消す）
     const pin = l.dig.parryInput(tick);
     if (pin.run && pin.active && isBladeItem(pin.item)) c.preloadParry();
@@ -485,7 +493,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul * chillMulOf(l.combat); // 風神剣・はやてわらじの 速さも
     m.jumpLocked = p2JumpLocked(pm.jumpLocked, lm.jumpLocked, hm.jumpLocked, wm.jumpLocked) || bm.jumpLocked;
     m.noRun = lm.noRun || hm.noRun; m.hoverY = lm.hoverY ?? hm.hoverY; m.stopNow = hm.stopNow;
-    m.noMoveInput = noMoveInputFor(2, l.combat); // NOPPERA-1: ふっとび〜起き上がり
+    m.noMoveInput = noMoveInputFor(2, l.combat) || l.grab.held(); // NOPPERA-1: ふっとび〜起き上がり
     m.faceDeg = pm.jumpLocked || hm.jumpLocked ? c.ctl2().state.yawDeg : (lm.faceDeg ?? null); // パリィの あいだは 今 向いている 方を向く。わざの あいだは わざの 向き
     applyTenshiMotion(m, p2.inventory.held()?.item ?? null); // LEGEND-4: 2P の 天使の弓（のこりは 2P の 体に 1 つ）
   }
@@ -497,6 +505,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   // COOP-1 5e: ふとんの 「2 人」の 数（参加していて 倒れておらず 2P は パッドが ある 人。1 人の ときは 1）と、2P の 待ちを 起こす 入力
   shared.sleepReady = () => (live ? (combat1.dead() ? 0 : 1) + (!live.life.down && c.padPresent() ? 1 : 0) : 1);
   shared.p2SleepWake = () => live?.gadgets.wakeStep();
+  shared.kiteOf[2] = () => live?.gadgets.kite.position() ?? null; // MOMEN-1
 
   /** 2P の パリィの 後始末と 見た目（体の 止め・音・火花・青白い 光）。ctl2.update の あとに 呼ぶ */
   function stepParry(l: Live): void {
@@ -515,6 +524,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     open: { inventory: false, coopMenu: false, book: false }, right: null, left: null,
     ctx: { held: null, heldIsPickaxe: false, heldIsBlade: false }, padIndex: null, lastInput: 'gamepad',
   };
+  const momenHud2 = createP2MomenHud(shared, deps.time, c.ctl2, ui); // MOMEN-1
   const aimStep: DuoAimStep2 = { hint: null, crossVisible: false, blade: null, stance: null, bowStage: 0, dt: 0 };
   /** 2P の 半分の ヒント・＋・構え・弓の 丸（1P の step.ts と 同じ 部品の 同じ 答え）。もちもの画面・倒れた・本の あいだは `playInputEnabled` が false で 出ない */
   function stepAim(l: Live, dt: number): void {
@@ -525,6 +535,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     hintIn.playing = playing;
     hintIn.keyboard = deps.gamepadApi.router.keyboardOwner();
     hintIn.down = l.life.down;
+    hintIn.ctx.momenKite = momenHud2(tool.item ?? null, l.gadgets.kite.up(), playing && !l.life.down);
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();
     const bs = l.blade.state();
@@ -541,6 +552,8 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   function step(dt: number): void {
     const l = live;
     if (!l) return;
+    l.grab.place();
+    deps.camFx2.extra = l.grab.cameraExtra();
     // 小太刀の 追い打ちは 先に 1 ステップ すすめ、このステップの 当たりは あとで 入れる（当てた ステップを 0 に する ため。1P と 同じ 順）
     l.kodachi.step();
     l.dig.update();
@@ -759,6 +772,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       live?.farm.dispose();
       live?.animals.dispose();
       live?.gadgets.dispose();
+      live?.grab.dispose();
       live = build();
     },
     onLeave(): void {
@@ -776,6 +790,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       live?.fx.dispose();
       live?.farm.dispose();
       live?.animals.dispose();
+      live?.grab.dispose();
       live?.gadgets.dispose(); // COOP-1 5e: 待ちを 消し・たこを おろし・立たせる
       live = null;
       deps.gadgets.sleep.settle(); // 待って いた 1P は この ステップから 1 人の ときと 同じ ねむり（sleepReady が 1 に なった）

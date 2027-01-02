@@ -24,7 +24,7 @@ function faceOf(binds: BindMap, action: Action): PadFace | undefined {
 }
 
 /** その 操作の ボタンの 名前 */
-function padLabel(binds: BindMap, action: Action): string {
+export function padLabel(binds: BindMap, action: Action): string {
   const f = faceOf(binds, action);
   return f ? (TEXT[f] ?? DPAD_WORDS[f] ?? UNBOUND) : UNBOUND;
 }

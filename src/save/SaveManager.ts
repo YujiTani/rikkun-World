@@ -272,6 +272,11 @@ export class SaveManager {
       this.d.townStall?.deserialize(null);
     }
     try {
+      this.d.momen?.deserialize(data.momen ?? null);
+    } catch {
+      this.d.momen?.deserialize(null);
+    }
+    try {
       this.d.gasha?.deserialize(data.gasha ?? null);
     } catch {
       this.d.gasha?.deserialize(null);
@@ -500,6 +505,7 @@ export class SaveManager {
       townDrum: this.d.townDrum?.serialize() ?? null,
       shop: this.d.shop?.serialize() ?? null,
       townStall: this.d.townStall?.serialize() ?? null,
+      momen: this.d.momen?.serialize() ?? null,
       house: this.d.house?.serialize() ?? null,
       farm,
       ...p2Part,

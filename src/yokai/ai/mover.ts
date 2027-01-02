@@ -8,7 +8,7 @@ import { canBe } from './soarFlight';
 import { isSliding } from './dash';
 import { swimOf, swimTarget } from './swimTerrain';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
-import { DT, soarPinned, type Ent, type YokaiField } from './entity';
+import { DT, isFriend, soarPinned, type Ent, type YokaiField } from './entity';
 import { flySurface, groundSupport } from './terrain';
 import { isDeepWater } from '../../world/blocks/water';
 
@@ -116,11 +116,11 @@ export class YokaiMover {
     const n = ents.length;
     for (let i = 0; i < n; i++) {
       const a = ents[i]!;
-      if (a.state === 'dying' || a.state === 'leaving') continue;
+      if (isFriend(a) || a.state === 'dying' || a.state === 'leaving') continue;
       const ra = a.dims.radius;
       for (let j = i + 1; j < n; j++) {
         const b = ents[j]!;
-        if (b.state === 'dying' || b.state === 'leaving') continue;
+        if (isFriend(b) || b.state === 'dying' || b.state === 'leaving') continue;
         const rb = b.dims.radius;
         let dx = b.x - a.x;
         let dz = b.z - a.z;

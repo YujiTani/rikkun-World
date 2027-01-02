@@ -112,7 +112,7 @@ export function thunderTargets(world: VoxelWorld, list: readonly YokaiInfo[], S:
   const out: number[] = [];
   const from = { x: S.x, y: S.y + 0.5, z: S.z };
   for (const y of list) {
-    if (y.state === 'dying' || y.state === 'leaving') continue;
+    if (y.friend || y.state === 'dying' || y.state === 'leaving') continue;
     const { h } = boxOf(y);
     const cx = y.position.x;
     const cy = y.position.y + h / 2;

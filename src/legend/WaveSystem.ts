@@ -141,7 +141,7 @@ export function createWaveSystem(deps: WaveDeps): WaveSystem {
     const spiral = w.kind === 'spiral';
     let n = 0;
     for (const y of yw.list()) {
-      if (y.state === 'dying' || y.state === 'leaving') continue;
+      if (y.friend || y.state === 'dying' || y.state === 'leaving') continue;
       if (w.hit.has(y.id)) continue;
       if (capsuleDist(from, w.dir, len, w.radius, y) < 0) continue;
       w.hit.add(y.id);

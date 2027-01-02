@@ -397,6 +397,49 @@ const BAL_SCREENS: Screen[] = [
 ];
 SCREENS.push(...BAL_SCREENS);
 
+/** MOMEN-1 AC74: 昼の 一反木綿の ハート 3 つ・たこの ふきだし・右クリックの ヒント（1 人・2 人プレイ） */
+async function openMomenHint(page: Page, duo: boolean): Promise<void> {
+  await boot(page, true, duo ? '?nosave=1&duo=dev' : '?nosave=1');
+  await standOnGround(page, 100.5, 100.5, { yaw: 90 });
+  await page.evaluate((duo) => {
+    const h = (window as any).__rikkun;
+    h.settings.set('yokaiAutoSpawn', false);
+    h.settings.set('yokaiWander', false);
+    h.yokai.clear();
+    h.time.set(1000);
+    const p = h.player.get().position;
+    h.world.fill(Math.floor(p.x) - 8, Math.floor(p.y), Math.floor(p.z) - 8, Math.floor(p.x) + 12, Math.floor(p.y) + 30, Math.floor(p.z) + 8, 'air');
+    h.inventory.clear();
+    h.inventory.setSlot(0, { item: 'kite', count: 1 });
+    h.inventory.select(0);
+    if (duo) {
+      h.duo.join();
+      h.step(10);
+      h.duo.give(2, 'kite', 1, 0);
+    }
+    h.step(5);
+    h.yokai.spawn('ittan_momen', p.x + 6, p.y + 3, p.z, { ai: true, yawDeg: 270 });
+    h.step(2);
+    // すこし あげて おろす（ハートと ふきだしが いっしょに 出る）
+    const press = () => {
+      h.input.press('secondary');
+      h.step(1);
+      h.input.release('secondary');
+    };
+    press();
+    h.step(100);
+    press();
+    h.step(240);
+  }, duo);
+  await expect(page.locator('[data-testid="momen-marks-p1"] [data-testid="momen-bubble"]')).toBeVisible();
+  await expect(page.locator('[data-testid="momen-hearts"]')).toBeVisible();
+}
+SCREENS.push(
+  { id: 'momen-hint', roots: ['[data-testid="momen-marks-p1"]', '#action-hint', '#hotbar'], layoutOnly: true, open: (page) => openMomenHint(page, false) },
+  { id: 'momen-hint-duo', roots: ['[data-testid="momen-marks-p1"]', '[data-testid="momen-marks-p2"]', '#hotbar', '#hotbar-p2'], layoutOnly: true, open: (page) => openMomenHint(page, true) },
+);
+
+
 /**
  * YUKI-1 AC42: 雪の 2 人の 長い 名前が ならぶ・おそいの アイコンで バフの 板が いっぱい・こおった 霜（1 人・2 人プレイ）。
  * 手で 出した ゆきおんなの わざを 本当に 当てて 状態を 作る

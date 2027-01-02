@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { DEG } from '../common';
+import { curlSpine, gatherBand, type ClothBend, type SpineShape } from './ittan_momenWrap';
 
 /**
  * いったんもめん の 曲がる 布（MOMEN-1。見本 6 版の 写し。「妖怪は 箱で 作る」の 例外）。
@@ -95,6 +96,8 @@ export class MomenCloth {
   /** 頭の 印を つける 場所と 向き */
   readonly crownPos = new THREE.Vector3();
   readonly crownQuat = new THREE.Quaternion();
+  /** まきつき落としの 曲げ（ふだんは ぜんぶ 0） */
+  readonly bend: ClothBend = { ring: 0, hold: 0, wind: 0 };
 
   private readonly pos = new THREE.BufferAttribute(new Float32Array(QUADS * 12), 3);
   private readonly colT = new THREE.BufferAttribute(new Float32Array(QUADS * 12), 3);
@@ -117,6 +120,8 @@ export class MomenCloth {
   private readonly t3 = new THREE.Vector3();
   private readonly t4 = new THREE.Vector3();
   private readonly quadV = vecs(4);
+  /** 曲げる 係に 見せる まん中の 線と 頂点 */
+  readonly shape: SpineShape = { rows: ROWS, neckRow: NECK_ROW, length: LENGTH, c: this.c, x: this.x, n: this.n, t: this.t, v: this.v };
 
   constructor() {
     const uv = new Float32Array(CLOTH_QUADS * 8);
@@ -157,6 +162,7 @@ export class MomenCloth {
   deform(p: ClothPose, wave: number, rot: THREE.Quaternion): void {
     this.spine(p, wave);
     this.grid(p, wave);
+    gatherBand(this.shape, this.bend.hold);
     this.minY = Infinity;
     for (let i = 0; i < ROWS; i++) {
       for (let j = 0; j < COLS; j++) {
@@ -172,6 +178,11 @@ export class MomenCloth {
     this.t0.copy(this.t[1]!).negate();
     this.basis.makeBasis(this.x[1]!, this.t0, this.n[1]!);
     this.crownQuat.setFromRotationMatrix(this.basis);
+  }
+
+  /** しっぽの 先の 少し 手まえ（友だちの リボンを つける 所。原点から） */
+  tailInto(out: THREE.Vector3): void {
+    out.copy(this.c[ROWS - 2]!);
   }
 
   /** まん中の 線と、その 向き（よこ x・おもて n・うしろ t） */
@@ -191,6 +202,7 @@ export class MomenCloth {
       this.n[i]!.set(0, 1, 0).applyQuaternion(this.quat);
       this.t[i]!.set(0, 0, 1).applyQuaternion(this.quat);
     }
+    curlSpine(this.shape, this.bend, w);
     this.c[NECK_ROW]!.set(0, 0, 0);
     for (let i = NECK_ROW; i < ROWS; i++) this.step(i, i + 1, DS);
     for (let i = NECK_ROW; i > 0; i--) this.step(i, i - 1, -DS);

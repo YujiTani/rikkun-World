@@ -28,3 +28,23 @@
 | 2 | dev | code-reviewer | 【重大】`src/content/items/misc.ts` の たこの 説明文を かえたが 写し（`src/content/__snapshots__/content.json`）を 直して いない。`content/snapshot.test.ts` が 赤（CI が 通らない） | 写しの 更新もれ | | 未対応 |
 | 2 | dev | code-reviewer | 【軽微】`src/yokai/ai/fireballs.ts` はね返した 火の玉が 昼の 子に 当たると、体力は へらないが `applyStagger` で よろけて 落ちる（起きるのは まれ。未実行） | 昼の 子の 除外もれ | | 未対応 |
 | 2 | dev | code-reviewer | 【軽微】`src/yokai/ai/entity.ts` `summonedByKite` を 消した あとに 説明の コメントだけ 残る | 消し忘れ | | 未対応 |
+| 2 | dev | code-reviewer | 【重大】PR5 AC61 のテストがない。本物の PlayerCombat で、つかまり中のむてき・着地のダメージが通る（むてきで消えない・落下が二重にならない・まもりで減らない）・着地後 90 を確かめていない。約束にも作り方がない | rig の combat が代役 | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【重大】PR5 AC59・AC65 のつなぎ込み（ジャンプ/たたく/混ぜ・キーとパッド・2P・攻撃やほるが出ない・着地後 30・カメラ・画面中は数えない）がユニットにない。約束に純粋な部品がない | つなぎ込みを main 任せにした | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【重大】PR5 2 人プレイのテストがない（2P がつかまる・2P の押し・道の上のもう 1 人・本人の当たりではほどけない対照） | rig が 1P だけ | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【重大】PR5 AC62 が `attackNow` だけ。自然の抽選で始めないことを見ていない | テスト窓口だけを見た | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【重大】PR5 AC60 の M・二つ名・つよさ・足袋/マントがマネージャ経由で未確認。noFallHurt を渡す口が約束にない | 純粋な関数だけを見た | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【重大】PR5 AC63 が水と天井だけ。がけ/穴・葉・マグマ・低い高さでほどく・はなす所がない時に戻す、がない | 場面の抜け | | 直した（テストと約束。確認待ち） |
+| 2 | dev | code-reviewer | 【軽微】PR5 AC55 の自然テストは捕まった回数 ≥1 を確かめない。AC62「突進はできる」を確かめていない。E2E のジャンプ抑えに対照（30 後は跳べる）がない。ヌシのおりかえしは PR 4 に回すと約束に書く | 対照の書き忘れ | | 直した（テストと約束。確認待ち） |
+| 3 | dev | code-reviewer | 【軽微】PR5 再確認（2675d636）: 重大 6 件は塞がった（68 件すべて赤を確認）。指摘なし | | | 直した |
+| 4 | dev | code-reviewer | 【軽微】`ui/momenMash.ts` パッドの字が「B」。このゲームの下のボタンは「×」（`ui/settings/padBadge.ts`）。割り当てを変えても「B」「スペース」のまま。`padLabel(binds,'jump')` を使う | 字を直書き | | 直した |
+| 4 | dev | code-reviewer | 【軽微】毎ステップの new: `ai/grabControls.ts` の out と、`MomenMashUi.update(null)` → `dispose()` の `this.dots = []` | 使い回していない | | 直した |
+| 4 | dev | code-reviewer | 【軽微】つかまる時に primary を止めると「はなした」に見え、引いていた弓・ためわざが出る可能性（`game/wire/grab.ts`。実機未確認） | block を isHeld の false にした | | 直した |
+| 4 | dev | code-reviewer | 【軽微】`ai/grabber.ts` fallStep のすべり降ろしは直線で、壁・天井を通り抜けることがある（着地点は安全） | 道を見ていない | | 直さない（着地点は安全。記録のみ） |
+| 4 | dev | code-reviewer | 【軽微】`viewYawDeg`・`CameraRig.pull`・2P の `camFx.extra` が約束にない | 書き足し忘れ | | 直した |
+| 1 | test | code-reviewer | 【軽微】PR2 AC20: `ai/momenFriend.test.ts` の夕方の件は「上がらない」と書いてあるが高さを見ていない（夕方に 12 へ上がっても通る） | 確かめの書き忘れ | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC51: `onMomenFriend` → 実績（`feedMomenFriend`・`withWho`）のつなぎ込みを見るテストがない。`e2e/momen2.spec.ts` に実績の 1 行を足す | ユニットは両側を別々に見ている | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC24・AC72: 2P の本物のつなぎ（`kiteOf(2)`、`duoPlay.ts` の `spawnFromKite` に who=2）と、手がかりの本番表示を見るテストがない | テストは偽の kiteOf と純関数だけ | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | test | code-reviewer | 【軽微】PR2 AC24: 「1P が先に上げ、2P のほうが長い → 2P」がない（先に上げた人にする実装でも通る） | 場合分けの抜け | | 直した（PR 2 の 実装で テストに 足した） |
+| 1 | dev | code-reviewer | 【重大】PR2 27033efb: 友だちを `yokai.list()` で当たりを取る所で除いていない。`tools/blade/BladeSystem.ts` の突きは 1 体だけなので前で待つ友だちが吸って敵に当たらない。けさ・`legend/WaveSystem.ts`・`LegendSystem.ts`（雷・ドーム）・`gnomeSweep.ts` も友だちに当たりの演出と摩耗。`PlayerController.nearYokai` は踏み込みが友だちで止まる | `friend` の印を一部の場所だけで見た | 除き忘れ | 直した（各所で friend を飛ばす。突き・けさ・切り上げの後ろの敵のユニット 3 件） |
+| 1 | dev | code-reviewer | 【軽微】PR2: 毎ステップの new（`game/step.ts` の momenHud1 の引数と closure、`momenHud.ts` の 2P、`presenter.infoOf` の spread）と `momenMarks.ts` の毎回の offsetWidth | 使い回していない | | 直した |
+| 2 | dev | code-reviewer | 【軽微】PR2 再確認（49f92c8a・ecef978a）: 重大（友だちに当たる）は塞がった。毎ステップの new の軽微も直った。ハートは毎フレームの new なし・2P にも出る。新しい指摘なし | | | 直した |

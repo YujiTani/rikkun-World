@@ -279,6 +279,7 @@ export function wireFighters(deps: WiredWeapons) {
     beforeSleep: () => shared.p2SleepWake(),
     noteFor2: (text) => shared.duoGadgetNote(2, text),
   });
+  shared.kiteOf[1] = () => gadgets.kite.position(); // MOMEN-1
   // COOP-1 3a: 1P の 妖怪の 世界は 「1P の こうげき」と 名前を つけた 物（けいけんちは 当てた 人に）。妖怪の 係は あとで 作るので 初めて 使う とき 包む
   let yokai1: YokaiWorld | null = null;
   const yokaiOf1 = (): YokaiWorld => (yokai1 ??= bindWho(shared.yokaiManager!, 1));

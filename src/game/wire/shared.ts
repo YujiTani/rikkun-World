@@ -89,6 +89,8 @@ export interface Shared {
   p2LoadReset: () => void;
   /** COOP-1 3a: 妖怪が ねらう 仲間（参加していなければ null。wireDuo が 差しかえる） */
   duoYokai: () => YokaiPartner | null;
+  /** MOMEN-1: まきつきを 始めて・つかまえて よい 人か（1P は step.ts・2P は duoPlay.ts の つなぎ込みが 入れる） */
+  grabAllowed: Record<1 | 2, () => boolean>;
   /** YUKI-1: 弓を 引いて いる 2P の ねらい（引いて いなければ null。wireDuoPlay が 差しかえる） */
   duoBowAim: () => { origin: Vec3; dir: Vec3 } | null;
   /** COOP-1 3a: 2P の レベルアップ（ハートを 満タンに。wireDuo が 差しかえる） */
@@ -221,6 +223,10 @@ export interface Shared {
   townCarpenterStep: (() => void) | null;
   achievementsRef: { feedWorn(n: number): void };
   onDefeatAch: (kind: YokaiKind, who: 1 | 2) => void;
+  /** MOMEN-1: その 人の たこの 場所（上げて いなければ null。1P は wireFighters・2P は wireDuoPlay が 差しかえる） */
+  kiteOf: Record<1 | 2, () => Vec3 | null>;
+  /** MOMEN-1: 一反木綿と 仲良しに なった（実績。wireUi が 差しかえる） */
+  onMomenFriendAch: (who: 1 | 2) => void;
   /** YUKI-1: ペアの 雪の 2 人を たおした（当てた 人） */
   onPairDefeatAch: (info: { hit1: boolean; hit2: boolean }) => void;
   domeEraseThisStep: boolean;
@@ -287,6 +293,7 @@ export function createShared(): Shared {
     duoJoined: () => false,
     leaveDuo: () => {},
     duoCamDistance: null,
+    grabAllowed: { 1: () => true, 2: () => true },
     parryScales: () => NO_PARRY_SCALES,
     parryFor: () => null,
     legendFor: () => null,
@@ -341,6 +348,8 @@ export function createShared(): Shared {
     townCarpenterStep: null,
     achievementsRef: { feedWorn: () => {} },
     onDefeatAch: () => {},
+    kiteOf: { 1: () => null, 2: () => null },
+    onMomenFriendAch: () => {},
     onPairDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,

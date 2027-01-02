@@ -30,14 +30,20 @@ interface Hit {
   by: YokaiKind;
 }
 
-export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; phase?: DayPhase; extra?: Partial<YokaiManagerOptions> } = {}) {
+export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; phase?: DayPhase; extra?: Partial<YokaiManagerOptions>; view?: { yaw: number } } = {}) {
   const world = o.world ?? flatWorld();
   const player = { position: { ...(o.player ?? { x: CENTER, y: FEET, z: CENTER }) } };
   /** 1P が 受けた 当たり（0 の ダメージは 数えない） */
   const hits: Hit[] = [];
   const clock: { phase: DayPhase } = { phase: o.phase ?? 'night' };
   const time = { dayTick: () => 0, day: () => 0, phase: () => clock.phase, skyColor: () => '#000', brightness: () => 1, dollBrightness: () => 1, set: () => {}, update: () => {}, onPhaseChange: () => () => {} } as unknown as TimeOfDay;
-  const combat: PlayerCombat = {
+  // MOMEN-1 PR5: setGrabbed・grabLand は まきつきの 窓口（本物は PlayerCombatImpl）
+  const combat: PlayerCombat & { setGrabbed(on: boolean): void; grabLand(amount: number, by: YokaiKind): number } = {
+    setGrabbed: () => {},
+    grabLand: (amount, by) => {
+      if (amount > 0) hits.push({ amount, by });
+      return amount;
+    },
     hp: () => 20,
     maxHp: () => 20,
     dead: () => false,
@@ -49,6 +55,9 @@ export function rig(o: { seed?: number; world?: ArrayVoxelWorld; player?: Vec3; 
     heal: () => 0,
     drainEvents: () => [],
   };
+  // PR 2: 見て いる 向き（度。0 = 北・90 = 東）。o.view の 時だけ（まきつきの テストは 今のまま）
+  const view = o.view;
+  if (view) Object.assign(combat, { viewYawDeg: () => view.yaw });
   const inventory = { add: () => 0, count: () => 0 } as unknown as Inventory;
   const scattered: ItemStack[] = [];
   const m = new YokaiManager({

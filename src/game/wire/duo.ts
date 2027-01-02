@@ -113,6 +113,7 @@ export function wireDuo(deps: WiredLoop) {
       nameplates: deps.yokaiNameplates,
       stagger: deps.staggerIcons,
       macho: deps.machoMarks,
+      momen: deps.momenMarks,
     },
     cluster2: () => ui.selfCluster2(),
     celebrate: deps.celebrate,

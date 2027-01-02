@@ -1,0 +1,65 @@
+/* MOMEN-1 まきつき落とし の れんだの 絵（持ち物の列の 上）。2 人の ときは その 人の 半分の まん中 */
+.momen-mash {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--hb-bottom) + var(--rk-slot-hotbar) + 100px);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: rgba(45, 34, 100, 0.85);
+  pointer-events: none;
+  white-space: nowrap;
+}
+html[data-duo] .momen-mash-p1 {
+  left: 25%;
+}
+html[data-duo] .momen-mash-p2 {
+  left: 75%;
+}
+.momen-mash-key {
+  min-width: 2.4em;
+  padding: 4px 12px;
+  border-radius: 8px;
+  background: #fff;
+  color: #222;
+  font-weight: 700;
+  text-align: center;
+  box-shadow: 0 5px 0 #9a93c8;
+  animation: momen-mash-tap 0.28s steps(2, jump-none) infinite;
+}
+.momen-mash-key-pad {
+  width: 2.4em;
+  min-width: 0;
+  padding: 0;
+  line-height: 2.4em;
+  border-radius: 50%;
+}
+.momen-mash-dot {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  box-sizing: border-box;
+}
+.momen-mash-dot[data-on='1'] {
+  background: #ffe04a;
+}
+@keyframes momen-mash-tap {
+  from {
+    transform: translateY(0);
+    box-shadow: 0 5px 0 #9a93c8;
+  }
+  to {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 #9a93c8;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .momen-mash-key {
+    animation: none;
+  }
+}

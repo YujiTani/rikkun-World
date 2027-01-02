@@ -5,9 +5,11 @@ import type { IttanMomen } from '../models/ittan_momen';
 import { YOKAI_STATS } from '../stats';
 import type { YokaiChaser } from './chase';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
-import { DT, soarPinned, type Ent, type SoarPhase, type SoarState, type YokaiField } from './entity';
+import { DT, isFriend, soarPinned, type Ent, type SoarPhase, type SoarState, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import { yawToward } from './geometry';
+import { nextMove, type SoarMove } from './grab';
+import type { YokaiGrabber } from './grabber';
 import type { YokaiManagerOptions } from './managerTypes';
 import { askParry } from './parry';
 import type { YokaiReeler } from './reeler';
@@ -15,7 +17,7 @@ import { SENSE } from './senseTuning';
 import { canSee, lineClear } from './sight';
 import { fleeFrom, isDayChild, leaveCalm, tickCalm } from './soarCalm';
 import { ascend, canBe, drift, faceToward, orbit, surfaceUnder } from './soarFlight';
-import { SOAR_DETAIL as D, SOAR_TUNING as T } from './soarTuning';
+import { GRAB_DETAIL as GD, GRAB_TUNING as G, SOAR_DETAIL as D, SOAR_TUNING as T } from './soarTuning';
 
 /** テストの 窓口 `yokai.soar(id)` の 形（docs/tickets/MOMEN-1-contract.md） */
 export interface SoarInfo {
@@ -23,7 +25,11 @@ export interface SoarInfo {
   step: number;
   who: 1 | 2;
   aim: { x: number; y: number; z: number } | null;
-  shadow: { x: number; z: number; yawDeg: number; length: number; width: number } | null;
+  shadow: { x: number; z: number; yawDeg: number; length: number; width: number; kind: 'band' | 'dots' } | null;
+  /** 今の 攻撃（phase が idle の ときは 'dive'） */
+  move: SoarMove;
+  /** まきつきの 合図の はじめの 青い フラッシュ */
+  blueFlash: boolean;
 }
 
 interface SoarDeps {
@@ -41,13 +47,20 @@ interface SoarDeps {
   chaser: Pick<YokaiChaser, 'notices' | 'setMotion'>;
   /** 攻撃を 始められない まま の 子を 去らせる */
   leave: (e: Ent) => void;
+  /** まきつきの くじ（シード付き） */
+  grabRng: Rng;
+  grabber: Pick<YokaiGrabber, 'canStart' | 'tryCatch'>;
+  /** 友だち・よろこび中の 子の 動き（momenFriend.ts） */
+  momen: { drive: (e: Ent, s: SoarState) => boolean };
 }
 
 /** 攻撃の 段（state は 'attack'） */
-const ATTACKING: ReadonlySet<SoarPhase> = new Set<SoarPhase>(['windup', 'dive', 'overshoot', 'fall', 'recover']);
+const ATTACKING: ReadonlySet<SoarPhase> = new Set<SoarPhase>(['windup', 'dive', 'overshoot', 'hold', 'fall', 'recover']);
+
+const blueFlashOf = (s: SoarState): boolean => s.move === 'grab' && s.phase === 'windup' && s.step < G.flashSteps;
 
 const newState = (): SoarState => ({
-  phase: 'idle', step: 0, wait: 0, ring: 0, side: 1, flipCool: 0,
+  phase: 'idle', move: null, step: 0, wait: 0, ring: 0, side: 1, flipCool: 0,
   aimX: 0, aimY: 0, aimZ: 0, dirX: 0, dirY: 0, dirZ: -1, remain: 0,
   shadowX: 0, shadowY: 0, shadowZ: 0, shadowYaw: 0, shadowLength: 0, shadowWidth: 0,
   struck: false, parried: false, fallSpeed: 0, pitch: 0,
@@ -65,30 +78,45 @@ export class YokaiSoarer {
 
   info(e: Ent): SoarInfo {
     const s = e.soar;
-    if (!s) return { phase: 'idle', step: 0, who: e.target, aim: null, shadow: null };
+    if (!s) return { phase: 'idle', step: 0, who: e.target, aim: null, shadow: null, move: 'dive', blueFlash: false };
     const locked = (s.phase === 'windup' || s.phase === 'dive' || s.phase === 'overshoot') && s.shadowLength > 0;
     return {
       phase: s.phase,
       step: s.step,
       who: e.target,
+      move: s.phase === 'idle' ? 'dive' : (s.move ?? 'dive'),
+      blueFlash: blueFlashOf(s),
       aim: locked ? { x: s.aimX, y: s.aimY, z: s.aimZ } : null,
-      shadow: locked ? { x: s.shadowX, z: s.shadowZ, yawDeg: (((s.shadowYaw * 180) / Math.PI) % 360 + 360) % 360, length: s.shadowLength, width: s.shadowWidth } : null,
+      shadow: locked ? { x: s.shadowX, z: s.shadowZ, yawDeg: (((s.shadowYaw * 180) / Math.PI) % 360 + 360) % 360, length: s.shadowLength, width: s.shadowWidth, kind: s.move === 'grab' ? 'dots' : 'band' } : null,
     };
   }
 
   /** テスト窓口 attackNow: すぐ 合図を 始める。線が 通らなければ null。hitInSteps = 合図 ＋ 道のり */
-  attackNow(e: Ent): { hitInSteps: number } | null {
+  attackNow(e: Ent, move: SoarMove = 'dive'): { hitInSteps: number } | null {
     const s = (e.soar ??= newState());
-    if (e.stag || isDayChild(e, this.d.time.phase()) || !this.clearToPlayer(e)) return null;
+    if (e.stag || isFriend(e) || isDayChild(e, this.d.time.phase()) || !this.clearToPlayer(e) || (move === 'grab' && !this.d.grabber.canStart())) return null;
     const { f } = this.d;
     e.yaw = yawToward(f.px - e.x, f.pz - e.z);
     const dist = Math.hypot(f.px - e.x, f.py + T.aimHeight - e.y, f.pz - e.z);
-    this.startWindup(e, s);
-    return { hitInSteps: T.windupSteps + Math.round(dist / (T.diveSpeed * DT)) };
+    this.startWindup(e, s, move);
+    const windup = move === 'grab' ? G.windupSteps : T.windupSteps;
+    return { hitInSteps: windup + Math.round(dist / ((move === 'grab' ? G.speed : T.diveSpeed) * DT)) };
+  }
+
+  /** まきつきを はなした: 隙なしで 空へ */
+  release(e: Ent): void {
+    if (e.soar) this.enterRise(e, e.soar);
+  }
+
+  /** まきつきを とちゅうで やめた: 隙 */
+  giveUpGrab(e: Ent): void {
+    if (!e.soar) return;
+    this.startFall(e.soar);
   }
 
   /** 昼の 子が たたかれた（体力は へらない）。昼の 子で なければ false */
   calmHit(e: Ent, from: { x: number; z: number }): boolean {
+    if (isFriend(e)) return true; // 友だちは はなれも しない
     if (!isDayChild(e, this.d.time.phase())) return false;
     fleeFrom(e, (e.soar ??= newState()), from);
     return true;
@@ -103,6 +131,8 @@ export class YokaiSoarer {
       this.staggered(e, s);
     } else if (s.parried) {
       this.enterRise(e, s);
+    } else if (this.d.momen.drive(e, s)) {
+      // 友だち・よろこび中（momenFriend.ts が 動かした）
     } else if (isDayChild(e, this.d.time.phase())) {
       tickCalm(this.d, e, s, this.d.time.phase() === 'dusk');
     } else if (e.ai || (s.phase !== 'idle' && s.phase !== 'circle')) {
@@ -115,7 +145,7 @@ export class YokaiSoarer {
       e.knockLeft = 0;
       e.knockUpV = 0;
     }
-    (e.model as IttanMomen).setSoar(s.phase, s.step, s.pitch, s.side);
+    (e.model as IttanMomen).setSoar(s.phase, s.step, s.pitch, s.side, s.move ?? 'dive', blueFlashOf(s));
   }
 
   private run(e: Ent, s: SoarState): void {
@@ -135,6 +165,8 @@ export class YokaiSoarer {
       case 'overshoot':
         this.overshoot(e, s);
         break;
+      case 'hold':
+        break; // 動かすのは grabber.ts
       case 'fall':
         this.fall(e, s);
         break;
@@ -189,6 +221,7 @@ export class YokaiSoarer {
     e.state = 'search';
     e.searchSteps = 0;
     s.wait = 0;
+    s.move = null; // つぎに 出会った 1 回目は 突進
     this.enter(s, 'idle');
     this.d.chaser.setMotion(e, 'wait');
   }
@@ -232,7 +265,8 @@ export class YokaiSoarer {
     s.ring = onRing ? s.ring + 1 : 0;
     if (s.ring > T.circleMinSteps && e.cool <= 0 && e.age >= AI_CONST.noAttackTicks && f.steps >= e.graceUntil && this.clearToPlayer(e)) {
       e.yaw = yawToward(f.px - e.x, f.pz - e.z);
-      this.startWindup(e, s);
+      const move = nextMove(s.move, this.d.grabRng());
+      this.startWindup(e, s, move === 'grab' && !this.d.grabber.canStart() ? 'dive' : move);
       return;
     }
     this.waitTick(e, s);
@@ -244,7 +278,8 @@ export class YokaiSoarer {
     return lineClear(this.isSolid, e.x, e.y, e.z, f.px, f.py + T.aimHeight, f.pz);
   }
 
-  private startWindup(e: Ent, s: SoarState): void {
+  private startWindup(e: Ent, s: SoarState, move: SoarMove): void {
+    s.move = move;
     s.wait = 0;
     s.struck = false;
     s.parried = false;
@@ -259,12 +294,19 @@ export class YokaiSoarer {
 
   private windup(e: Ent, s: SoarState): void {
     const { f } = this.d;
-    if (s.step < T.aimLockStep) {
+    const grab = s.move === 'grab';
+    const lock = grab ? G.aimLockStep : T.aimLockStep;
+    if (grab && s.step <= G.downSteps) {
+      // はじめに プレイヤーの 足 ＋ 3 まで 降りる
+      const y = e.y + (f.py + GD.windupHeight - e.y) / (G.downSteps - s.step + 1);
+      if (canBe(this.d.world, e, e.x, y, e.z)) e.y = y;
+    }
+    if (s.step < lock) {
       faceToward(e, f.px - e.x, f.pz - e.z, 360);
-    } else if (s.step === T.aimLockStep) {
+    } else if (s.step === lock) {
       this.lockAim(e, s);
     }
-    if (s.step >= T.windupSteps) this.enter(s, 'dive');
+    if (s.step >= (grab ? G.windupSteps : T.windupSteps)) this.enter(s, 'dive');
   }
 
   /** ねらいを 決める: 向き・道のり・地面の 影（= 当たる 所） */
@@ -291,7 +333,8 @@ export class YokaiSoarer {
     // 当たる 所: 体が プレイヤーの 頭より 低く なる 所（ねらいの 手前 back）から、体の 半分 ＋ ゆとり を 前後に
     const half = e.dims.radius + T.hitMargin;
     const over = AI_CONST.playerHeight - T.aimHeight;
-    const back = dy < -1e-6 ? Math.min(flat, (over * flat) / -dy) : 0;
+    // まきつきの 点の道は 今の 場所から ねらいまで
+    const back = s.move === 'grab' ? flat : dy < -1e-6 ? Math.min(flat, (over * flat) / -dy) : 0;
     s.shadowYaw = e.yaw;
     s.shadowLength = back + 2 * half;
     s.shadowWidth = 2 * half;
@@ -302,7 +345,8 @@ export class YokaiSoarer {
   }
 
   private dive(e: Ent, s: SoarState): void {
-    const move = Math.min(T.diveSpeed * DT, s.remain);
+    const grab = s.move === 'grab';
+    const move = Math.min((grab ? G.speed : T.diveSpeed) * DT, s.remain);
     const nx = e.x + s.dirX * move;
     const ny = e.y + s.dirY * move;
     const nz = e.z + s.dirZ * move;
@@ -314,13 +358,34 @@ export class YokaiSoarer {
     e.y = ny;
     e.z = nz;
     s.remain -= move;
-    this.strike(e, s);
-    if (s.phase !== 'dive') return; // パリィされた
+    if (grab) this.reach(e, s);
+    else this.strike(e, s);
+    if (s.phase !== 'dive') return; // パリィされた・つかまえた
     if (s.remain <= 1e-9) {
       if (!s.struck) this.emitHit(e, false);
       s.pitch = 0;
       this.enter(s, 'overshoot');
     }
+  }
+
+  /** つかみが 届くか（顔の 前。1 回だけ・ねらった 人だけ）。パリィは 聞かない */
+  private reach(e: Ent, s: SoarState): void {
+    const { f, combat } = this.d;
+    if (s.struck || combat.dead()) return;
+    const fx = Math.sin(e.yaw);
+    const fz = -Math.cos(e.yaw);
+    const rx = f.px - e.x;
+    const rz = f.pz - e.z;
+    const side = e.dims.radius + T.hitMargin + AI_CONST.playerWidth / 2;
+    const forward = rx * fx + rz * fz;
+    if (forward > G.reach || forward <= -side || Math.abs(rz * fx - rx * fz) >= side) return;
+    if (e.y >= f.py + AI_CONST.playerHeight || e.y + e.dims.height <= f.py) return;
+    s.struck = true;
+    if (!this.d.grabber.tryCatch(e)) return; // むてきは すりぬける
+    s.pitch = 0;
+    s.shadowLength = 0;
+    this.enter(s, 'hold');
+    this.emitHit(e, true);
   }
 
   /** 突進の 当たり（1 回だけ。ねらった 人だけ） */
@@ -360,11 +425,12 @@ export class YokaiSoarer {
   }
 
   private overshoot(e: Ent, s: SoarState): void {
-    const v = T.overshootDistance / T.overshootSteps;
+    const steps = s.move === 'grab' ? G.overshootSteps : T.overshootSteps;
+    const v = (s.move === 'grab' ? G.overshootDistance : T.overshootDistance) / steps;
     drift(this.d.world, e, Math.sin(e.yaw) * v, -Math.cos(e.yaw) * v);
-    const y = e.y + (this.lowY(e) - e.y) / Math.max(1, T.overshootSteps - s.step + 1);
+    const y = e.y + (this.lowY(e) - e.y) / Math.max(1, steps - s.step + 1);
     if (canBe(this.d.world, e, e.x, y, e.z)) e.y = y;
-    if (s.step >= T.overshootSteps) this.enter(s, 'recover');
+    if (s.step >= steps) this.enter(s, 'recover');
   }
 
   private startFall(s: SoarState): void {
@@ -411,7 +477,7 @@ export class YokaiSoarer {
     const v = T.riseSpeed * DT;
     const y = e.y + Math.max(-v, Math.min(v, low - e.y));
     if (canBe(this.d.world, e, e.x, y, e.z)) e.y = y;
-    if (s.step >= T.recoverSteps) this.enterRise(e, s);
+    if (s.step >= (s.move === 'grab' ? G.missRecoverSteps : T.recoverSteps)) this.enterRise(e, s);
   }
 
   private enterRise(e: Ent, s: SoarState): void {

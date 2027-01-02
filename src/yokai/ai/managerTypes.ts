@@ -32,7 +32,15 @@ export type HookYokaiEvent =
 /** プレイヤーの位置と向きだけがあればよい */
 export type PlayerLike = Pick<PlayerState, 'position'>;
 
-export interface YokaiManagerOptions {
+/** MOMEN-1 PR 2: たこと 友だちの 窓口 */
+interface MomenPorts {
+  /** その 人の たこの 場所（上げて いなければ null） */
+  kiteOf?: (who: 1 | 2) => Vec3 | null;
+  /** 仲良しに なった ステップに 1 回（読みこみでは 呼ばない） */
+  onMomenFriend?: (who: 1 | 2) => void;
+}
+
+export interface YokaiManagerOptions extends MomenPorts {
   world: VoxelWorld;
   time: TimeOfDay;
   /** 足もとの中央 */
@@ -41,6 +49,8 @@ export interface YokaiManagerOptions {
   /** COOP-1: 仲間（2P）。null / なし = 1 人のときと 同じ。targetable=false の 2P は ねらわない・数えない */
   partner?: () => YokaiPartner | null;
   inventory: Inventory;
+  /** MOMEN-1: まきつきを 始めて・つかまえて よい 人か（画面を 開いて いる・ロープ などは false。なければ いつも true） */
+  grabAllowed?: (who: 1 | 2) => boolean;
   /** あれば ドロップを地面にばらまく（なければ そのまま持ち物に入れる）。`DropField` がそのまま使える */
   drops?: {
     scatter(position: Vec3, stacks: ItemStack[], opts?: { kind?: 'death' | 'yokai' }): number;

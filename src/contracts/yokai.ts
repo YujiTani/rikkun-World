@@ -40,6 +40,8 @@ export interface YokaiInfo {
   m: number;
   /** 1 回の攻撃力（体力。1 = ハート半分） */
   attack: number;
+  /** MOMEN-1: 友だちの 一反木綿（こうげきの 相手に しない）。友だちで なければ 付かない */
+  friend?: true;
 }
 
 /** 二つ名（弱い順 おやぶん → たいしょう → ヌシ。BALANCE §2.5） */
