@@ -361,6 +361,8 @@ export function wireDuo(deps: WiredLoop) {
     camera2: () => views.camera2(),
     shoulder2: (out) => views.shoulder2(out),
     preloadParry: () => body.preloadParry(),
+    kind: kindNow,
+    setSeated: (on) => body.setSeated(on),
     joinSpot,
     dev,
     openFurnace: (x, y, z) => inv2?.openFurnace(x, y, z),

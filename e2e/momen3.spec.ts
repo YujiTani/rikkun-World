@@ -6,7 +6,8 @@ import { installFakePads, setFakePad } from './helpers/duoUi';
  * MOMEN-1 PR 3（docs/design/MOMEN-1.md §6）の E2E: 通し（AC45）と 2 人乗り（AC87・88・92・93）だけ。
  * 数の 確かめは ユニット（src/yokai/ai/momenRide*.test.ts。#311）。窓口は docs/tickets/MOMEN-1-contract.md「PR 3」。
  */
-const FLOOR = 8;
+// 地形（この あたりは 高さ 149 くらい）より 6 マス 以上 下の 床は「地下」になり、友だちは 入口で 待って 固定しない ので 地表の 高さに 敷く
+const FLOOR = 150;
 const FEET = FLOOR + 1;
 
 async function ready(page: Page) {

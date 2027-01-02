@@ -39,6 +39,17 @@ const SELF_Y = 0.5;
 const RIBBON = 0x5fd8ff;
 /** 青い フラッシュの 色の かけ算（よるの 藍色の 布が 明るい 青に 見える） */
 const FLASH = { r: 0.7, g: 1.8, b: 3 } as const;
+/** MOMEN-1 §3: 人を 乗せて いる 形。顔の 布を 水平に ねかせて 前を かくさない。波は 小さく（見本 momen/ride） */
+const RIDE: Readonly<ClothPose> = { raise: 18, amp: 13, speed: 0.75, twist: 0, pinch: 0, edge: 0.05, bend: 0, fold: 0, flop: 8, sway: 16, k: 2.0, lift: 8, tip: 4, sweep: 12, aw: 0.8 };
+/** 秒: 乗る 形へ かわる・もどる 長さ */
+const RIDE_BLEND = 0.4;
+/** go = 前への 速さ 0〜1・up = 上がる +1 〜 下がる −1・turn = 曲がり −1（左）〜 +1（右）・dip = 乗った ときの 沈み */
+export interface RideLook {
+  go: number;
+  up: number;
+  turn: number;
+  dip: number;
+}
 const KEYS = Object.keys(CIRCLE) as (keyof ClothPose)[];
 
 const TAU = Math.PI * 2;
@@ -121,6 +132,11 @@ export class IttanMomen extends YokaiBase {
   /** 友だちの しるし（水色の 大きい リボン。しっぽ。はじめて 使う とき 作る） */
   private ribbon: THREE.Mesh | null = null;
   private hearts: MomenHearts | null = null;
+  /** 乗せて いる ときの ようす（null = 乗せて いない。形は rideOn が 0 に なる まで のこる） */
+  private ride: Readonly<RideLook> | null = null;
+  private readonly lastLook: RideLook = { go: 0, up: 0, turn: 0, dip: 0 };
+  private rideOn = 0;
+  private readonly rideNow: ClothPose = { ...RIDE };
   private flashing = false;
   private readonly plain = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
   private readonly tinted = [new THREE.Color(), new THREE.Color(), new THREE.Color(), new THREE.Color()];
@@ -174,6 +190,53 @@ export class IttanMomen extends YokaiBase {
     this.turn = turn;
   }
 
+  /** MOMEN-1 PR 3: 人を 乗せる 形に する（null = もどす）。乗せて いる 間は 友だちの ハートを 出さない */
+  setRide(look: Readonly<RideLook> | null): void {
+    if (look) this.hearts?.restart();
+    this.ride = look;
+  }
+
+  /** 人が すわる 所（布の まん中の 線の 首から back ブロック うしろ）の 世界の 位置 */
+  rideSeat(back: number, out: THREE.Vector3): THREE.Vector3 {
+    const c = this.cloth.shape.c;
+    const f = this.cloth.shape.neckRow + back / (this.cloth.shape.length / this.cloth.shape.rows);
+    const i = Math.min(c.length - 2, Math.floor(f));
+    this.body.updateWorldMatrix(true, false);
+    return out.copy(c[i]!).lerp(c[i + 1]!, f - i).applyMatrix4(this.body.matrixWorld);
+  }
+
+  private poseRide(dt: number): void {
+    const r = this.lastLook;
+    if (this.ride) Object.assign(r, this.ride);
+    this.rideOn = clamp01(this.rideOn + (this.ride ? dt : -dt) / RIDE_BLEND);
+    const on = smooth(this.rideOn);
+    const t = this.rideNow;
+    const up = Math.max(0, r.up);
+    const down = Math.max(0, -r.up);
+    Object.assign(t, RIDE);
+    t.speed = RIDE.speed + 0.55 * r.go + 0.5 * up;
+    t.amp = RIDE.amp + 3 * r.go;
+    t.raise = RIDE.raise + 6 * up + 12 * down - 4 * r.go;
+    t.bend = -48 * r.turn;
+    t.sweep = RIDE.sweep + 34 * r.go;
+    t.lift = RIDE.lift + 26 * down;
+    t.aw = RIDE.aw + 1.1 * up - 0.3 * r.go * (1 - up);
+    this.ring.bend = 0;
+    this.mix(CIRCLE, t, on);
+    const b = this.body.rotation;
+    b.order = 'YXZ';
+    b.set((0.3 * up - 0.16 * down - 0.07 * r.go) * on, 0, -0.3 * r.turn * on);
+    this.body.position.set(0, ORIGIN_Y - 0.28 * r.dip, ORIGIN_Z);
+    this.cloth.bend.ring = this.cloth.bend.hold = this.cloth.bend.wind = this.ringA = this.axisA = 0;
+    this.wave = (this.wave + dt * this.now.speed * Math.PI * 2) % (Math.PI * 2 * 1000);
+    this.setFace('night');
+    this.apply(Infinity);
+    // かくれた 物（ねらいの 縁・「！」）も 形に 合わせる（大きさを はかる とき 立った 形が のこらない ように）
+    if (this.rideOn < 1) this.cloth.writeHull(this.hullWidth);
+    this.grabMarks?.showBang(0, 0, 0, 0);
+    this.grabMarks?.showStars(false, this.to, this.sec);
+  }
+
   protected attackHitBox(): HitBox {
     return { cx: 0, cy: 0.5, cz: -0.5, w: 1, h: 1, d: 1 };
   }
@@ -182,6 +245,7 @@ export class IttanMomen extends YokaiBase {
     const dt = Math.min(0.5, Math.max(0, p.time - this.lastTime));
     this.lastTime = p.time;
     this.sec = p.time;
+    if (this.ride || this.rideOn > 0) return this.poseRide(dt);
     let phase = this.phase;
     let step = this.phaseStep;
     // 見本ページ（attack だけ 呼ぶ）でも 合図 → 突進 → 隙 が 見える ように

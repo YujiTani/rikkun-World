@@ -227,6 +227,9 @@ export interface Shared {
   kiteOf: Record<1 | 2, () => Vec3 | null>;
   /** MOMEN-1: 一反木綿と 仲良しに なった（実績。wireUi が 差しかえる） */
   onMomenFriendAch: (who: 1 | 2) => void;
+  /** MOMEN-1 PR 3: 乗れる 人か・やられて いるか（つなぎ込みが 人ごとに 登録）と 乗って 飛んだ 1 ステップ */
+  rideWho: Record<1 | 2, { allowed: () => boolean; down: () => boolean }>;
+  onMomenRideAch: (who: 1 | 2) => void;
   /** YUKI-1: ペアの 雪の 2 人を たおした（当てた 人） */
   onPairDefeatAch: (info: { hit1: boolean; hit2: boolean }) => void;
   domeEraseThisStep: boolean;
@@ -350,6 +353,8 @@ export function createShared(): Shared {
     onDefeatAch: () => {},
     kiteOf: { 1: () => null, 2: () => null },
     onMomenFriendAch: () => {},
+    rideWho: { 1: { allowed: () => true, down: () => false }, 2: { allowed: () => true, down: () => false } },
+    onMomenRideAch: () => {},
     onPairDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,

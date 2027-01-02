@@ -44,6 +44,14 @@ export function createYokaiHook(m: YokaiManager) {
       /** MOMEN-1 PR 2: 仲良し・友だち */
       momen: (id: number) => m.momenBond(id),
       momenFriend: (who: 1 | 2) => m.momenFriend(who),
+      /** MOMEN-1 PR 3: 乗って いる ようす（写し）・ゲージ・読みこみ */
+      ride: (who: 1 | 2) => {
+        const r = m.momenRide(who);
+        return r ? { ...r, hold: { ...r.hold } } : null;
+      },
+      momenGauge: (who: 1 | 2) => m.momenGauge(who),
+      setMomenGauge: (who: 1 | 2, n: number) => m.setMomenGauge(who, n),
+      restoreMomen: (data: unknown) => m.restoreMomen(data),
       /** MOMEN-1: まきつき落としの ようす（写し）。つかまって いなければ null */
       grab: () => {
         const g = m.grabInfo();

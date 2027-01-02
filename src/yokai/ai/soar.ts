@@ -229,7 +229,7 @@ export class YokaiSoarer {
   /** ねらえない・はなれすぎ（見えない だけ では 忘れない） */
   private lost(e: Ent): boolean {
     const { f, combat } = this.d;
-    return combat.dead() || Math.hypot(f.px - e.x, f.pz - e.z) > SENSE.kinds[e.kind].giveUp || Math.abs(f.py - e.y) > T.chaseDy;
+    return combat.dead() || (f.who === 2 ? f.riding2 : f.riding1) === true || Math.hypot(f.px - e.x, f.pz - e.z) > SENSE.kinds[e.kind].giveUp || Math.abs(f.py - e.y) > T.chaseDy;
   }
 
   private idle(e: Ent, s: SoarState): void {

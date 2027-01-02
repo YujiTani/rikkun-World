@@ -40,8 +40,12 @@ import type { WiredFrame } from './wire/save';
 import { createFootsteps } from '../fx/footsteps';
 import { feedArrowEvents } from '../duo/p2Feed';
 import { createPersonGrab } from './wire/grab';
+import { createRideWire, registerRider, rideKind, ridePadLabels } from './wire/momenRide';
+import { charBasePath } from './wire/player';
 import { createMomenHud } from './wire/momenHud';
 import { GRAB_DETAIL } from '../yokai/ai/soarTuning';
+import { RIDE_TUNING } from '../yokai/ai/rideTuning';
+import { DEFAULT_CAMERA_CONFIG } from '../camera/config';
 
 export function createStep(deps: WiredFrame): (dt: number) => void {
   const footsteps = createFootsteps(deps.fxSound);
@@ -102,6 +106,36 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       gadgets.kite.onHeld(null);
     },
   });
+  /** MOMEN-1: 1P の 乗る・飛ぶ（入力・体・カメラ・すわる 絵・ゲージ） */
+  registerRider(1, {
+    shared,
+    body: controller,
+    screenOpen: () => screen.mode() !== 'play' || screen.inventoryOpen(),
+    down: () => combat.dead(),
+    knocked: () => combat.knockedDown(),
+    carrying: () => animals.carrying() !== null,
+    sitting: () => seat.sitting() !== null,
+  });
+  const ride1 = createRideWire({
+    who: 1,
+    actions: game.input,
+    manager: () => yokaiM,
+    body: () => controller.state,
+    aimOrigin: (out) => rig.aimOrigin(out),
+    playing: () => screen.mode() === 'play' && !screen.inventoryOpen() && deps.lock.playInputEnabled(),
+    carrying: () => animals.carrying() !== null,
+    onMount: () => gadgets.kite.onHeld(null),
+    kind: () => rideKind(deps.charCtl.get().kind, blockDollOnly),
+    basePath: charBasePath,
+    scene: game.scene,
+    lighting: deps.lighting,
+    hud: document.getElementById('hud')!,
+    duo: () => shared.duoJoined(),
+    device: () => (lastPad === 'pad' ? 'pad' : 'key'),
+    padLabels: () => ridePadLabels(reader.getBinds()),
+    setHidden: (on) => rig.hideDoll(on),
+    turnCamera: (deg) => controller.set({ yawDeg: controller.state.yawDeg + deg }),
+  });
   /** MOMEN-1: 1P の ハートと たこの 手がかり */
   const momenHud1 = createMomenHud({ who: 1, manager: () => yokaiM, night: () => time.phase() === 'night' });
   const momenSlots1 = () => inventory.slots();
@@ -112,6 +146,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     applyUiAlpha(craft2Settings);
     time.update();
     grab1.input(); // 入力を 読む 物より 前（つかまって いる 間の ボタンは れんだに 数えて ゲームに わたさない）
+    ride1.input(); // 乗る・乗って いる 間の ボタンは ゲームに わたさない
     if (worldReady()) {
       shared.townRepairs?.step();
       shared.townCarpenterStep?.();
@@ -134,7 +169,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       const lm = legend.motion();
       const hm = hammer.motion(); // LEGEND-4: 大地のハンマー（振る間は 歩けない・急降下は その場で 止まって まっすぐ 落ちる）
       controller.motion.speedMul = bm.speedMul * wm.speedMul * (pmOn ? pm.speedMul : 1) * lm.speedMul * hm.speedMul * moveMulOf(w2, inventory.held()?.item ?? null, armor.equipped('legs')) * chillMulOf(combat);
-      controller.motion.jumpLocked = bm.jumpLocked || wm.jumpLocked || pm.jumpLocked || lm.jumpLocked || hm.jumpLocked;
+      controller.motion.jumpLocked = bm.jumpLocked || wm.jumpLocked || pm.jumpLocked || lm.jumpLocked || hm.jumpLocked || ride1.riding();
       controller.motion.noRun = lm.noRun || hm.noRun;
       applyTenshiMotion(controller.motion, inventory.held()?.item ?? null); // LEGEND-4: 天使の弓（空中ジャンプ・ゆっくり 落ちる）
       // WEAPON-9: シャイニングの うかぶ（重力を 使わず 目標の 高さへ）と カメラを 引く
@@ -142,6 +177,12 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       rig.distanceOverride = legend.camDistance() ?? camFx1.override() ?? shared.duoCamDistance; // COOP-1: 2 人のときは 引く（4d-0: 1P の よせ・引きの 口 camFx1 が 次）
       rig.pull.extra = grab1.cameraExtra(); // MOMEN-1: つかまって いる 間は 引く
       rig.pull.weight = rig.pull.extra / GRAB_DETAIL.cameraExtra;
+      const rideBase = rig.distanceOverride ?? DEFAULT_CAMERA_CONFIG.thirdPersonDistance;
+      const rideExtra = ride1.cameraExtra(rideBase); // MOMEN-1: 乗って いる 間は 中心から 7 ブロック
+      if (rideExtra > 0) {
+        rig.pull.extra = rideExtra;
+        rig.pull.weight = rideExtra / (RIDE_TUNING.camDistance - rideBase);
+      }
       // CHAR-2: わざのあいだは 向きを わざの向きに 固定（わざを始めたステップは あとで その場で）
       // WEAPON-3: 刀の わざ・パンチの あいだは 攻撃の向き u。攻撃・空ぶりは ＋マークへ 回らない（leftAims）
       // WEAPON-5: パリィの あいだは 今 向いている 方（カメラの 向き）を向く。始めた ステップは すべらず 止まる
@@ -149,7 +190,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       controller.motion.leftAims = !['attack', 'whiff'].includes(dig.attackPreview().use);
       controller.motion.stopNow = hm.stopNow;
       // HURT-1: 怯み中は 歩く・走る・ジャンプが きかない
-      controller.motion.noMoveInput = noMoveInputFor(1, combat) || grab1.held();
+      controller.motion.noMoveInput = noMoveInputFor(1, combat) || grab1.held() || ride1.riding();
       knockWatch.step(); // NOPPERA-1: ふっとんだら だっこ・たこを おろす
       // HOUSE-1D: 座って いる 間は 位置・向きを 固定（motion を 書くので 上の 行より あと、controller.update より 前）
       seat.update();
@@ -162,7 +203,9 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     // COOP-1 4d-0: 2 人の ときは 1P の 止め（体・ねらいは 進め、カメラだけ 止める）。2P の カメラの 止め・ゆれの 数えも ここ（当たりを 出す flush より 前）
     camFx1.update(dt);
     camFx2.step();
+    ride1.feed(); // 向きを 決めた あと・妖怪の 更新の 前
     if (worldReady()) yokaiM.update();
+    ride1.place(); // MOMEN-1: 乗って いれば 体を 置く
     grab1.place(); // MOMEN-1: つかまって いれば 体を 置く
     if (worldReady()) animals.update();
     // WEAPON-9: シャイニング F1〜240 は 持ちかえ・もちもの画面を 出せない
@@ -483,8 +526,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     }
     sky.update(game.camera);
     combatUi.clock.setTime(time.dayTick(), timeSettings, time.day() + 1);
-    crosshair.setVisible(rig.crosshairVisible() && screen.mode() === 'play');
-    yokaiFocus.update(hintVisible() && !grab1.held() ? dig.aimedYokaiId() : null);
+    crosshair.setVisible(rig.crosshairVisible() && screen.mode() === 'play' && !ride1.riding());
+    yokaiFocus.update(hintVisible() && !grab1.held() && !ride1.riding() ? dig.aimedYokaiId() : null);
     titleAnnounce.sync(yokaiM.announce());
     const feed = shared.duoJoined() ? shared.duoPaneFeed : null;
     // 持ち物・メニューを開いている間は 名前を出さない
@@ -520,7 +563,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
     if (feed === null) momenMarks.update(momen.view, game.camera);
     else feed.momen1 = momen.view;
     updateHint1Pad();
-    actionHint.update(hintVisible() && !grab1.held() ? actionHintLines(dig.previewRightClick(), dig.previewLeftClick(), { carryProgress: dig.carryProgress(), carrying: animals.carrying() !== null, held: tools.current().item, heldIsPickaxe: tools.current().kind === 'pickaxe', heldIsBlade: tools.current().kind === 'blade', momenKite: momen.button, get yakataChest() { return shared.yakataChestAimed(); } }) : {});
+    actionHint.update(hintVisible() && !grab1.held() && !ride1.riding() ? actionHintLines(dig.previewRightClick(), dig.previewLeftClick(), { momenRide: ride1.hint(), carryProgress: dig.carryProgress(), carrying: animals.carrying() !== null, held: tools.current().item, heldIsPickaxe: tools.current().kind === 'pickaxe', heldIsBlade: tools.current().kind === 'blade', momenKite: momen.button, get yakataChest() { return shared.yakataChestAimed(); } }) : {});
     farmHint.step();
     {
       // 農業の合図: 出ていない状態から 出たとき 1 件（見た目の文は ふりがなを 読みに直す）

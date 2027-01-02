@@ -327,6 +327,11 @@ export class AchievementSystem implements AchievementShowSource {
     this.run(() => this.bump('momenFriend', 1));
   }
 
+  /** MOMEN-1: 一反木綿で 飛んだ 1 ステップ */
+  feedMomenRide(): void {
+    this.run(() => this.bump('momenRide', 1));
+  }
+
   feedStorage(events: readonly StorageEvent[]): void {
     if (events.length === 0) return;
     this.run(() => applyStorageEvents(this.sink, events));

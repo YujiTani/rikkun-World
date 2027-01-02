@@ -52,31 +52,26 @@ import { createP2Wear } from '../../duo/p2Wear';
 import { createP2Feed, type P2Feed } from '../../duo/p2Feed';
 import { createP2Sounds, type P2Sounds } from '../../duo/p2Sounds';
 import { P2Life } from '../../duo/p2Life';
-import { sampleStacks } from '../../duo/sample';
-import { ALL_RECIPES } from '../../craft/recipes';
-import { ITEM_TYPES, itemType } from '../../inventory/items';
+import { itemType } from '../../inventory/items';
 import { pickableMate, pickLegend } from '../../duo/rules';
 import { createDuoLegend, type DuoLegend } from './duoLegend';
 import { wireDuoFarm, type DuoFarm } from './duoFarm';
 import { wireDuoAnimals, type DuoAnimals } from './duoAnimals';
 import { createDuoGadgets, type DuoGadgets } from './duoGadgets';
-import { kiteInfo, seatInfo } from '../../duo/p2Gadgets';
 import { DUO_TUNING } from '../../duo/tuning';
 import { bowActive } from '../../camera/weaponPose';
 import { wireBowAutoAim } from './bowAim';
 import { createP2Grab, type GrabWire } from './grab';
-import { shoulderAimDeg } from '../../duo/shoulderAim';
-import type { DuoPlayHook, DuoVec3 } from '../../duo/types';
-import type { ThunderHook } from '../../fx/thunderFx';
+import { createP2Ride, type RideWire } from './momenRide';
+import type { DuoVec3 } from '../../duo/types';
 import type { FlashSrc } from '../../duo/flash';
 import type { P2GashaPort } from './gashaPeople';
 import type { WiredLoop } from './save';
 import { createScrollPort } from './scrollPort';
+import { createDuoPlayHook } from './duoPlayHook';
 import { bladeWearPerHit } from '../../content/items/legend4Wear';
 import { townInside } from './town';
 import { townDigPort } from './townRepair';
-
-const DEG = Math.PI / 180;
 
 export interface DuoPlayCtx {
   deps: WiredLoop;
@@ -102,6 +97,9 @@ export interface DuoPlayCtx {
   shoulder2: (out: Vec3) => void;
   /** COOP-1 4d-1: 2P が 刀を 持って Shift（run）を 押した。2P の 人形の パリィの 絵を 先に 読む（1P の step.ts と 同じ。初回から 受けの 絵が 出る ように） */
   preloadParry: () => void;
+  /** MOMEN-1: 2P の すわる 絵の キャラ（null = 箱の 体）と、乗って いる 間 立って いる 体を かくす 口 */
+  kind: () => 'girl' | 'boy' | null;
+  setSeated: (on: boolean) => void;
   /** 2P の 向きを この 角度（度。+ が 右）だけ 回す（次の ステップの 2P の カメラへ。`duo.aimAt(2, …)` が 向きを 変える ため。毎ステップ 向きは カメラから もどされる） */
   lookBy: (deg: number) => void;
   /** 2P が 出る 所（1P の 横） */
@@ -161,6 +159,8 @@ interface Live {
   gadgets: DuoGadgets;
   /** MOMEN-1: 2P の まきつき落とし */
   grab: GrabWire;
+  /** MOMEN-1: 2P の 乗る・飛ぶ */
+  ride: RideWire;
 }
 
 /** 2P の パリィの 火花を 出す 刀の まん中（毎回 同じ 入れものに 書く） */
@@ -182,7 +182,7 @@ function handAt(p: Vec3): Vec3 {
 
 export function wireDuoPlay(c: DuoPlayCtx) {
   const { deps, ui, halves } = c;
-  const { shared, game, world, controller, w2, seed, toolConfig, digCfg, drops, fxSound, craft, storage, dig: dig1, combat: combat1, weaponFx, kodachiFx, achievements, animals, coopMenu: coopMenu1 } = deps;
+  const { shared, game, world, controller, w2, seed, toolConfig, digCfg, drops, fxSound, craft, storage, dig: dig1, combat: combat1, weaponFx, kodachiFx, achievements, animals } = deps;
   const p2 = shared.p2;
   // 2P の そうびの たいきゅうの 設定と 時計を 本物に（1P の armor と 同じ。COOP-1 4b）
   shared.p2Wear.settings = () => w2;
@@ -412,6 +412,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       viewYawDeg: () => ctl.state.yawDeg,
     });
     const grab = createP2Grab({ shared, actions: c.actions, body: ctl, invOpen: c.invOpen, down: () => life.down, animals, gadgets });
+    const ride = createP2Ride({ c, ctl, down: () => life.down, knocked: () => combat.knockedDown(), gadgets });
     const wear = createP2Wear({
       inventory: p2.inventory,
       armor: p2.armor,
@@ -458,7 +459,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       },
       lowerKite: () => gadgets.kite.onHeld(null),
     });
-    return { knockWatch, combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets, grab };
+    return { knockWatch, combat, life, dig, fx, tools, blade, sounds: createP2Sounds(fxSound, p2.armor), walkBody, ground, mate, yokai, wear, kodachi, parry, parryFx, ink: new KokuryuInkFx(game.scene), yata: new YatagarasuFx(game.scene), tenshi: createTenshiWire(game.scene, ctl, fxSound), hammer: hammer2!, gasha, legend, farm, feed, animals: ani, gadgets, grab, ride };
   }
 
   /** 2P の 足音。1P の step.ts と 同じ 決まり: 遊び画面が 開いて いない・やられて いない・ひるんで いない ときだけ 歩く */
@@ -479,6 +480,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     if (!l) return;
     const tick = game.tick + 1;
     l.grab.input();
+    l.ride.input();
     if (l.life.down) l.parry.cancel(tick); // 倒れた: 取り消し（入力が 通らない ので update も 自分で 取り消す）
     const pin = l.dig.parryInput(tick);
     if (pin.run && pin.active && isBladeItem(pin.item)) c.preloadParry();
@@ -493,7 +495,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     m.speedMul = p2SpeedMul(pm.speedMul, lm.speedMul, w2, p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), wm.speedMul) * hm.speedMul * bm.speedMul * chillMulOf(l.combat); // 風神剣・はやてわらじの 速さも
     m.jumpLocked = p2JumpLocked(pm.jumpLocked, lm.jumpLocked, hm.jumpLocked, wm.jumpLocked) || bm.jumpLocked;
     m.noRun = lm.noRun || hm.noRun; m.hoverY = lm.hoverY ?? hm.hoverY; m.stopNow = hm.stopNow;
-    m.noMoveInput = noMoveInputFor(2, l.combat) || l.grab.held(); // NOPPERA-1: ふっとび〜起き上がり
+    m.noMoveInput = noMoveInputFor(2, l.combat) || l.grab.held() || l.ride.riding(); m.jumpLocked ||= l.ride.riding(); l.ride.feed(); // NOPPERA-1: ふっとび〜起き上がり
     m.faceDeg = pm.jumpLocked || hm.jumpLocked ? c.ctl2().state.yawDeg : (lm.faceDeg ?? null); // パリィの あいだは 今 向いている 方を向く。わざの あいだは わざの 向き
     applyTenshiMotion(m, p2.inventory.held()?.item ?? null); // LEGEND-4: 2P の 天使の弓（のこりは 2P の 体に 1 つ）
   }
@@ -535,12 +537,14 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     hintIn.playing = playing;
     hintIn.keyboard = deps.gamepadApi.router.keyboardOwner();
     hintIn.down = l.life.down;
+    hintIn.crosshairVisible = !l.ride.riding();
+    hintIn.ctx.momenRide = l.ride.hint();
     hintIn.ctx.momenKite = momenHud2(tool.item ?? null, l.gadgets.kite.up(), playing && !l.life.down);
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();
     const bs = l.blade.state();
     aimStep.hint = actionHintView(hintIn);
-    aimStep.crossVisible = playing;
+    aimStep.crossVisible = playing && !l.ride.riding();
     aimStep.blade = bs;
     aimStep.stance = playing && bs.item !== null ? bs.stance : null;
     aimStep.bowStage = playing ? l.tools.bow().pose().stage : 0;
@@ -552,8 +556,9 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   function step(dt: number): void {
     const l = live;
     if (!l) return;
+    l.ride.place(); // MOMEN-1: 乗って いれば 体を 置く
     l.grab.place();
-    deps.camFx2.extra = l.grab.cameraExtra();
+    deps.camFx2.extra = l.ride.cameraExtra(DUO_TUNING.cameraSplit) || l.grab.cameraExtra();
     // 小太刀の 追い打ちは 先に 1 ステップ すすめ、このステップの 当たりは あとで 入れる（当てた ステップを 0 に する ため。1P と 同じ 順）
     l.kodachi.step();
     l.dig.update();
@@ -625,112 +630,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     halves.step(dt, yk.inkDim(2), withSlow(buffsOf(p2.inventory.held()?.item ?? null, p2.armor.equipped('legs'), buffSrc2), live?.combat.moveMul() ?? 1), deps.reducedMotionMq?.matches ?? false, show.craft, open2 ? halvesCoveredBy(2, true) : NO_HALVES);
   }
 
-  let thunder1: ThunderHook | null = null;
-  const thunder1Hook = (): ThunderHook => (thunder1 ??= deps.thunderFx.hook(game));
-
-  const invOf = (who: 1 | 2): Inventory | null => (who === 1 ? deps.inventory : live ? p2.inventory : null);
-  const ctlOf = (who: 1 | 2): PlayerController | null => (who === 1 ? controller : live ? c.ctl2() : null);
-
-  const hook: DuoPlayHook = {
-    blade2: () => live?.blade.state() ?? null,
-    aimAt(who, cell) {
-      const ctl = ctlOf(who);
-      if (!dev || !ctl) return;
-      if (who === 1) {
-        // 1P の ねらいの 線は 肩の 点 S から 出る（目から 向けると 右へ ずれて 外れる）ので、S から まとの 中心を 通る 向きに する
-        ctl.set(shoulderAimDeg(deps.rig.getInfo().pivot, cell));
-        return;
-      }
-      const p = ctl.state.position;
-      const dx = cell.x + 0.5 - p.x;
-      const dy = cell.y + 0.5 - (p.y + ctl.settings.eyeHeight);
-      const dz = cell.z + 0.5 - p.z;
-      const len = Math.hypot(dx, dy, dz) || 1;
-      const yaw = Math.atan2(dx, -dz) / DEG;
-      // 2P の 向き（yaw）は 毎ステップ 2P の カメラから もどされる ので、カメラも 同じ だけ 回す（ctl.set だけだと 次の ステップで 消える）
-      if (who === 2) c.lookBy((((yaw - ctl.state.yawDeg + 180) % 360) + 360) % 360 - 180);
-      ctl.set({ yawDeg: yaw, pitchDeg: Math.asin(dy / len) / DEG });
-    },
-    target(who) {
-      const t = who === 1 ? dig1.target() : (live?.dig.target() ?? null);
-      return t ? { block: { ...t.block }, place: { ...t.place }, id: t.id } : null;
-    },
-    frame(who) {
-      const fx = who === 1 ? shared.fx : live?.fx;
-      if (!fx) return { visible: false, color: '' };
-      const mat = fx.outline.mesh.material as THREE.MeshBasicMaterial;
-      return { visible: fx.outline.mesh.visible, color: `#${mat.color.getHexString()}` };
-    },
-    give(who, item, count, slot = 0) {
-      const inv = invOf(who);
-      if (!dev || !inv) return;
-      inv.setSlot(slot, { item, count });
-      inv.select(slot);
-    },
-    sample(who) {
-      const inv = invOf(who);
-      if (!dev || !inv) return;
-      inv.clear();
-      sampleStacks(ITEM_TYPES, ALL_RECIPES, inv.size).forEach((s, i) => inv.setSlot(i, s));
-      inv.select(0);
-    },
-    // COOP-1 5f-2（§12.0）: その人の ホットバーの 選びを slot（0 はじまり）に する（2P の えらんだ 名前を UI 検査で 出す ため）
-    select(who, slot) {
-      const inv = invOf(who);
-      if (!dev || !inv) return;
-      inv.select(slot);
-    },
-    count: (who, item) => invOf(who)?.count(item) ?? 0,
-    armor: (who) => (who === 1 ? deps.armor.snapshot() : live ? p2.armor.snapshot() : null),
-    equip(who, head, body, arms = null, legs = null) {
-      if (!dev) return;
-      if (who === 1) deps.armor.set(head, body, arms, legs);
-      else if (live) p2.armor.set(head, body, arms, legs);
-    },
-    // COOP-1 5f-1（§12.0・AC174）: その人の 半分に 出ている ヒント。1P は 今の `#action-hint` の 中身 ＋ pad。2P が いなければ who 2 は null
-    actionHint: (who) => c.aim.hint(who),
-    hearts(who) {
-      if (who === 1) return { hp: combat1.hp(), maxHp: combat1.maxHp(), down: combat1.dead() };
-      return live ? { hp: live.life.hp, maxHp: live.life.maxHp, down: live.life.down } : { hp: 0, maxHp: 0, down: false };
-    },
-    level: (who) => (who === 1 ? deps.level.get() : live ? p2.levels.get() : null),
-    setLevel(who, level, xp = 0) {
-      if (!dev) return;
-      (who === 1 ? deps.level : p2.levels).set(level, xp);
-    },
-    addXp(who, amount) {
-      if (!dev) return;
-      (who === 1 ? deps.level : p2.levels).addXp(amount);
-    },
-    hurt(who, amount) {
-      if (!dev) return;
-      if (who === 1) {
-        // by なしの debugDamage は playerHit を 出さない ので、1P の ふちは ここで 光らせる（2P の life.damage と 同じ 見え方）
-        combat1.debugDamage(amount);
-        deps.combatUi.edge.flash();
-      } else live?.life.damage(amount, { type: 'yokai' });
-    },
-    legend: (who) => shared.legendFor(who)?.state() ?? null, // 4d-2（§12.0）: その人の わざ（legend.state() と 同じ 形）。下は 雷の 絵の 窓口
-    // COOP-1 5a（§12.0）: その人の 半分の 畑の 合図・しるしの 中身（1P は 今の チップと farm.hud()。2P が いなければ who 2 は null）
-    farmHint: (who) => (who === 1 ? deps.farmHint.model.current() : (live?.farm.hintKind() ?? null)),
-    farmAim: (who) => {
-      if (who === 2) return shared.p2FarmAim();
-      const t = dig1.target();
-      return t ? deps.farm.aim(t.block.x, t.block.y, t.block.z) : null;
-    },
-    // COOP-1 5e（§12.0）: その人の すわって いる 物・たこ（1P は 今の seat・kite と 同じ 中身。2P が いなければ who 2 は null）
-    seat: (who) => seatInfo(who === 1 ? deps.seat : (live?.gadgets.seat ?? null)),
-    kite: (who) => kiteInfo(who === 1 ? deps.gadgets.kite : (live?.gadgets.kite ?? null)),
-    thunder: (who) => pickLegend(who, live !== null, thunder1Hook(), live?.legend.thunderHook() ?? null),
-    // COOP-1 5c（§12.0）: だっこ・とりごやの メニュー（1P は 今の 物。2P が いなければ who 2 は null）
-    carrying: (who) => (who === 1 || live ? animals.carrying(who) : null),
-    coopMenu: (who) => (who === 1 ? coopMenu1.model.info() : (live?.animals.menuInfo() ?? null)),
-    coopMenuPress(who, button, id) {
-      if (!dev) return;
-      if (who === 1) coopMenu1.press(button, id);
-      else live?.animals.menuPress(button, id);
-    },
-  };
+  const hook = createDuoPlayHook({ deps, ctl2: c.ctl2, lookBy: c.lookBy, aimHint: (who) => c.aim.hint(who), dev, live: () => live });
 
   return {
     hook,
@@ -773,6 +673,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       live?.animals.dispose();
       live?.gadgets.dispose();
       live?.grab.dispose();
+      live?.ride.dispose();
       live = build();
     },
     onLeave(): void {
@@ -791,6 +692,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       live?.farm.dispose();
       live?.animals.dispose();
       live?.grab.dispose();
+      live?.ride.dispose();
       live?.gadgets.dispose(); // COOP-1 5e: 待ちを 消し・たこを おろし・立たせる
       live = null;
       deps.gadgets.sleep.settle(); // 待って いた 1P は この ステップから 1 人の ときと 同じ ねむり（sleepReady が 1 に なった）

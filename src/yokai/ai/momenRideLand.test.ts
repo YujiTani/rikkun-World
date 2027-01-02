@@ -143,6 +143,13 @@ describe('AC38: マネージャが 妖怪と noLandAt を わたす', () => {
     expect(flat(near.at, { ...near.at, ...foe })).toBeGreaterThanOrEqual(10);
   });
 
+  it('昼の 一反木綿は 妖怪の 距離に 数えない（近くに いても 真下へ 降りる）', () => {
+    const near = run((s, u) => {
+      s.r.m.spawn('ittan_momen', u.x + 5, FEET + 6, u.z, { ai: false });
+    });
+    expect(flat(near.at, near.under)).toBeLessThanOrEqual(1.5);
+  });
+
   it('noLandAt の 所には 降りない', () => {
     const ng = run(undefined, { noLandAt: (x: number) => Math.abs(x - CENTER) < 12 });
     expect(Math.abs(ng.at.x - CENTER)).toBeGreaterThanOrEqual(12);

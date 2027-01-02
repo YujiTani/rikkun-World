@@ -624,6 +624,8 @@ export function wireAchievements(deps: WiredWeaponFx) {
     achievements.withWho(who, () => achievements.feedDefeat({ kind, tick: game.tick, with: defeatWith(who === 2 ? shared.p2.inventory : inventory), hp: who === 2 ? shared.p2Hp() : combat.hp() }));
   };
   shared.onMomenFriendAch = (who) => achievements.withWho(who, () => achievements.feedMomenFriend()); // MOMEN-1
+  const feedRide = (): void => achievements.feedMomenRide();
+  shared.onMomenRideAch = (who) => achievements.withWho(who, feedRide);
   // YUKI-1: 「ゆきの ふたり」は 2 人で 1 つ。持ち主は 1P（1P が 当てて いない ときだけ 2P）
   shared.onPairDefeatAch = (info) => achievements.withWho(info.hit1 ? 1 : 2, () => achievements.feedYukiPair());
   return {

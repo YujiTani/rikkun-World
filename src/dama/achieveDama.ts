@@ -46,7 +46,7 @@ export const ACHIEVE_DAMA: readonly { readonly dama: number; readonly ids: reado
       'break.coal_ore.10', 'break.iron_ore.10', 'break.sekkaiseki.1', 'break.hotaruishi.1', 'break.all.500', 'place.kawara.10',
       'place.brick.10', 'place.torch.10', 'place.torch.50', 'craft.iron_pickaxe.1', 'craft.katana.1', 'craft.naginata.1', 'craft.yumi.1',
       'craft.long_watering_can.1', 'craft.all.50', 'bake.all.50', 'obtain.all.1000', 'store.full.1', 'defeat.all.10', 'defeat.karakasa.10',
-      'defeat.chochin.10', 'defeat.rokurokubi.10', 'defeat.tako_hachimaki.10', 'defeat.noppera_tsurutsuru.10', 'defeat.noppera_kazekiri.10', 'defeat.noppera_oowaraji.10', 'defeat.ittan_momen.10', 'defeat.yuki_jijii.10', 'defeat.yuki_onna.10', 'yuki.pair.1', 'blade.combo3.1', 'defeat.chain.1', 'guard.all.10',
+      'defeat.chochin.10', 'defeat.rokurokubi.10', 'defeat.tako_hachimaki.10', 'defeat.noppera_tsurutsuru.10', 'defeat.noppera_kazekiri.10', 'defeat.noppera_oowaraji.10', 'defeat.ittan_momen.10', 'defeat.yuki_jijii.10', 'defeat.yuki_onna.10', 'yuki.pair.1', 'momen.ride.1', 'blade.combo3.1', 'defeat.chain.1', 'guard.all.10',
       'arrow.shot.100', 'arrow.hit.10', 'mine.chest.1', 'walk.5000', 'tool.broken.10', 'visit.country.mori.1', 'visit.country.ookina.1',
       'visit.country.hana.1', 'visit.country.sunahama.1', 'visit.country.susuki.1', 'visit.country.take.1', 'farm.till.10',
       'farm.plant.10', 'farm.harvest.10', 'eat.all.10', 'find.oldfarm.1', 'find.wild.10', 'farm.water.10', 'farm.pet.10',
