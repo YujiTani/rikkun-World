@@ -48,3 +48,9 @@
 | 1 | dev | code-reviewer | 【重大】PR2 27033efb: 友だちを `yokai.list()` で当たりを取る所で除いていない。`tools/blade/BladeSystem.ts` の突きは 1 体だけなので前で待つ友だちが吸って敵に当たらない。けさ・`legend/WaveSystem.ts`・`LegendSystem.ts`（雷・ドーム）・`gnomeSweep.ts` も友だちに当たりの演出と摩耗。`PlayerController.nearYokai` は踏み込みが友だちで止まる | `friend` の印を一部の場所だけで見た | 除き忘れ | 直した（各所で friend を飛ばす。突き・けさ・切り上げの後ろの敵のユニット 3 件） |
 | 1 | dev | code-reviewer | 【軽微】PR2: 毎ステップの new（`game/step.ts` の momenHud1 の引数と closure、`momenHud.ts` の 2P、`presenter.infoOf` の spread）と `momenMarks.ts` の毎回の offsetWidth | 使い回していない | | 直した |
 | 2 | dev | code-reviewer | 【軽微】PR2 再確認（49f92c8a・ecef978a）: 重大（友だちに当たる）は塞がった。毎ステップの new の軽微も直った。ハートは毎フレームの new なし・2P にも出る。新しい指摘なし | | | 直した |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: `momenRideParts.test.ts` の 'oak_leaves' は無いブロック id（葉は 'leaves'）。正しい実装が落ちる／葉を確かめていない | id の書きまちがい | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC38「ぜんぶ妖怪の近くなら一番遠い所」は (95.5,48.5) が 10 以上離れていて逃げ道の分岐を通らない。マネージャが threats・noLandAt を渡すことも未確認（降下中の妖怪の確認が空振り。前から居る妖怪の対照がない） | 数の確かめ不足・対照なし | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: 落下ダメージ 0（AC37・41・88・89）と AC36（ダメージ 4・降ろされない・押されない）がどこにもない。ユニットの combat は代役、E2E は体力を見ない | 本物の PlayerCombat を使っていない | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC33 の葉・滝・世界のはし・地下の入口、AC48 の「30 ステップに 1 回まで」がない（地下の判定の口が約束にない） | 基準の抜け | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【重大】PR3 テスト: AC89 うしろの人がやられた、2P が前（操縦）、後ろの人の友だちのゲージが減らない（PO 判断。約束は「決めていない」のまま）、時間切れで 2 人とも降りる、がない | 2 人の場面の抜け | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |
+| 5 | dev | code-reviewer | 【軽微】PR3 テスト: 乗っている間ハートを出さない、AC93 の 1 人 3 サイズ、AC92 の 2P の＋、カメラ 7 のつなぎ込み（AC44）、AC35 の E2E（primary でブロックが変わらないことを見ていない）、AC87 の E2E（布の向きを前と比べていない）、AC77 の回数の上限がゆるい | | | 直した（tester 2027-01-02。実装後に赤→緑を確かめる） |

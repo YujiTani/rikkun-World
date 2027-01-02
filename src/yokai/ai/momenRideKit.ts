@@ -57,9 +57,9 @@ export function ride(o: RideSetup = {}) {
   const view = { yaw: 90 };
   const p2 = { on: o.two ?? false, targetable: true, down: false, position: { x: CENTER, y: FEET, z: CENTER + 2 } };
   const down = { 1: false, 2: false };
-  const log = { mount: [] as [Who, string][], notice: [] as Who[], steps: [] as Who[], refuse: [] as Who[] };
+  const log = { riding2: [] as boolean[], mount: [] as [Who, string][], notice: [] as Who[], steps: [] as Who[], refuse: [] as Who[] };
   const extra = {
-    partner: () => (p2.on ? { position: p2.position, targetable: p2.targetable, hurt: () => true, viewYawDeg: () => 90 } : null),
+    partner: () => (p2.on ? { position: p2.position, targetable: p2.targetable, hurt: () => true, viewYawDeg: () => 90, setRiding: (on: boolean) => log.riding2.push(on) } : null),
     rideDown: (who: Who) => down[who],
     onMomenMount: (who: Who, seat: string) => log.mount.push([who, seat]),
     onMomenNotice: (who: Who) => log.notice.push(who),

@@ -30,7 +30,7 @@ async function friendAhead(page: Page): Promise<number> {
     const h = (window as any).__rikkun;
     h.yokai.clear();
     h.player.set({ position: { x: 16.5, y: feet, z: 16.5 }, velocity: { x: 0, y: 0, z: 0 } });
-    (window as any).__arena.floor(0, 0, 64, 32, { y: feet - 1 });
+    (window as any).__arena.floor(0, 0, 64, 32, { y: feet - 1, block: 'dirt' });
     h.player.set({ position: { x: 16.5, y: feet, z: 16.5 }, velocity: { x: 0, y: 0, z: 0 }, yaw: 90, pitch: 0 });
     h.time.set(1000);
     h.step(30); // 止まって いる ことに してから 出す
@@ -82,6 +82,29 @@ const state = (page: Page) =>
     return { ride: h.yokai.ride(1), player: h.player.get().position, gauge: h.yokai.momenGauge(1) };
   });
 
+/** 下を ねらって たたき つづけ、変わった ブロックの 数を 返す */
+const digDown = (page: Page) =>
+  page.evaluate((floor) => {
+    const h = (window as any).__rikkun;
+    const p = h.player.get().position;
+    const cells: [number, number, number][] = [];
+    for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) cells.push([Math.floor(p.x) + x, floor, Math.floor(p.z) + z]);
+    const read = () => cells.map((c) => h.world.getBlock(...c));
+    const before = read();
+    h.player.set({ pitch: -55 });
+    // ほるのは「ためて → はなして 押しなおす」ので、何回か 押しなおす
+    for (let i = 0; i < 4; i++) {
+      h.input.press('primary');
+      h.step(90);
+      h.input.release('primary');
+      h.step(2);
+    }
+    h.player.set({ pitch: 0 });
+    return read().filter((b: string, i: number) => b !== before[i]).length;
+  }, FLOOR);
+
+const camDistance = (page: Page) => page.evaluate(() => (window as any).__rikkun.camera.get().distanceToPivot as number);
+
 /** 見えて いる 2 つの 四角が 重ならない */
 async function apart(page: Page, a: string, b: string) {
   const [x, y] = await Promise.all([page.locator(a).boundingBox(), page.locator(b).boundingBox()]);
@@ -105,6 +128,7 @@ test('AC45: 右クリックで 乗る → 前・上 → 止まる → 読みな�
   let id = await friendAhead(page);
   const crosshair = page.locator('#crosshair');
   await expect(crosshair).toBeVisible();
+  const footCam = await camDistance(page);
   await lookAtFriend(page, id);
   await click(page, 'secondary');
   await page.evaluate(() => (window as any).__rikkun.step(90));
@@ -113,6 +137,17 @@ test('AC45: 右クリックで 乗る → 前・上 → 止まる → 読みな�
   await expect(page.locator('[data-testid="momen-fly-hint"]')).toBeVisible();
   await expect(page.locator('[data-testid="momen-gauge"]')).toBeVisible();
   await page.screenshot({ path: 'test-shots/momen3-ride.png' });
+
+  // 乗っている 間は ほれない（AC35）
+  expect(await digDown(page), '乗っている 間は ブロックが 変わらない').toBe(0);
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await page.evaluate(() => (window as any).__rikkun.step(2));
+    await apart(page, '[data-testid="momen-gauge"]', '#hotbar');
+    await apart(page, '[data-testid="momen-gauge"]', '#hearts');
+    await page.screenshot({ path: `test-shots/momen3-1p-${size.width}.png` });
+  }
+  await page.setViewportSize(SIZES[0]!);
 
   const before = (await state(page)).player;
   await hold(page, ['moveForward', 'jump'], 90);
@@ -125,6 +160,8 @@ test('AC45: 右クリックで 乗る → 前・上 → 止まる → 読みな�
   const b = (await state(page)).player;
   expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeLessThan(0.05);
   await page.screenshot({ path: 'test-shots/momen3-sky.png' });
+  // 空では 壁が ないので カメラは 7（AC44 の つなぎ込み）
+  expect(Math.abs((await camDistance(page)) - 7)).toBeLessThan(0.3);
 
   // 飛んでいる 間の セーブ → 地面から 始まる（AC42）
   await page.evaluate(() => (window as any).__rikkun.save.now());
@@ -168,7 +205,10 @@ test('AC45: 右クリックで 乗る → 前・上 → 止まる → 読みな�
     return Math.hypot(f.x - p.x, f.z - p.z);
   });
   expect(near).toBeLessThan(6);
+  expect(Math.abs((await camDistance(page)) - footCam)).toBeLessThan(0.3);
   await page.screenshot({ path: 'test-shots/momen3-landed.png' });
+  // 対照: 降りれば 同じ 操作で ほれる
+  expect(await digDown(page)).toBeGreaterThan(0);
 });
 
 test('AC86〜88・93: 2P は うしろに 乗って 見まわせる。降りるのは 前の 人だけ', async ({ page }) => {
@@ -182,6 +222,8 @@ test('AC86〜88・93: 2P は うしろに 乗って 見まわせる。降りる�
     h.duo.join();
     h.step(10);
   });
+  const marks = [page.locator('[data-testid="duo-crosshair-p1"]'), page.locator('[data-testid="duo-crosshair-p2"]')];
+  for (const m of marks) await expect(m).toBeVisible();
   await lookAtFriend(page, id);
   await click(page, 'secondary');
   await page.evaluate(() => (window as any).__rikkun.step(90));
@@ -216,15 +258,18 @@ test('AC86〜88・93: 2P は うしろに 乗って 見まわせる。降りる�
   await l2();
   expect((await both()).two).toMatchObject({ seat: 'back', owner: 1 });
   await expect(page.locator('[data-testid="momen-gauge-p2"]')).toBeVisible();
+  for (const m of marks) await expect(m).toBeHidden();
 
   // 右スティックで 2P だけ 見まわす → 布の 向きは 変わらない
+  const heading = (await both()).one.yawDeg;
   const yaw0 = await page.evaluate(() => (window as any).__rikkun.duo.viewports()[1].yawDeg);
   await setFakePad(page, 1, { axes: [0, 0, 1, 0] });
   await page.evaluate(() => (window as any).__rikkun.step(30));
   await setFakePad(page, 1, { axes: [0, 0, 0, 0] });
   const yaw1 = await page.evaluate(() => (window as any).__rikkun.duo.viewports()[1].yawDeg);
   expect(Math.abs(((yaw1 - yaw0 + 540) % 360) - 180)).toBeGreaterThan(20);
-  expect((await both()).one.yawDeg).toBeCloseTo((await both()).two.yawDeg, 1);
+  expect((await both()).one.yawDeg).toBeCloseTo(heading, 1);
+  expect((await both()).two.yawDeg).toBeCloseTo(heading, 1);
 
   await hold(page, ['jump'], 90);
   await l2();
@@ -248,4 +293,5 @@ test('AC86〜88・93: 2P は うしろに 乗って 見まわせる。降りる�
     return [h.player.get().position.y, h.duo.pos(2).y];
   });
   for (const v of y) expect(Math.abs(v - FEET)).toBeLessThan(0.2);
+  for (const m of marks) await expect(m).toBeVisible();
 });

@@ -112,7 +112,7 @@ describe('AC38: 安全な 所', () => {
   const C = Math.floor(CENTER);
   const dist = (p: Vec3) => Math.hypot(p.x - from.x, p.z - from.z);
   /** まん中の (2r+1) 角の 地面を block に */
-  const patch = (block: 'water' | 'magma' | 'oak_leaves', r = 5) => {
+  const patch = (block: 'water' | 'magma' | 'leaves', r = 5) => {
     const w = flatWorld();
     w.fill(C - r, FEET - 1, C - r, C + r, FEET - 1, C + r, block as never);
     return w;
@@ -124,7 +124,7 @@ describe('AC38: 安全な 所', () => {
     expect(dist(at)).toBeLessThanOrEqual(0.8);
   });
 
-  it.each(['water', 'magma', 'oak_leaves'] as const)('%s には 降りない', (block) => {
+  it.each(['water', 'magma', 'leaves'] as const)('%s には 降りない', (block) => {
     const at = find(patch(block), from, { range: 48 })!;
     expect(Math.max(Math.abs(at.x - from.x), Math.abs(at.z - from.z))).toBeGreaterThan(block === 'magma' ? 6 : 5);
     expect(dist(at)).toBeLessThanOrEqual(10);
@@ -151,13 +151,29 @@ describe('AC38: 安全な 所', () => {
     expect(dist(find(flatWorld(), from, { range: 48, threats: [{ ...foe, y: FEET + 12 }] })!)).toBeLessThanOrEqual(0.8);
   });
 
-  it('妖怪だけで ぜんぶ だめなら いちばん 遠い所。水には 降りない', () => {
-    const threats: Vec3[] = [];
-    for (let x = 0; x < 96; x += 8) for (let z = 0; z < 96; z += 8) if (x !== 88 || z !== 48) threats.push({ x, y: FEET, z });
-    const at = find(flatWorld(), from, { range: 48, threats })!;
-    expect(at).not.toBeNull();
-    expect(Math.hypot(at.x - 88, at.z - 48)).toBeLessThanOrEqual(8);
-    expect(find(patch('water', 60), from, { range: 48, threats })).toBeNull();
+  /** 海の 中の 石の 細道（x 44〜52）。西の はしの 妖怪から どこも 10 未満 */
+  const strip = () => {
+    const w = flatWorld();
+    w.fill(0, FEET - 1, 0, 95, FEET - 1, 95, 'water');
+    w.fill(44, FEET - 1, 47, 52, FEET - 1, 49, 'stone');
+    return w;
+  };
+  const foe = { x: 44.5, y: FEET, z: 48.5 };
+
+  it('妖怪だけで ぜんぶ だめなら、妖怪から いちばん 遠い所', () => {
+    expect(Math.abs(find(strip(), from, { range: 48 })!.x - from.x), '妖怪が なければ 近い所').toBeLessThanOrEqual(0.8);
+    const at = find(strip(), from, { range: 48, threats: [foe] })!;
+    expect(at, '距離の 条件だけは はずす').not.toBeNull();
+    expect(at.y).toBe(FEET);
+    expect(at.x).toBeGreaterThanOrEqual(51);
+    expect(Math.hypot(at.x - foe.x, at.z - foe.z)).toBeLessThan(10);
+  });
+
+  it('はずすのは 距離だけ（水・noLandAt は そのまま）', () => {
+    const ng = find(strip(), from, { range: 48, threats: [foe], noLandAt: (x) => x >= 49 })!;
+    expect(ng.x).toBeGreaterThan(47);
+    expect(ng.x).toBeLessThan(49);
+    expect(find(patch('water', 60), from, { range: 48, threats: [foe] })).toBeNull();
   });
 
   it('AC48: 広さ 24 → 48 で、ブロックを 見る 回数は 4.8 倍 以下', () => {

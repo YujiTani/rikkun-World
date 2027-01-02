@@ -111,13 +111,56 @@ describe('降りる（AC37）', () => {
     };
     const plain = run();
     const foe = run((s, u) => {
-      s.r.clock.phase = 'night';
-      s.r.m.spawn('ittan_momen', u.x + 5, FEET, u.z, { ai: false });
+      s.r.m.spawn('karakasa', u.x + 5, FEET, u.z, { ai: false });
     });
     expect(flat(foe.at, plain.at)).toBeLessThanOrEqual(0.1);
     const filled = run((s, u) => s.r.world.fill(Math.floor(u.x) - 1, FEET, Math.floor(u.z) - 1, Math.floor(u.x) + 1, FEET + 2, Math.floor(u.z) + 1, 'stone'));
     expect(filled.at.y === FEET || filled.at.y === FEET + 3).toBe(true);
     expect(filled.w.isSolid(Math.floor(filled.at.x), Math.floor(filled.at.y + 0.5), Math.floor(filled.at.z))).toBe(false);
+  });
+});
+
+describe('AC38: マネージャが 妖怪と noLandAt を わたす', () => {
+  /** 高く 上がって から、`before` を して「降りる」 */
+  const run = (before?: (s: S, u: { x: number; y: number; z: number }) => void, options?: Record<string, unknown>) => {
+    const s = ride({ options });
+    const id = s.board();
+    climb(s, 240);
+    const under = s.friendPos(id);
+    before?.(s, under);
+    s.press(1, { getOff: true });
+    return { at: land(s), under };
+  };
+
+  it('前から いる 妖怪の よこ 10 より 近くには 降りない（対照: いなければ 真下）', () => {
+    const plain = run();
+    expect(flat(plain.at, plain.under)).toBeLessThanOrEqual(1.5);
+    const foe = { x: 0, z: 0 };
+    const near = run((s, u) => {
+      Object.assign(foe, { x: u.x + 3, z: u.z });
+      s.r.m.spawn('karakasa', foe.x, FEET, foe.z, { ai: false });
+    });
+    expect(flat(near.at, { ...near.at, ...foe })).toBeGreaterThanOrEqual(10);
+  });
+
+  it('noLandAt の 所には 降りない', () => {
+    const ng = run(undefined, { noLandAt: (x: number) => Math.abs(x - CENTER) < 12 });
+    expect(Math.abs(ng.at.x - CENTER)).toBeGreaterThanOrEqual(12);
+  });
+
+  it('AC48: 飛んでいる 間の 安全な所さがしは 30 ステップに 1 回まで', () => {
+    let calls = 0;
+    const s = ride({ options: { noLandAt: () => (calls++, false) } });
+    s.board();
+    s.press(1, { forward: true });
+    let last = calls;
+    let searched = 0;
+    s.step(600, () => {
+      if (calls !== last) searched++;
+      last = calls;
+    });
+    expect(searched, '飛んでいる 間も さがす（セーブの 足もと）').toBeGreaterThan(0);
+    expect(searched).toBeLessThanOrEqual(21);
   });
 });
 

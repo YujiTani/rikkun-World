@@ -193,6 +193,42 @@ describe('飛べる所（§4.6）', () => {
     expect(s.friendPos(id).x).toBeLessThanOrEqual(wall - 0.5);
   });
 
+  it.each(['leaves', 'water'] as const)('AC33: %s の かべ（葉・滝）も 手前で 止まり、変わらない', (block) => {
+    const w = flatWorld();
+    const wall = Math.floor(CENTER) + 8;
+    w.fill(wall, FEET, 0, wall, 60, 95, block);
+    const s = ride({ world: w, options: { terrainHeight: () => FEET } });
+    const id = s.board();
+    s.press(1, { forward: true });
+    s.step(600);
+    expect(s.friendPos(id).x).toBeGreaterThan(wall - 2);
+    expect(s.friendPos(id).x).toBeLessThanOrEqual(wall - 0.5);
+    for (const y of [FEET, FEET + 1, 40]) expect(w.getBlock(wall, y, Math.floor(CENTER))).toBe(block);
+    expect(s.info(1)?.stage).toBe('fly');
+    expect(s.r.hits).toEqual([]);
+  });
+
+  it('AC33: 世界の はしで 止まる', () => {
+    const s = ride();
+    const id = s.board();
+    s.press(1, { forward: true });
+    s.step(600);
+    expect(s.friendPos(id).x).toBeGreaterThan(96 - 3);
+    expect(s.friendPos(id).x).toBeLessThanOrEqual(96 - 0.5);
+    expect(s.info(1)?.stage).toBe('fly');
+  });
+
+  it('AC33: 地下の 入口（地面が 上に 6 以上）で 止まる', () => {
+    const mouth = Math.floor(CENTER) + 8;
+    const s = ride({ options: { groundY: (x: number) => (x >= mouth ? FEET + 10 : FEET), terrainHeight: () => FEET } });
+    const id = s.board();
+    s.press(1, { forward: true });
+    s.step(600);
+    expect(s.friendPos(id).x).toBeGreaterThan(mouth - 2);
+    expect(s.friendPos(id).x).toBeLessThanOrEqual(mouth + 0.5);
+    expect(s.info(1)?.stage).toBe('fly');
+  });
+
   it('下は 地面・水面から 0.5。水には 入らない', () => {
     const w = flatWorld();
     const s = ride({ world: w });
@@ -240,16 +276,18 @@ describe('飛べる所（§4.6）', () => {
     s.press(1, { forward: true });
     s.step(60);
     const from = calls;
+    let steps = 0;
     let worst = 0;
     let last = s.info(1)!.speed;
     const watch = () => {
+      steps++;
       const v = s.info(1)!.speed;
       worst = Math.max(worst, Math.abs(v - last));
       last = v;
     };
     for (const [band, target] of [[16, 3], [60, 7]] as const) {
       rest.band = band;
-      s.step(10, watch);
+      s.step(10, watch); // 10 ステップに 1 回 見るので、ここまでに 気づく
       const took = (() => {
         for (let n = 0; n < 200; n++) {
           if (Math.abs(s.info(1)!.speed - target) < 0.05) return n;
@@ -262,7 +300,7 @@ describe('飛べる所（§4.6）', () => {
     }
     expect(worst).toBeLessThanOrEqual(0.068);
     expect(calls - from).toBeGreaterThan(0);
-    expect(calls - from).toBeLessThanOrEqual(Math.ceil((200 * 2) / 10) + 2);
+    expect(calls - from).toBeLessThanOrEqual(Math.floor(steps / 10) + 1);
   });
 
   it('AC47: 2 体を 2 人で 飛ばしても、ブロックを 見る 回数は 1 人の 2.4 倍 以下', () => {
@@ -433,3 +471,118 @@ describe('2 人乗り（AC86〜AC89）', () => {
     expect(tuning().drain).toBe(1);
   });
 });
+
+describe('2 人の ほかの 場面（AC88・AC89）', () => {
+  it('うしろの 人が やられても、前の 人は 飛びつづける', () => {
+    const s = ride({ two: true, world: wide() });
+    const id = s.board();
+    s.board2(id);
+    s.press(1, { forward: true, up: true });
+    s.step(60);
+    s.down[2] = true;
+    const a = s.friendPos(id);
+    s.step(60);
+    expect(s.info(2)).toBeNull();
+    expect(s.info(1)).toMatchObject({ seat: 'front', stage: 'fly' });
+    expect(flat(a, s.friendPos(id))).toBeGreaterThan(5);
+  });
+
+  it('2P が 前（操縦）: 2P の 操作で 飛び、1P は うしろ。降りるのは 2P だけ', () => {
+    const s = ride({ two: true, world: wide() });
+    Object.assign(s.p2.position, { x: CENTER, y: FEET, z: CENTER + 6 });
+    const id = s.friend(2);
+    s.pin(id);
+    expect(s.mount(2, id)).toBe('front');
+    s.step(2);
+    Object.assign(s.r.player.position, { x: s.info(2)!.hold.x, y: FEET, z: s.info(2)!.hold.z + 2 });
+    expect(s.mount(1, id)).toBe('back');
+    expect(s.info(1)).toMatchObject({ seat: 'back', owner: 2 });
+    const y = s.friendPos(id).y;
+    s.press(1, { up: true, forward: true });
+    s.step(45);
+    expect(s.friendPos(id).y).toBeCloseTo(y, 1);
+    s.press(1, { getOff: true });
+    s.press(2, { up: true, forward: true });
+    s.step(60);
+    expect(s.friendPos(id).y).toBeGreaterThan(y + 2);
+    expect(s.info(1)?.seat).toBe('back');
+    s.press(2, { getOff: true });
+    const off: string[] = [];
+    s.step(400, () => {
+      const a = s.info(1)?.stage === 'off';
+      const b = s.info(2)?.stage === 'off';
+      if (a || b) off.push(`${a}${b}`);
+    });
+    expect(off).toEqual(['truetrue']);
+    expect(s.log.riding2.at(0), '2P の 戦いに 乗っている ことを 知らせる').toBe(true);
+    expect(s.log.riding2.at(-1)).toBe(false);
+  });
+
+  it('PO: うしろの 人の 友だちは 残り、ゲージは へらない', () => {
+    const s = ride({ two: true, world: wide() });
+    Object.assign(s.p2.position, { x: CENTER, y: FEET, z: CENTER + 20 });
+    s.friend(2);
+    s.friend(1);
+    const front = s.api.momenFriend(1)!; // 読みこむと 体は 出し直し
+    s.pin(front);
+    expect(s.mount(1, front)).toBe('front');
+    s.step(2);
+    s.board2(front);
+    s.api.setMomenGauge(2, 50_000);
+    s.press(1, { forward: true, up: true });
+    s.step(300);
+    expect(s.api.momenGauge(2)).toBeGreaterThanOrEqual(50_000);
+    expect(s.api.momenFriend(2)).not.toBeNull();
+    expect(s.api.momenFriend(2)).not.toBe(front);
+    expect(s.info(2)).toMatchObject({ id: front, owner: 1 });
+  });
+
+  it('時間切れは 2 人とも 同じ ステップに 降りる', () => {
+    const s = ride({ two: true });
+    const id = s.board();
+    s.board2(id);
+    s.press(1, { up: true });
+    s.step(90);
+    s.api.setMomenGauge(1, 3);
+    const off: string[] = [];
+    s.step(900, () => {
+      const a = s.info(1)?.stage === 'off';
+      const b = s.info(2)?.stage === 'off';
+      if (a || b) off.push(`${a}${b}`);
+    });
+    expect(off).toEqual(['truetrue']);
+    expect(s.p2.position.y).toBeCloseTo(FEET, 1);
+  });
+});
+
+describe('乗っている 間は 友だちの ハートを 出さない（PO）', () => {
+  it('乗る 前は 出る・乗っている 間は 出ない・降りると また 出る', () => {
+    const s = ride({ world: wide() });
+    const id = s.friend(1);
+    const shown = () => {
+      let on = false;
+      s.r.m.group.traverse((o) => {
+        if (o.name !== 'momen-hearts') return;
+        let v = true;
+        for (let p: typeof o | null = o; p; p = p.parent) v &&= p.visible;
+        on ||= v;
+      });
+      return on;
+    };
+    const ever = (n: number) => {
+      let seen = false;
+      s.step(n, () => (seen ||= shown()));
+      return seen;
+    };
+    expect(ever(500), '乗る 前').toBe(true);
+    s.pin(id);
+    expect(s.mount(1, id)).toBe('front');
+    s.step(2);
+    expect(ever(500), '乗っている 間').toBe(false);
+    s.press(1, { getOff: true });
+    s.step(3);
+    expect(s.info(1)).toBeNull();
+    expect(ever(500), '降りた あと').toBe(true);
+  });
+});
+
