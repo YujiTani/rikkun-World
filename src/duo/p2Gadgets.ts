@@ -58,14 +58,14 @@ export function createP2Gadgets(d: P2GadgetsDeps): P2Gadgets {
     kite,
     useKite() {
       const result = kite.toggle(body.state.position, body.state.yawDeg);
-      if (result === 'up' && d.summonMomen && momenAt === null) {
-        momenAt = d.tick() + GADGET_TUNING.kite.momenDelaySteps;
-      }
+      // MOMEN-1: しまうと 待ち時間は 取り消し。あげ直すと はじめから
+      momenAt = result === 'up' && d.summonMomen ? d.tick() + GADGET_TUNING.kite.momenDelaySteps : null;
       return result;
     },
     step() {
       kite.onHeld(d.held());
       kite.update(body.state.position);
+      if (!kite.up()) momenAt = null;
       const tick = d.tick();
       if (momenAt !== null && tick >= momenAt) {
         momenAt = d.summonMomen?.(body.state.position, body.state.yawDeg) ? null : tick + GADGET_TUNING.kite.momenRetrySteps;

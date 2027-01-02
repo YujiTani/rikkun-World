@@ -22,3 +22,9 @@
 | 1 | dev | code-reviewer | 【軽微】6 版: 当たりの 箱は 布の かたむきに ついて いかない。上がり はじめ（顔の 上が 0.8 上）・隙（よこ 0.34 外）・まわる（0.4 よこ）で 見た目と ずれる | 箱は 固定 | | 未対応 |
 | 1 | dev | code-reviewer | 【軽微】6 版: `writeHull` は 体の 大きさで 割らない。ヌシは ふちどりが 1.5 倍 太い | 箱の ふちどりは 世界の 大きさを 見る | | 未対応 |
 | 1 | dev | code-reviewer | 【軽微】AC46 の テストの 上限は 252・21 の まま。6 版の 244・描画 4（ふちどり ＋1）を 見て いない | テストの 上限の 直し忘れ | | 未対応 |
+| 1 | test | code-reviewer | 【重大】段階 1: 夕方に たたく・矢で 体力が へらない（PO 判断。昼と 同じ）を 見る テストが ない。`momenDay.test.ts` の 夕方は 攻撃しない ことだけ。約束の「決まっていない」も 直す | 基準の 抜け | | 直した |
+| 1 | test | code-reviewer | 【軽微】`e2e/momen1.spec.ts` 昼: ねらいは 子の 高さ（空中）で 合わせ、パンチの 当たりは 30 ステップ後（落ちたあと）。扇の 上の はしは 足 ＋3.3 で、ゆれ ＋0.5 の 時は 空振りして 落ちる。足場を 置くか 当たりを 確かめる | テストが もろい | | 直した |
+| 1 | test | code-reviewer | 【軽微】`docs/design/MOMEN-1.md` AC20 が まだ「夜の顔」（§4.2 の 1.8 版は 昼の顔のまま） | 仕様の 書きのこし | | 直した |
+| 2 | dev | code-reviewer | 【重大】`src/content/items/misc.ts` の たこの 説明文を かえたが 写し（`src/content/__snapshots__/content.json`）を 直して いない。`content/snapshot.test.ts` が 赤（CI が 通らない） | 写しの 更新もれ | | 未対応 |
+| 2 | dev | code-reviewer | 【軽微】`src/yokai/ai/fireballs.ts` はね返した 火の玉が 昼の 子に 当たると、体力は へらないが `applyStagger` で よろけて 落ちる（起きるのは まれ。未実行） | 昼の 子の 除外もれ | | 未対応 |
+| 2 | dev | code-reviewer | 【軽微】`src/yokai/ai/entity.ts` `summonedByKite` を 消した あとに 説明の コメントだけ 残る | 消し忘れ | | 未対応 |

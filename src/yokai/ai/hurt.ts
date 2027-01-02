@@ -4,7 +4,7 @@ import { KIND_TRAITS } from '../traits';
 import type { YokaiConfig } from './config';
 import { AI_CONST } from './config';
 import type { YokaiDefeat } from './defeat';
-import { HEAVY_G, type YokaiField } from './entity';
+import { HEAVY_G, type Ent, type YokaiField } from './entity';
 import type { YokaiEvents } from './events';
 import type { YokaiManagerOptions } from './managerTypes';
 import type { YokaiPresenter } from './presenter';
@@ -17,6 +17,8 @@ interface HurtDeps {
   opts: Pick<YokaiManagerOptions, 'onParryEvent'>;
   marks: Pick<YokaiPresenter, 'showMarks'>;
   reward: Pick<YokaiDefeat, 'defeat'>;
+  /** 昼の 一反木綿（体力は へらず はなれる）なら true */
+  calmHit: (e: Ent, from: { x: number; z: number }) => boolean;
 }
 
 /**
@@ -30,6 +32,7 @@ export class YokaiHurt {
     const { d } = this;
     const e = d.f.ents.find((q) => q.id === id);
     if (!e || e.state === 'dying' || e.state === 'leaving' || e.remove) return 0;
+    if (d.calmHit(e, from)) return 0;
     // NINJA-1: 小太刀の 追い打ち（kodachi）は よろけの 2 倍を 使わない（つぎの 本の 当たりの ために のこす）・押さない
     const kodachi = by === 'kodachi';
     const wasDouble = !kodachi && d.stag.hasDouble(id);

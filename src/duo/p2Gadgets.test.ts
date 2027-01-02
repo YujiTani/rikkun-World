@@ -113,19 +113,53 @@ function gadgets(opts: { held?: ItemId | null; legs?: ItemId | null; yaw?: numbe
 describe('たこで 一反木綿を 呼ぶ', () => {
   const { momenDelaySteps, momenRetrySteps } = GADGET_TUNING.kite;
 
-  it('あげて 30 秒後に、持ちかえても 使った 人の 今の 場所に 1 回だけ 出す', () => {
+  // MOMEN-1 段階 1（決定 2027-01-02）: #521 の「持ちかえても 出す」は やめて、しまうと 取り消し
+  it('あげたまま 30 秒後に、使った 人の 今の 場所に 1 回だけ 出す', () => {
     const calls: Vec3[] = [];
     const t = gadgets({ summonMomen: (position) => (calls.push({ ...position }), true) });
     t.g.useKite();
-    t.setHeld('dirt');
     t.step(momenDelaySteps - 1);
-    expect(t.g.info().up).toBe(false);
     expect(calls).toEqual([]);
     t.b.state.position.x += 10;
     t.step();
     expect(calls).toEqual([{ ...P2_POS, x: P2_POS.x + 10 }]);
     t.step(momenDelaySteps);
     expect(calls).toHaveLength(1);
+  });
+
+  const LOWER = {
+    'もう 1 回 使って しまう': (t: ReturnType<typeof gadgets>) => void t.g.useKite(),
+    ほかの物に持ちかえる: (t: ReturnType<typeof gadgets>) => void t.setHeld('dirt'),
+    '2P が やめる（clear）': (t: ReturnType<typeof gadgets>) => t.g.clear(),
+  };
+  for (const [name, lower] of Object.entries(LOWER)) {
+    it(`${name}と 待ち時間は 取り消し。あげ直すと 30 秒から`, () => {
+      const calls: number[] = [];
+      const t = gadgets({ summonMomen: () => (calls.push(1), true) });
+      t.g.useKite();
+      t.step(momenDelaySteps - 10);
+      lower(t);
+      t.step(momenDelaySteps);
+      expect(calls, 'しまった あとは 出ない').toEqual([]);
+      t.setHeld(GADGET_ID.kite);
+      t.g.useKite();
+      expect(t.g.info().up).toBe(true);
+      t.step(momenDelaySteps - 1);
+      expect(calls, 'のこりの 時間は 持ちこさない').toEqual([]);
+      t.step();
+      expect(calls).toHaveLength(1);
+    });
+  }
+
+  it('さがしなおしの 間に しまっても、もう さがさない', () => {
+    let attempts = 0;
+    const t = gadgets({ summonMomen: () => (attempts++, false) });
+    t.g.useKite();
+    t.step(momenDelaySteps);
+    expect(attempts).toBe(1);
+    t.g.useKite();
+    t.step(momenRetrySteps * 3);
+    expect(attempts).toBe(1);
   });
 
   it('出る 空間が なければ、あとで さがしなおす', () => {

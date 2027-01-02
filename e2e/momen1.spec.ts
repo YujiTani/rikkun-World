@@ -71,6 +71,69 @@ const advance = (page: Page, id: number, upTo: 'circle' | 'shadow' | 'recover') 
     { id, upTo },
   );
 
+/** 立って いる 所（足場の 上）から 子の 方へ 向く（体は 動かさない。空中に 置くと パンチの 前に 落ちる） */
+const aimFromStep = (page: Page, id: number) =>
+  page.evaluate((id) => {
+    const h = (window as any).__rikkun;
+    const p = h.player.get().position;
+    for (let pitch = 0; pitch <= 60; pitch += 2) {
+      h.player.set({ position: p, velocity: { x: 0, y: 0, z: 0 }, yaw: 90, pitch });
+      h.step(1);
+      const rad = (pitch * Math.PI) / 180;
+      if (h.yokai.raycast(h.camera.get().eye, { x: Math.cos(rad), y: Math.sin(rad), z: 0 }, 4.5)?.id === id) return true;
+    }
+    return false;
+  }, id);
+
+test.describe('MOMEN-1 いったんもめん（ひる）', () => {
+  test.setTimeout(120_000);
+  test('昼: ひくい 所に いて おそわない。たたいても 体力は へらず はなれる', async ({ page }) => {
+    await open(page);
+    const id = (await page.evaluate((y) => {
+      const h = (window as any).__rikkun;
+      h.time.set(1000);
+      // プレイヤーの 足もとだけ 1 段 高くする。地面からの パンチは 足 ＋3.3 までで、ゆれ（高さ 3.5）の 子に 空振りする
+      (window as any).__arena.floor(22, 22, 25, 27, { y: y + 1 });
+      h.player.set({ position: { x: 24.5, y: y + 2, z: 24.5 }, velocity: { x: 0, y: 0, z: 0 } });
+      return h.yokai.spawn('ittan_momen', 26.5, y + 1 + 3, 24.5, { ai: true, yawDeg: 270 });
+    }, FLOOR)) as number;
+
+    expect(await page.evaluate(() => (window as any).__rikkun.time.get().phase)).toBe('day');
+
+    const watched = await page.evaluate(({ id, ground }) => {
+      const h = (window as any).__rikkun;
+      const attacks: string[] = [];
+      for (let i = 0; i < 900; i++) {
+        h.step(1);
+        const phase = h.yokai.soar(id)?.phase;
+        if (phase === 'windup' || phase === 'dive') attacks.push(phase);
+      }
+      const e = h.yokai.list().find((y: any) => y.id === id);
+      return { attacks: attacks.length, playerHp: h.combat.get().hp, height: e?.position.y - ground };
+    }, { id, ground: FLOOR + 1 });
+    expect(watched.attacks, '攻撃を 始めない').toBe(0);
+    expect(watched.playerHp).toBe(20);
+    expect(Math.abs(watched.height - 3), '高さ 3').toBeLessThanOrEqual(0.5);
+    await page.screenshot({ path: 'test-shots/momen1-day.png' });
+
+    expect(await aimFromStep(page, id), 'ねらいの 線が 当たる').toBe(true);
+    const hit = await page.evaluate((id) => {
+      const h = (window as any).__rikkun;
+      const info = () => h.yokai.list().find((y: any) => y.id === id);
+      const before = { hp: info().hp, position: { ...info().position } };
+      h.input.press('primary');
+      h.step(1);
+      h.input.release('primary');
+      h.step(240);
+      const after = info();
+      const moved = after && Math.hypot(after.position.x - before.position.x, after.position.z - before.position.z);
+      return { beforeHp: before.hp, hp: after?.hp, moved };
+    }, id);
+    expect(hit.hp, '体力は へらない').toBe(hit.beforeHp);
+    expect(hit.moved, '5 ブロック はなれる').toBeGreaterThan(3.5);
+  });
+});
+
 test.describe('MOMEN-1 いったんもめん（よる）', () => {
   test.setTimeout(120_000);
   test('AC16: 通し まわる → 合図と影 → 突進 → 隙。隙で たおすと メダルが 取れる', async ({ page }) => {

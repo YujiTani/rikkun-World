@@ -9,7 +9,7 @@ import type { Yakata } from '../../world/gen/mineYakataTypes';
 import { stageTextures } from '../models/ittan_momenParts';
 import { EVERYWHERE_SPAWN } from '../everywhere';
 import { KIND_AI } from './config';
-import { FEET, KIND, flatWorld, rig } from './momenTestKit';
+import { FEET, KIND, flatWorld, momenDay, rig, withDay } from './momenTestKit';
 import { isNoppera } from './nopperaTestKit';
 import type { YokaiManagerOptions } from './managerTypes';
 import { SOAR_TUNING } from './soarTuning';
@@ -74,9 +74,14 @@ function forced<T>(f: () => T): T {
   const yuki = (EVERYWHERE_SPAWN as unknown as { yuki?: { from: number; to: number } }).yuki;
   const was = yuki && { from: yuki.from, to: yuki.to };
   if (yuki) Object.assign(yuki, { from: 0, to: 0 });
+  // 昼の くじも いつも 当てる（地下・屋根の 下の 0 回が、くじの 外れで 通らない ように）
+  const day = momenDay();
+  const dayWas = day && { intervalSteps: day.intervalSteps, chance: day.chance };
+  if (day) Object.assign(day, { intervalSteps: 1, chance: 1 });
   try {
     return f();
   } finally {
+    if (day) Object.assign(day, dayWas);
     if (yuki) Object.assign(yuki, was);
     EVERYWHERE_SPAWN.chance = chance;
     band.from = from;
@@ -209,25 +214,14 @@ describe('AC10: 夜の 出方', () => {
     });
   });
 
-  it('ひるは 屋外の 上空に 一反木綿だけ 自然に 出る', () => {
-    forced(() => {
+  it('ひるは 屋外の 低い 所に 一反木綿だけ 自然に 出る（昼の くわしい 確かめは momenDay.test.ts）', () => {
+    withDay({ intervalSteps: 1, chance: 1 }, () => {
       const list = collect(auto({ phase: 'day' }), 10);
       expect(list).toHaveLength(10);
-      expect(list.every((e) => e.kind === KIND && e.y === FEET + UP)).toBe(true);
-    });
-  });
-
-  it('ひるも くじに 外れた 時や、出現を 禁じた 場所には 出ない', () => {
-    const band = EVERYWHERE_SPAWN.bands[KIND]!;
-    const to = band.to;
-    try {
-      band.to = band.from;
-      expect(collect(auto({ phase: 'day' }), 1)).toEqual([]);
-    } finally {
-      band.to = to;
-    }
-    forced(() => {
-      expect(collect(auto({ phase: 'day', extra: { noSpawnAt: () => true } }), 1)).toEqual([]);
+      for (const e of list) {
+        expect(e.kind).toBe(KIND);
+        expect(e.y).toBeCloseTo(FEET + momenDay()!.height, 3);
+      }
     });
   });
 
