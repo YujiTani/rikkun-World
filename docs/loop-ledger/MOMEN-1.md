@@ -62,3 +62,4 @@
 | 1 | dev | code-reviewer | 【軽微】PR3: 毎ステップの new（`momenFlight`・`momenFlyHint`・`momenRideHint`・`aimed` の closure・`rider.preload`/`show` の URL 文字列） | 使い回していない | | 直した（入れ物と 文字列を 使い回す 2027-01-02） |
 | 1 | dev | developer | 【軽微】PR3: 降りる とき、後ろの 木の 葉で カメラが 体の 1.1 ブロックまで 寄り、画面が いっぱいに なる（撮り直しで 見つけた） | 葉の 手前へ 寄せる だけで、乗り降りの 見せ方を 見て いない | | 直した（乗り降りの 間は 3.5 より 近づけず、上から 見る。camera/liftView.test 2027-01-02） |
 | 1 | dev | developer | 【軽微】PR3: すわる 絵（`boy/sit_*.png`）で `char/charFiles.test.ts` が 赤（前の 確認は src/char を 回して いなかった） | 確認の はんいの 抜け | | 直した（うごきの 絵で ない ので 数えない 2027-01-02） |
+| 2 | dev | code-reviewer | 【軽微】PR3 再確認（12353b09）: 重大 1 件と軽微 4 件は直った（35 ファイル 327 件・check:ratchet 緑）。残り: `keepDistance` はコメントが「乗り降りの間だけ」だが、`step.ts` では乗っている間ずっと効く（どちらかに合わせる） | コメントと実装のずれ | 表記 | 未対応 |

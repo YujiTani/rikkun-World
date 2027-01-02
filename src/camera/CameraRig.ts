@@ -444,7 +444,7 @@ export class CameraRig {
   distanceOverride: number | null = null;
   /** MOMEN-1: まきつかれて いる 間の ひき。中心 P からの きょりを `extra` ブロック のばす（weight 0〜1 = ひき はじめ → ひき きった） */
   readonly pull = { extra: 0, weight: 0 };
-  /** MOMEN-1: これより 近くに 寄せたく ない きょり（乗り降りの 間だけ > 0。後ろに 葉が あれば 上から 見る） */
+  /** MOMEN-1: これより 近くに 寄せたく ない きょり（乗っている間と 降りる とびの 間だけ > 0。後ろに 葉が あれば 上から 見る） */
   keepDistance = 0;
   private readonly lift = new LiftView();
 
