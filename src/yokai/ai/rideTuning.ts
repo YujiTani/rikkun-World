@@ -57,7 +57,7 @@ export const RIDE_TUNING = {
   mateSide: 1, // ブロック: 2 人で 降りる ときの うしろの 人の ずれ
   hintSteps: 300, // ステップ: 操作の 絵を 出す 長さ
   hintRides: 3, // 回: 操作の 絵を 出す はじめの 回数
-  mountSpinSteps: 26, // ステップ: 乗る とき、布が くるっと 背中を 向ける 長さ
+  alignDegPerSec: 360, // 度/秒: 乗った あと 動き 始めた とき、布が カメラの 向きへ 向き直る 速さ
   mountHopFrom: 18, // ステップ: 乗る を 押して から 人が ぴょんと とび はじめる まで
   mountHopSteps: 26, // ステップ: とんで いる 長さ
   mountHopHeight: 0.95, // ブロック: とぶ 山の 高さ

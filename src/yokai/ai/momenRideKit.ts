@@ -25,6 +25,7 @@ interface RideInfo {
   stage: 'fly' | 'down' | 'auto' | 'off';
   hold: Vec3;
   yawDeg: number;
+  camTurnDeg: number;
   speed: number;
   gauge: number;
 }
@@ -92,7 +93,7 @@ export function ride(o: RideSetup = {}) {
         const s = info(who);
         if (!s) continue;
         Object.assign(person(who), s.hold);
-        if (s.seat === 'front') cam[who] = s.yawDeg;
+        if (s.seat === 'front') cam[who] += s.camTurnDeg;
       }
       each?.();
     }
@@ -136,6 +137,9 @@ export function ride(o: RideSetup = {}) {
   const board = (record: Record<string, unknown> = {}): number => {
     const id = friend(1, 3, record);
     pin(id);
+    // 乗っても 向きは 変わらない（§4.5）ので、飛ぶ テストは 友だちを カメラの 向きに そろえてから 乗る
+    const ent = (r.m as unknown as { f: { ents: { id: number; yaw: number }[] } }).f.ents.find((e) => e.id === id)!;
+    ent.yaw = (cam[1] * Math.PI) / 180;
     expect(mount(1, id)).toBe('front');
     step(2);
     expect(info(1)?.seat).toBe('front');

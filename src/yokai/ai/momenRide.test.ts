@@ -129,7 +129,9 @@ describe('飛ぶ（AC29・AC30）', () => {
     const s = ride();
     s.board();
     s.cam[1] = 200;
-    s.step(2);
+    // 移動の 入力が 入ってから 向く（オーナー 2027-01-03）
+    s.press(1, { forward: true });
+    s.step(30);
     expect(s.info(1)!.yawDeg).toBeCloseTo(200, 0);
   });
 });

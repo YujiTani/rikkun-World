@@ -44,8 +44,12 @@ export interface Flight {
   /** セーブに 書く 足もと */
   safe: Vec3;
   turn: number;
-  /** 乗った ときの 布の 向きの ずれ（ラジアン。くるっと 向き直る 間に 0 へ） */
-  spin: number;
+  /** 前・うしろ・左右の 入力が 入った（それまで 布は 乗った ときの 向きの まま） */
+  steering: boolean;
+  /** 布が カメラの 向きに 追いついた（あとは いっしょに 向く） */
+  aligned: boolean;
+  /** この ステップに 前の 人の カメラも 回す 分（度。A・D の 分だけ） */
+  camTurn: number;
   dipV: number;
   look: RideLook;
 }
@@ -81,6 +85,21 @@ function limit(d: RideDeps, f: Flight, moveYaw: number): number {
   // すぐ前が まだなら 同じ 割合で 止まる。できたら すぐ 30 ステップで 動き出す
   f.stopCap = f.near <= R.nearStop ? Math.max(0, Math.min(f.stopCap, Math.abs(f.speed)) - R.speedSlew * DT) : Infinity;
   return Math.min(f.bandCap, f.stopCap);
+}
+
+/**
+ * 布の 向き（§4.5）。乗っただけでは 変えない。移動の 入力が 入ってから、カメラの 向き（＋ A・D）へ
+ * なめらかに 向き直り、追いついたら いっしょに 向く。
+ */
+export function steer(f: Flight, i: RideInput, turn: number): void {
+  f.steering ||= i.forward || i.back || i.left || i.right;
+  if (!f.steering) return;
+  f.camTurn = turn * R.turnDegPerSec * DT;
+  const want = norm(i.yawDeg + f.camTurn);
+  const gap = ((want - f.yaw + 540) % 360) - 180;
+  const most = R.alignDegPerSec * DT;
+  f.aligned ||= Math.abs(gap) <= most;
+  f.yaw = f.aligned ? want : norm(f.yaw + Math.sign(gap) * most);
 }
 
 export function fly(d: RideDeps, f: Flight, i: RideInput | null): void {

@@ -20,8 +20,6 @@ import type { YokaiManager } from '../../yokai/ai/YokaiManager';
 import type { Shared } from './shared';
 import { charBasePath } from './player';
 
-/** この 角度（度）より 大きい 差は カメラに 足さない（1 ステップの A・D は 1.5 度。時間切れで さがす 間は 見まわせる） */
-const YAW_FOLLOW_MAX = 2;
 
 interface RideBody {
   position: Vec3;
@@ -103,7 +101,6 @@ export function createRideWire(d: RideWireDeps) {
   const rest: MomenMarkView = { x: 0, y: 0, z: 0, heartsShown: false, hearts: 0, fill: 0, bubble: false, rest: 0, sleepy: false };
   let resting = false;
   const MOVE = ['moveForward', 'moveBack', 'moveLeft', 'moveRight', 'jump'] as const;
-  let fedYaw = 0;
   let extra = 0;
   let hint: MomenRideHintView | null = null;
   /** 毎ステップ 作らない ための 入れ物 */
@@ -213,7 +210,7 @@ export function createRideWire(d: RideWireDeps) {
     /** 向きが 決まった あと・妖怪の 更新の 前に */
     feed(): void {
       if (!riding() || !d.playing()) return;
-      keys.yawDeg = fedYaw = d.body().yawDeg;
+      keys.yawDeg = d.body().yawDeg;
       d.manager()!.momenRideInput(d.who, keys);
     },
     /** 妖怪の 更新と 体の 更新の あとに */
@@ -234,8 +231,8 @@ export function createRideWire(d: RideWireDeps) {
         b.onGround = k <= 0 || k >= 1;
         Object.assign(seat, h);
         b.facingDeg = ((info.yawDeg % 360) + 360) % 360;
-        const turn = ((((info.yawDeg - fedYaw) % 360) + 540) % 360) - 180;
-        if (info.seat === 'front' && turn !== 0 && Math.abs(turn) <= YAW_FOLLOW_MAX) d.turnCamera(turn);
+        // カメラは A・D で 向きを 変えた 分だけ いっしょに 回す（布が 向き直る 分では 回さない）
+        if (info.seat === 'front' && info.camTurnDeg !== 0) d.turnCamera(info.camTurnDeg);
       } else if (info) {
         // 降りた ステップ: 着く 所は info.hold。見た目は 布が どく 間に ぴょんと とびおりる
         Object.assign(land, info.hold);

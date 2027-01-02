@@ -311,7 +311,7 @@ interface RideInfo {
 }
 ```
 - `momenMount`: `'none'` = ねらっていない・4 ブロックより 遠い・固定して いない（今の 右クリックの まま）。`'sleepy'` = ゲージが `momenRideMinSteps` 未満。`'refuse'` = `rideAllowed` が false・体（1.2×2.4）が 入らない・乗れないはんいの 中（首を ふる。右クリックは 使う）。`'wait'` = 降りて 30 ステップ以内（何も しない）。
-- 向き: 0 = 北・90 = 東（カメラと 同じ）。`right` で 増える。布の 向き = 前の 人の `input.yawDeg` ＋ A・D の 分。
+- 向き: 0 = 北・90 = 東（カメラと 同じ）。`right` で 増える。布の 向き = 乗った ときは 友だちの 向きの まま。前・うしろ・左右の 入力が 入ってから、前の 人の `input.yawDeg` ＋ A・D の 分へ なめらかに 向く（`alignDegPerSec`）。カメラに 足す 分は `RideInfo.camTurnDeg`（A・D の 分だけ）。
 - 降りる: 前の 人の `getOff` だけ。友だちの 体と 真下の 面の 差が 3 以下なら、つぎの update で `off`。3 より 高ければ `down`。`down` の 間は `up` だけが `fly` に もどす。
 - 出来事（`YokaiManagerOptions`）: `onMomenMount?(who, seat)`（たこを おろす）・`onMomenNotice?(who)`（のこり 1 分。持ち主。1 回の 飛行で 1 回）・`onMomenRideStep?(who)`（持ち主。飛んでいる 1 ステップごとに 1 回。実績）・`onMomenRefuse?(who)`（自分で 降りるを 押して、降りる所が ない）。
 - つなぎ込みが わたす 物（`YokaiManagerOptions`。無ければ「何も ない」）:

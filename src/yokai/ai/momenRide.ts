@@ -6,9 +6,9 @@
 import type { Vector3 } from 'three';
 import type { Vec3 } from '../../contracts';
 import type { IttanMomen } from '../models/ittan_momen';
-import { DT, isFriend, type Ent } from './entity';
+import { isFriend, type Ent } from './entity';
 import { startFarewell, stepFarewell, type Farewell } from './momenRideFarewell';
-import { approach, ceiling, fly, norm, slew, spotOptions, type Flight, type RideDeps, type Who } from './momenRideFly';
+import { approach, ceiling, fly, norm, slew, steer, spotOptions, type Flight, type RideDeps, type Who } from './momenRideFly';
 import type { RideInput } from './rideControls';
 import { findRideSpot, rideBodyFree, rideGroundOk } from './rideSpot';
 import { RIDE_TUNING as R } from './rideTuning';
@@ -30,6 +30,8 @@ export interface RideInfo {
   hold: Vec3;
   /** 布の 向き（度）。前の 人の カメラに 書く */
   yawDeg: number;
+  /** この ステップに 前の 人の カメラを 回す 分（度。A・D で 向きを 変えた 分） */
+  camTurnDeg: number;
   /** 前への 速さ（ブロック/秒。うしろは 負） */
   speed: number;
   /** 持ち主の ゲージ */
@@ -58,7 +60,7 @@ export interface RideSit {
   bank: number;
 }
 
-const newInfo = (): RideInfo => ({ id: 0, owner: 1, seat: 'front', stage: 'fly', hold: { x: 0, y: 0, z: 0 }, yawDeg: 0, speed: 0, gauge: 0 });
+const newInfo = (): RideInfo => ({ id: 0, owner: 1, seat: 'front', stage: 'fly', hold: { x: 0, y: 0, z: 0 }, yawDeg: 0, camTurnDeg: 0, speed: 0, gauge: 0 });
 
 export class YokaiMomenRides {
   private readonly flights: Record<Who, Flight | null> = { 1: null, 2: null };
@@ -304,7 +306,8 @@ export class YokaiMomenRides {
     }
     const turn = i && f.stage === 'fly' ? Number(i.right) - Number(i.left) : 0;
     // 時間切れで さがして いる 間は 向いて いた 方へ（見まわしても かわらない）
-    if (i && !(f.stage === 'auto' && !f.goal)) f.yaw = norm(i.yawDeg + turn * R.turnDegPerSec * DT);
+    f.camTurn = 0;
+    if (i && !(f.stage === 'auto' && !f.goal)) steer(f, i, turn);
     if (f.stage === 'fly') fly(this.d, f, i);
     else {
       const at = pressed && this.near(f) ? f.goal : approach(this.d, f, this.search);
@@ -325,14 +328,12 @@ export class YokaiMomenRides {
   // ---------------------------------------------------------------- 乗る・降りる
 
   private start(who: Who, e: Ent, p: Vec3): void {
-    const view = who === 1 ? (this.d.opts.combat as { viewYawDeg?(): number }).viewYawDeg?.() : this.d.opts.partner?.()?.viewYawDeg?.();
     const f: Flight = {
-      owner: who, ent: e, back: null, stage: 'fly', steps: 0, yaw: norm(view ?? e.yaw / RAD), speed: 0, vy: 0,
+      owner: who, ent: e, back: null, stage: 'fly', steps: 0, yaw: norm(e.yaw / RAD), speed: 0, vy: 0,
       bandCap: R.forwardSpeed, bandTarget: R.forwardSpeed, stopCap: Infinity, near: R.aheadMax, ceil: ceiling(this.d, e),
-      goal: null, soft: false, lost: 0, stuck: 0, safe: { x: p.x, y: p.y, z: p.z }, turn: 0, dipV: 0, spin: 0,
+      goal: null, soft: false, lost: 0, stuck: 0, safe: { x: p.x, y: p.y, z: p.z }, turn: 0, dipV: 0, steering: false, aligned: false, camTurn: 0,
       look: { go: 0, up: 0, turn: 0, dip: 0 },
     };
-    f.spin = Math.atan2(Math.sin(e.yaw - f.yaw * RAD), Math.cos(e.yaw - f.yaw * RAD));
     const b = e.bond!;
     b.pinned = b.settling = false;
     b.rest = null;
@@ -396,8 +397,7 @@ export class YokaiMomenRides {
 
   private pose(f: Flight): void {
     const e = f.ent;
-    const s = Math.min(1, f.steps / R.mountSpinSteps);
-    e.yaw = f.yaw * RAD + f.spin * (1 - s * s * (3 - 2 * s));
+    e.yaw = f.yaw * RAD;
     if (f.steps === R.mountHopFrom + R.mountHopSteps) f.dipV = 0.17; // 乗った 重みで しずむ
     const k = f.look;
     k.go = Math.max(0, Math.min(1, f.speed / R.forwardSpeed));
@@ -423,6 +423,7 @@ export class YokaiMomenRides {
       info.hold.y = f.ent.y + R.seatY;
       info.hold.z = f.ent.z + Math.cos(f.yaw * RAD) * back;
       info.yawDeg = f.yaw;
+      info.camTurnDeg = f.camTurn;
       info.speed = f.speed;
       info.gauge = this.gauge(f.owner);
     }
