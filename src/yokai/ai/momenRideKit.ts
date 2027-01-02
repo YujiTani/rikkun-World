@@ -7,8 +7,8 @@ import { expect } from 'vitest';
 import { CENTER, FEET, flatWorld, rig, stepUntil, type Rig } from './momenTestKit';
 import type { YokaiManagerOptions } from './managerTypes';
 
-export type Who = 1 | 2;
-export interface RideInput {
+type Who = 1 | 2;
+interface RideInput {
   forward: boolean;
   back: boolean;
   left: boolean;
@@ -18,7 +18,7 @@ export interface RideInput {
   getOff: boolean;
   yawDeg: number;
 }
-export interface RideInfo {
+interface RideInfo {
   id: number;
   owner: Who;
   seat: 'front' | 'back';
@@ -28,8 +28,8 @@ export interface RideInfo {
   speed: number;
   gauge: number;
 }
-export type Mount = 'front' | 'back' | 'sleepy' | 'refuse' | 'wait' | 'none';
-export interface RideApi {
+type Mount = 'front' | 'back' | 'sleepy' | 'refuse' | 'wait' | 'none';
+interface RideApi {
   momenFriend(who: Who): number | null;
   hasMomenFriend(who: Who): boolean;
   restoreMomen(data: unknown): void;
@@ -44,9 +44,9 @@ export interface RideApi {
   momenSaveSpot(who: Who): Vec3 | null;
 }
 
-export type Keys = Partial<Omit<RideInput, 'yawDeg'>>;
+type Keys = Partial<Omit<RideInput, 'yawDeg'>>;
 
-export interface RideSetup {
+interface RideSetup {
   world?: ReturnType<typeof flatWorld>;
   phase?: 'day' | 'night';
   two?: boolean;
@@ -152,7 +152,7 @@ export function ride(o: RideSetup = {}) {
   const friendPos = (id: number): Vec3 => ({ ...r.info(id).position });
   return { r, api, config, view, cam, p2, down, log, step, until, info, friend, aim, mount, pin, board, board2, press, person, friendPos };
 }
-export type Ride = ReturnType<typeof ride>;
+type Ride = ReturnType<typeof ride>;
 
 /** 地面（足の 高さ FEET）に 立っている */
 export function onGround(p: Vec3, feet = FEET): void {
