@@ -528,12 +528,12 @@ describe('AC9: パリィ', () => {
   });
 });
 
-describe('AC12: 朝（PR1 は 今と 同じに 帰る）', () => {
+describe('AC12: 朝（二つ名つきは 帰る。二つ名なしは momenDay.test.ts）', () => {
   const leaves = (r: Rig) => r.m.takeHookEvents().filter((e) => e.type === 'leave');
 
-  it('まわって いる 子は 朝に 帰る', () => {
+  it('まわって いる 二つ名の 子は 朝に 帰る', () => {
     const r = rig();
-    const id = r.spawn();
+    const id = r.spawn(8, T.circleHeight, { title: 'oyabun' });
     r.step(5);
     r.m.takeHookEvents();
     r.clock.phase = 'dawn';
@@ -543,9 +543,9 @@ describe('AC12: 朝（PR1 は 今と 同じに 帰る）', () => {
     expect(ev[0]).toMatchObject({ id, why: 'dawn' });
   });
 
-  it('合図〜隙の とちゅうなら、隙が 終わってから 帰る', () => {
+  it('二つ名の 子が 合図〜隙の とちゅうなら、隙が 終わってから 帰る', () => {
     const r = rig();
-    const id = attackFrom(r, 8);
+    const id = attackFrom(r, 8, 'oyabun');
     r.clock.phase = 'dawn';
     r.m.takeHookEvents();
     const whys: (string | undefined)[] = [];

@@ -71,6 +71,52 @@ const advance = (page: Page, id: number, upTo: 'circle' | 'shadow' | 'recover') 
     { id, upTo },
   );
 
+test.describe('MOMEN-1 いったんもめん（ひる）', () => {
+  test.setTimeout(120_000);
+  test('昼: ひくい 所に いて おそわない。たたいても 体力は へらず はなれる', async ({ page }) => {
+    await open(page);
+    const id = (await page.evaluate((y) => {
+      const h = (window as any).__rikkun;
+      h.time.set(1000);
+      return h.yokai.spawn('ittan_momen', 26.5, y + 1 + 3, 24.5, { ai: true, yawDeg: 270 });
+    }, FLOOR)) as number;
+
+    expect(await page.evaluate(() => (window as any).__rikkun.time.get().phase)).toBe('day');
+
+    const watched = await page.evaluate((id) => {
+      const h = (window as any).__rikkun;
+      const attacks: string[] = [];
+      for (let i = 0; i < 900; i++) {
+        h.step(1);
+        const phase = h.yokai.soar(id)?.phase;
+        if (phase === 'windup' || phase === 'dive') attacks.push(phase);
+      }
+      const e = h.yokai.list().find((y: any) => y.id === id);
+      return { attacks: attacks.length, playerHp: h.combat.get().hp, height: e?.position.y - h.player.get().position.y };
+    }, id);
+    expect(watched.attacks, '攻撃を 始めない').toBe(0);
+    expect(watched.playerHp).toBe(20);
+    expect(Math.abs(watched.height - 3), '高さ 3').toBeLessThanOrEqual(0.5);
+    await page.screenshot({ path: 'test-shots/momen1-day.png' });
+
+    expect(await aimAtYokaiInWater(page, id), 'ねらいの 線が 当たる').toBe(true);
+    const hit = await page.evaluate((id) => {
+      const h = (window as any).__rikkun;
+      const info = () => h.yokai.list().find((y: any) => y.id === id);
+      const before = { hp: info().hp, position: { ...info().position } };
+      h.input.press('primary');
+      h.step(1);
+      h.input.release('primary');
+      h.step(240);
+      const after = info();
+      const moved = after && Math.hypot(after.position.x - before.position.x, after.position.z - before.position.z);
+      return { beforeHp: before.hp, hp: after?.hp, moved };
+    }, id);
+    expect(hit.hp, '体力は へらない').toBe(hit.beforeHp);
+    expect(hit.moved, '5 ブロック はなれる').toBeGreaterThan(3.5);
+  });
+});
+
 test.describe('MOMEN-1 いったんもめん（よる）', () => {
   test.setTimeout(120_000);
   test('AC16: 通し まわる → 合図と影 → 突進 → 隙。隙で たおすと メダルが 取れる', async ({ page }) => {
