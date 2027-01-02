@@ -34,6 +34,7 @@ export const KARAKASA_STRIKES = {
     leap: { height: 4, short: 1.2 },
     fx: [
       { at: 'cue', fx: 'jumpOff' },
+      { at: 86, fx: 'slamFall', atLanding: true }, // 着地の 4 ステップ 前
       { at: 'hit', fx: 'slamLand' },
     ],
   },

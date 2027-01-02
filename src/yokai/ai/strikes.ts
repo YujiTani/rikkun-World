@@ -300,11 +300,12 @@ function emitFx(e: Ent, s: StrikeState, cue: YokaiStrikeCue): void {
   feet.x = feet.z = 0;
   (e.model as Partial<StrikePosed>).fxFeet?.(feet);
   toWorldXZ(feet.x * e.bodyScale, feet.z * e.bodyScale, e.yaw, goal);
+  const ahead = cue.atLanding === true && s.leaping;
   out.fx = cue.fx;
   out.id = e.id;
-  out.x = e.x + goal.x;
-  out.y = s.leaping && e.attackSteps >= def.hitStep ? s.landY : e.y;
-  out.z = e.z + goal.z;
+  out.x = ahead ? s.landX : e.x + goal.x;
+  out.y = s.leaping && (ahead || e.attackSteps >= def.hitStep) ? s.landY : e.y;
+  out.z = ahead ? s.landZ : e.z + goal.z;
   out.radius = def.shape.kind === 'circle' ? def.shape.radius * e.bodyScale : 0;
   out.scale = e.bodyScale;
   out.age = age;

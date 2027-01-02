@@ -192,11 +192,14 @@ describe('エフェクトの 知らせ', () => {
     const r = begin('bigJump', 6);
     const from = { ...r.info(r.id).position };
     const got = fx(r, 150);
-    expect(got.map((g) => [g.name, g.t])).toEqual([['jumpOff', 48], ['slamLand', 90]]);
+    expect(got.map((g) => [g.name, g.t])).toEqual([['jumpOff', 48], ['slamFall', 86], ['slamLand', 90]]);
     expect(flatDist(got[0]!, from)).toBeLessThan(0.01);
-    expect(flatDist(got[1]!, r.info(r.id).position)).toBeLessThan(0.01);
-    expect(got[1]!.y).toBeCloseTo(FEET, 5);
-    expect(got[1]!.radius).toBe(S.bigJump.shape.radius);
+    // 落ちる 風の 線も、着地の 前から 落ちる 所の 地面に 出る
+    for (const g of got.slice(1)) {
+      expect(flatDist(g, r.info(r.id).position)).toBeLessThan(0.01);
+      expect(g.y).toBeCloseTo(FEET, 5);
+      expect(g.radius).toBe(S.bigJump.shape.radius);
+    }
   });
 
   it('ふみつけ: 着地の 知らせは 体が 着いた 所（root は 動かない）', () => {

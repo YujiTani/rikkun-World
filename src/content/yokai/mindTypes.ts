@@ -12,9 +12,9 @@ type YokaiStrikeShape =
 
 /**
  * わざに つける エフェクトの 名前（中身 = 数は fx/yokaiStrikeFxTable.ts）。ほかの 妖怪の strikes からも 名前で 使える。
- * hopOff / hopLand = 小さく 跳ぶ・着く、jumpOff / slamLand = 大きく 跳ぶ・たたきつける、spinWind = まわる 風の 帯
+ * hopOff / hopLand = 小さく 跳ぶ・着く、jumpOff / slamFall / slamLand = 大きく 跳ぶ・落ちて くる 風・たたきつける、spinWind = まわる 風の 筋
  */
-export type StrikeFxName = 'hopOff' | 'hopLand' | 'jumpOff' | 'slamLand' | 'spinWind';
+export type StrikeFxName = 'hopOff' | 'hopLand' | 'jumpOff' | 'slamFall' | 'slamLand' | 'spinWind';
 
 /** いつ どの エフェクトを 出すか */
 export interface YokaiStrikeCue {
@@ -23,6 +23,8 @@ export interface YokaiStrikeCue {
   fx: StrikeFxName;
   /** 出しつづける 長さ（ステップ。まわる 風の ような つづく 物だけ。書かない = 1 回） */
   steps?: number;
+  /** true: 体の 足もとで なく、跳んで いる 先（leap の 落ちる 所）に 出す */
+  atLanding?: boolean;
 }
 
 /** わざ 1 つ */

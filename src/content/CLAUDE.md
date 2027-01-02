@@ -76,7 +76,7 @@
 2. ステップで 動く なら `steps`（書かない = ふつうに 歩く）。
 3. 形（`yokai/models/<kind>.ts`）は 要る 物だけ: `setStrike(name, def)`（わざの 長さ。`attackSeconds`・`hitAt` を ここで かえる）・`setLanding(at)`（跳ぶ わざの 影）・`setMind(view)`（しぐさ・固まる・ふるえる・ステップ）。わざ → 動きの 表は `satisfies Record<keyof typeof <KIND>_STRIKES, …>`。ためる・つぶす・余韻の 計算は `yokai/models/poseKit.ts`、見本は `karakasaPose.ts`。
 4. 性格の わりあい・倍率・回りこみ・フェイントの わりあい・くじの 点は 妖怪 共通（`yokai/ai/mindTuning.ts` の 1 か所）。くじは `mind.ts`、わざは `strikes.ts`（当たり・パリィは `contact.ts` の 今までの 道）、ステップは `steps.ts`。
-5. エフェクト: わざに `fx: [{ at: 'cue' | 'hit' | ステップ, fx: 名前, steps?: 長さ }]` を 書く（名前は `mindTypes.ts` の `StrikeFxName`、数は `fx/yokaiStrikeFxTable.ts`。当たる 形が `circle` なら 輪・帯の 大きさは その 半径）。
+5. エフェクト: わざに `fx: [{ at: 'cue' | 'hit' | ステップ, fx: 名前, steps?: 長さ, atLanding?: true（跳ぶ 先の 地面に 出す） }]` を 書く（名前は `mindTypes.ts` の `StrikeFxName`、数は `fx/yokaiStrikeFxTable.ts`。ひび・星の ドット絵は `fx/yokaiStrikeFxAtlas.ts`。当たる 形が `circle` なら 輪・ひび・風の 大きさは その 半径）。
 6. ためす: `__rikkun.yokaiMind.forceTemper(id, 'bold')`・`forceStrike(id, 'spin')`・`forceFeint(id, true)`・`info(id)`。動画は `scripts/shot-yokai-mind.mjs`。
 
 **わざの 表を 持つ 妖怪（YUKI-1。ゆきじじい = 見本。杖・雪玉・氷の 壁）**: 上の 4 か所に 加えて、次を 書く。
