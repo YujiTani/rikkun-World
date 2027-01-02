@@ -223,6 +223,10 @@ export interface Shared {
   townCarpenterStep: (() => void) | null;
   achievementsRef: { feedWorn(n: number): void };
   onDefeatAch: (kind: YokaiKind, who: 1 | 2) => void;
+  /** MOMEN-1: その 人の たこの 場所（上げて いなければ null。1P は wireFighters・2P は wireDuoPlay が 差しかえる） */
+  kiteOf: Record<1 | 2, () => Vec3 | null>;
+  /** MOMEN-1: 一反木綿と 仲良しに なった（実績。wireUi が 差しかえる） */
+  onMomenFriendAch: (who: 1 | 2) => void;
   /** YUKI-1: ペアの 雪の 2 人を たおした（当てた 人） */
   onPairDefeatAch: (info: { hit1: boolean; hit2: boolean }) => void;
   domeEraseThisStep: boolean;
@@ -344,6 +348,8 @@ export function createShared(): Shared {
     townCarpenterStep: null,
     achievementsRef: { feedWorn: () => {} },
     onDefeatAch: () => {},
+    kiteOf: { 1: () => null, 2: () => null },
+    onMomenFriendAch: () => {},
     onPairDefeatAch: () => {},
     domeEraseThisStep: false,
     protoNoFall: false,

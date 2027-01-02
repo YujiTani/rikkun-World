@@ -366,12 +366,15 @@ export class DuoHud {
     this.downEl = null;
   }
 
+  /** MOMEN-1: 明るくする 2P の ホットバーの マス（たこの 手がかり） */
+  hotbarHint: number | null = null;
+
   /** 2P の ホットバー（選んでいる マスの 表示を 毎ステップ 直す） */
   update(v: DuoHudView): void {
     const b = this.b;
     if (!b || !this.on) return;
     this.fit();
-    b.hotbar2.update();
+    b.hotbar2.update(this.hotbarHint);
     const meter = v.meter.toFixed(3);
     if (meter !== this.shown.meter) {
       this.shown.meter = meter;

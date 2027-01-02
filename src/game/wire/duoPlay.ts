@@ -2,6 +2,7 @@ import { lookDirection } from '../../dig/raycast';
 // main.ts の 流れ 9 の つづき: 2P の あそび（COOP-1 作業 3a。docs/design/COOP-1.md §2.5・§2.6・§9.5）。
 // 2P の ほる・おく・こうげき・ハート・たおれて もどる・けいけんち。歩く・カメラ・えらびは wire/duo.ts。
 // 2P が 参加する たびに 一式を 作り、やめる たびに 片づける（倒れたまま やめても 次は 元気）。
+import { createP2MomenHud } from './momenHud';
 import { chillMulOf, createKnockdownWatch, noKnockdownOf, noMoveInputFor } from '../../combat/knockStop';
 import { withTownTalk } from './townTalkPort';
 import { createTenshiWire, type TenshiWire } from './tenshiWire';
@@ -310,7 +311,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
       detachSeat: deps.detachSeat2,
       scene: game.scene,
       tick: () => game.tick,
-      summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg) ?? false,
+      summonMomen: (position, yawDeg) => shared.yokaiManager?.spawnFromKite(position, yawDeg, 2) ?? false,
       ctl,
       actions: c.actions,
       combat,
@@ -504,6 +505,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
   // COOP-1 5e: ふとんの 「2 人」の 数（参加していて 倒れておらず 2P は パッドが ある 人。1 人の ときは 1）と、2P の 待ちを 起こす 入力
   shared.sleepReady = () => (live ? (combat1.dead() ? 0 : 1) + (!live.life.down && c.padPresent() ? 1 : 0) : 1);
   shared.p2SleepWake = () => live?.gadgets.wakeStep();
+  shared.kiteOf[2] = () => live?.gadgets.kite.position() ?? null; // MOMEN-1
 
   /** 2P の パリィの 後始末と 見た目（体の 止め・音・火花・青白い 光）。ctl2.update の あとに 呼ぶ */
   function stepParry(l: Live): void {
@@ -522,6 +524,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     open: { inventory: false, coopMenu: false, book: false }, right: null, left: null,
     ctx: { held: null, heldIsPickaxe: false, heldIsBlade: false }, padIndex: null, lastInput: 'gamepad',
   };
+  const momenHud2 = createP2MomenHud(shared, deps.time, c.ctl2, ui); // MOMEN-1
   const aimStep: DuoAimStep2 = { hint: null, crossVisible: false, blade: null, stance: null, bowStage: 0, dt: 0 };
   /** 2P の 半分の ヒント・＋・構え・弓の 丸（1P の step.ts と 同じ 部品の 同じ 答え）。もちもの画面・倒れた・本の あいだは `playInputEnabled` が false で 出ない */
   function stepAim(l: Live, dt: number): void {
@@ -532,6 +535,7 @@ export function wireDuoPlay(c: DuoPlayCtx) {
     hintIn.playing = playing;
     hintIn.keyboard = deps.gamepadApi.router.keyboardOwner();
     hintIn.down = l.life.down;
+    hintIn.ctx.momenKite = momenHud2(tool.item ?? null, l.gadgets.kite.up(), playing && !l.life.down);
     hintIn.right = l.dig.previewRightClick();
     hintIn.left = l.dig.previewLeftClick();
     const bs = l.blade.state();

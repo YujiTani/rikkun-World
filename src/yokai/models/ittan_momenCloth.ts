@@ -180,6 +180,11 @@ export class MomenCloth {
     this.crownQuat.setFromRotationMatrix(this.basis);
   }
 
+  /** しっぽの 先の 少し 手まえ（友だちの リボンを つける 所。原点から） */
+  tailInto(out: THREE.Vector3): void {
+    out.copy(this.c[ROWS - 2]!);
+  }
+
   /** まん中の 線と、その 向き（よこ x・おもて n・うしろ t） */
   private spine(p: ClothPose, w: number): void {
     for (let i = 0; i <= ROWS; i++) {

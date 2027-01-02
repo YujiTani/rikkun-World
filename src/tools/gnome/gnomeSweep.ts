@@ -77,7 +77,7 @@ export function createGnomeSweep(d: GnomeSweepDeps): GnomeSweep {
       count++;
     }
     for (const y of yw.list()) {
-      if (behind.has(y.id)) continue;
+      if (y.friend || behind.has(y.id)) continue;
       if (y.state === 'dying' || y.state === 'leaving') continue;
       if (!inFanColumn(origin, fx, fz, T.arcHalfDeg, T.reach, T.arcY[0], T.arcY[1], y)) continue;
       const dx = y.position.x - origin.x;

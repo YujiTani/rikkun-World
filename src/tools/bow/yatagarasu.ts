@@ -48,6 +48,7 @@ export function fireBurst(world: VoxelWorld, yokai: YokaiWorld, at: Vec3, seeFro
   const r2 = Y.burstRadius * Y.burstRadius;
   for (let i = 0; i < list.length; i++) {
     const y = list[i]!;
+    if (y.friend) continue;
     const direct = y.id === directId;
     if (!direct) {
       if (y.hp <= 0) continue;

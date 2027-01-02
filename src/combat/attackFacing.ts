@@ -252,6 +252,7 @@ function pickAssist(inp: AttackInput, a0: number): { y: YokaiInfo; bearing: numb
   let bestAng = 0;
   let bestBearing: number | null = null;
   for (const y of inp.yokai) {
+    if (y.friend) continue; // MOMEN-1: 友だちは ねらわない
     if (y.state === 'dying' || y.state === 'leaving') continue;
     const c = centerOfYokai(y, cTmp);
     const dx = c.x - P.x;

@@ -322,6 +322,8 @@ function build(): AchievementDef[] {
   add({ series: 'defeat.chain', category: 'fight', stat: 'chain', tiers: [t(1)], name: () => 'つづけて 3 びき たおした！' });
   // YUKI-1: ペアで 出た ゆきじじいと ゆきおんなを 2 人とも たおした（2P が いても 1 つ）
   add({ series: 'yuki.pair', category: 'fight', stat: 'yukiPair', tiers: [t(1)], name: () => 'ゆきの ふたり を たおした！' });
+  // MOMEN-1: たこで 一反木綿と 仲良しに なった（世界で 1 回）
+  add({ series: 'momen.friend', category: 'fight', stat: 'momenFriend', tiers: [t(1)], name: () => 'いったんもめんと なかよし' });
   add({
     series: 'guard.all',
     category: 'fight',

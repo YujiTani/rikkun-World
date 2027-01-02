@@ -4,6 +4,7 @@ import type { PlayerCombat, Vec3, VoxelWorld, W2Settings, YokaiState } from '../
 import type { Chochin, Fireball } from '../models/chochin';
 import { Snowball, SnowSplashes } from '../models/yukiFx';
 import { hurtBoxesOf, playerBox } from './body';
+import { isFriend } from './entity';
 import { AI_CONST } from './config';
 import type { Ent, LiveFireball, YokaiField } from './entity';
 import type { YokaiEvents } from './events';
@@ -271,7 +272,7 @@ export class YokaiFireballs {
   /** はね返した 火の玉 f(box = 火の玉の 箱) が 妖怪に 当たったか。当たったら ダメージ・よろけ。 */
   private reflectedHit(f: LiveFireball, fbBox: Aabb): boolean {
     for (const e of this.d.f.ents) {
-      if (e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.remove) continue;
+      if (isFriend(e) || e.state === 'dying' || e.state === 'leaving' || e.state === 'appear' || e.remove) continue;
       for (const b of hurtBoxesOf(e, this.boxList)) {
         if (!aabbOverlap(obbBounds(b, e.x, e.y, e.z, e.yaw, tmpBox), fbBox)) continue;
         const p = f.fb.position;

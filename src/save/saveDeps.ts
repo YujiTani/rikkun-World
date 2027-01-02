@@ -115,6 +115,8 @@ export interface SaveDeps {
   dama?: SaveExtra & { absorb?(orbs: LegacyOrbs): void };
   /** TOWN-1 1.4: 街の まだ もどって いない マスの 記録（`{ v: 1, cells, byPlayer, placed }`。ない 保存は 記録 なし ＝ 0 こ） */
   townRepairs?: SaveExtra;
+  /** MOMEN-1: 一反木綿の 友だち */
+  momen?: SaveExtra;
   /** TOWN-1 1B-2: アスレチックの 太鼓（`{ v: 1, cleared: [1P, 2P] }`。ない 保存は 2 人とも まだ） */
   townDrum?: SaveExtra;
   /** TOWN-1 1C: よろずやの 箱と まきものの 回数（`{ v: 1, opens: [1P, 2P] }`。くじの たね。ない 保存は 2 人とも 0 回） */

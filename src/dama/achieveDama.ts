@@ -63,7 +63,7 @@ export const ACHIEVE_DAMA: readonly { readonly dama: number; readonly ids: reado
       'mine.area.camp.1', 'mine.yakata.found.1', 'level.10', 'play.time.216000', 'morning.7', 'walk.20000', 'visit.peak.1',
       'visit.country.kappa.1', 'visit.country.iwayama.1', 'visit.country.tengu.1', 'visit.country.momiji.1', 'visit.country.yuki.1',
       'farm.ishibai.1', 'eat.all.100', 'find.oldfarmSeed.1', 'farm.pet.100', 'animal.pet.100', 'animal.home.1', 'animal.hatch.5',
-      'animal.grow.5', 'animal.goldenEgg.1', 'obtain.harapan_mimizu.1',
+      'animal.grow.5', 'animal.goldenEgg.1', 'obtain.harapan_mimizu.1', 'momen.friend.1',
     ],
   },
   // 5 段目: 100 回 単位の くりかえし・深い どうくつや かくし場所を 見つける 実績

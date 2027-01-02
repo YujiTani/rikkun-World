@@ -42,6 +42,8 @@ export interface ActionHintCtx {
    * 渡せば 語 は `なげる`（`toss` false = 1 マス より 近い は `おろす`）、なげられない 所（`ok` false）は うすく
    */
   throwSpot?: { ok: boolean; toss: boolean } | null;
+  /** MOMEN-1: たこを あげる 手がかりを 出す */
+  momenKite?: boolean;
 }
 
 /**
@@ -63,6 +65,9 @@ export function actionHintLines(right: RightClickPreview | null, left: LeftClick
         break;
       case 'armor':
         out.right = { icon: right.item!, word: 'きる' };
+        break;
+      case 'kite':
+        if (c.momenKite) out.right = { icon: 'kite', word: 'あげる' }; // MOMEN-1: 昼の 子の そばの 手がかり
         break;
       case 'till':
         out.right = { icon: 'kuwa', word: 'たがやす' };

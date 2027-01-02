@@ -127,6 +127,7 @@ export function wireSave(deps: WiredAchievements) {
     townRepairs: { serialize: () => shared.townRepairs?.serialize() ?? null, deserialize: (d) => shared.townRepairs?.deserialize(d) },
     townDrum: { serialize: () => shared.townDrum?.serialize() ?? null, deserialize: (d) => shared.townDrum?.deserialize(d) },
     shop: { serialize: () => shared.shopSave?.serialize() ?? null, deserialize: (d) => shared.shopSave?.deserialize(d) }, // TOWN-1 1C: よろずやの 回数
+    momen: { serialize: () => shared.yokaiManager?.serializeMomen() ?? null, deserialize: (d) => shared.yokaiManager?.restoreMomen(d) }, // MOMEN-1: 一反木綿の 友だち
     townStall: { serialize: () => shared.vendors?.kaitori.serialize() ?? null, deserialize: (d) => shared.vendors?.kaitori.deserialize(d) }, // TOWN-1 1E: やたいの きょうの 数
     legend: { serialize: () => legendBook.serialize(), deserialize: (d) => legendBook.deserialize(d) },
     // HOUSE-1A: 建築士さんの 記録。前の 保存（キーなし）は 最初の 1 人は 決まった 場所に 出る・かえす くらの 物は なし（1E: 前の 保存の `kura` は 次に 話した とき もちものへ もどす）

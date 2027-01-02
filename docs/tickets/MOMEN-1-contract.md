@@ -227,3 +227,41 @@ createGrabControl(): {
 ```
   - わたす値は、つかまっている間と、`null` に なってから 30 ステップは 全部 false（`primary` は ほる・たたく、`secondary` は 右クリック）。30 ステップの あとも、おしっぱなしの ボタンは いったん はなすまで false。
 - ヌシの「おりかえし急降下」と まきつきの 組み合わせ（おりかえしの番は変わらない）は、おりかえしを作る **PR 4** で テストを足す。PR 5 の ヌシは ふつうの突進の番だけ。
+
+## PR 2: たこで 仲良し・ついてくる・保存・実績 1 つ（tester 2027-01-02）
+
+基準: AC11（友だちを 数えない）・AC20〜AC28・AC42（友だちの 分）・AC46（友だち）・AC51（仲良し）・AC70・AC72。乗る・ゲージ・2 人乗りは 作らない。
+
+テスト: `ai/momenFriend.test.ts`・`save/momenSave.test.ts`・`achievements/momen.test.ts`・`ui/momenHint.test.ts`・`models/ittan_momen.test.ts`（友だちの 形）・通し（AC26）`e2e/momen2.spec.ts`。
+
+### 置き場と 数
+- `YokaiManager.ts` は 797 行（上限 800）。中身は 新しい ファイル（`ai/momenFriend.ts` など）に 置き、マネージャは つなぐだけ。
+- `YokaiConfig.momenFriendSteps: 1800`（進みの 合計。ハートは 1/3・2/3・全部。テストと `settings.set` が 短くする）。
+- `ai/soarTuning.ts` に `MOMEN_FRIEND`（名前は 目安。テストは 値の ふるまいを 見る）: はんい 12・へらない 300・そのあと 4 ステップに 1・まわる 半径 3・ついてくる うしろ 3／高さ 1.5／速さ 8・ワープ よこ 24／高さ 16／道が ふさがる 120・休む 前 2／高さ 0.5／左右 30 度・固定まで 15／6 ブロック／30 度・とける 60 度で 60 ステップ。
+
+### 窓口
+- `YokaiManagerOptions` に 足す:
+  - `kiteOf?: (who: 1 | 2) => Vec3 | null`（その 人の たこの 場所。上げて いなければ null）
+  - `onMomenFriend?: (who: 1 | 2) => void`（仲良しに なった ステップに 1 回。読みこみでは 呼ばない）
+- 見て いる 向きは 今の `viewYawDeg()`（`PlayerCombatImpl`・`YokaiPartner`。度。0 = 北・90 = 東）。無ければ 固定しない。
+- `YokaiManager`:
+  - `momenBond(id): { progress, hearts: 0|1|2|3, stage: 0|1|2|3, friendOf: 1|2|null, pinned: boolean, heartsShown: boolean } | null`（一反木綿で なければ null。`stage` 0 = よろこんで いない）
+  - `momenFriend(who): number | null`（その 人の 友だちの 今の id。出て いなければ null）
+  - `hasMomenFriend(who): boolean`（2P が いなくても true の まま）
+  - `serializeMomen(): { p1: Vec3 | null; p2: Vec3 | null } | null`（null・p が null = 友だちなし。場所は 友だちの 足もと）
+  - `restoreMomen(data: unknown): void`（読めない 中身は 友だちなし。今いる 友だちは いったん 消して 入れかえる。次の ステップに 出る。遠ければ そばへ）
+  - `spawnFromKite(position, yawDeg, who = 1)`: 友だちの いる 人は false。友だちは「1 体まで」に 数えない。
+- `window.__rikkun.yokai.momen(id)` = `momenBond`、`yokai.momenFriend(who)`。
+- 友だち: `damage` は 0（押されも はなれも しない）・`pull` で 動かない・`aimBoxes`（bow・melee）・`raycast`・`raycastAll`・`occupies` に 入れない・妖怪の 数に 数えない。`yokaiWander` が false でも ついてくる・よろこぶ 動きは する。`lonelySteps`・64 ブロックでは 消えない。
+- 2P の 友だち: `partner()` が null の 間は 出さない（`targetable` false は 消さない）。
+- `IttanMomen.setFriend(on: boolean)`: 水色の リボン。友だちは いつも 昼の 顔。
+
+### セーブ・実績・画面
+- `SaveDeps.momen?: SaveExtra` → `meta.momen`（`SAVE_VERSION` は 上げない）。`game/wire/save.ts` で つなぐ。
+- 実績 `momen.friend.1`（stat `momenFriend`・名前「いったんもめんと なかよし」・5 ダマ）。`AchievementSystem.feedMomenFriend()`。つなぎ込みは `withWho(who, …)`。メダルの 絵も 足す。
+- ハート: `[data-testid="momen-hearts"]` の 中に `[data-testid="momen-heart"]` 3 つ（ついた 分は `data-on="1"`）。昼の 子の 頭の 上、`heartsShown` の 間。2 人プレイは それぞれの 半分。
+- `ui/momenHint.ts`: `momenKiteHint({ dist: number | null, night, flying, hasFriend, kite: 'hand' | 'hotbar' | 'none' }): { bubble, button, slot }`（AC72。`dist` は 昼の 子までの よこ）。本番の 表示も これを 通す。
+
+### テストの 決め（仕様に 書いて いない 所。PO が 変えて よい）
+- 友だちの いる 人が たこを あげても 呼ばない。
+- 実績は 今の しくみ（世界で 1 回。帯は なった 人の 半分）。仕様 §4.11 の「人ごとに 1 回」とは 違う。

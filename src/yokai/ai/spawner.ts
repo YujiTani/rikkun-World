@@ -14,7 +14,7 @@ import { YOKAI_STATS, yokaiStrength } from '../stats';
 import { KIND_TRAITS } from '../traits';
 import { boxFreeAt, syncTransform } from './body';
 import { AI_CONST, KIND_AI, type YokaiConfig } from './config';
-import { DEG, type Ent, type YokaiField } from './entity';
+import { DEG, isFriend, type Ent, type YokaiField } from './entity';
 import { yawToward } from './geometry';
 import { nearestWho } from './target';
 import type { YokaiEvents } from './events';
@@ -50,6 +50,8 @@ interface SpawnerDeps {
   yukiRng: Rng;
   pairs: { link: (jijii: Ent, onna: Ent) => void };
   stag: Pick<StaggerBook, 'get'>;
+  /** MOMEN-1: 友だちの いる 人（昼の くじを 引かない） */
+  momen: { has: (who: 1 | 2) => boolean };
   placement: Pick<YokaiPlacement, 'decidePlace'>;
   /** 妖怪の攻撃が「当たりを見る」瞬間に 呼ぶ（model.onHit に つなぐ） */
   onModelHit: (e: Ent, box: { cx: number; cy: number; cz: number; w: number; h: number; d: number }) => void;
@@ -217,6 +219,7 @@ export class YokaiSpawner {
       hurtBy: 0,
       circle: null,
       soar: null,
+      bond: null,
       // 自動で 出た 妖怪だけ 見つけられない まま 去る（MINE-1A §4.3。ふくらんで 出てくるのも 自動の 出現だけ）
       auto: how.auto,
       foundAt: f.steps,
@@ -259,8 +262,8 @@ export class YokaiSpawner {
     this.daySteps = 0;
     const rng = this.d.dayMomenRng;
     if (!rollDayMomen(config.yokaiWeights, rng) || this.hasSoarer()) return;
-    const ok1 = !this.isUnder(f.p1) && opts.quietFor?.(1) !== true;
-    const ok2 = f.p2.on && !this.isUnder(f.p2) && opts.quietFor?.(2) !== true;
+    const ok1 = !this.d.momen.has(1) && !this.isUnder(f.p1) && opts.quietFor?.(1) !== true;
+    const ok2 = f.p2.on && !this.d.momen.has(2) && !this.isUnder(f.p2) && opts.quietFor?.(2) !== true;
     if (!ok1 && !ok2) return;
     const center = ok1 && ok2 ? (rng() < 0.5 ? f.p1 : f.p2) : ok1 ? f.p1 : f.p2;
     const at = findDaySpot(world, f, config, opts, rng, center);
@@ -272,7 +275,7 @@ export class YokaiSpawner {
 
   /** 空を 飛ぶ 妖怪が 世界に もう いるか（1 体まで） */
   private hasSoarer(): boolean {
-    for (const e of this.d.f.ents) if (KIND_TRAITS[e.kind].soars && e.state !== 'dying' && e.state !== 'leaving') return true;
+    for (const e of this.d.f.ents) if (KIND_TRAITS[e.kind].soars && !isFriend(e) && e.state !== 'dying' && e.state !== 'leaving') return true;
     return false;
   }
 
@@ -314,7 +317,7 @@ export class YokaiSpawner {
 
   /** 数の 上限に 数える 子か（やかたの 二つ名と、昼の 一反木綿は 数えない） */
   private counted(e: Ent): boolean {
-    return !e.free && !isDayChild(e, this.d.time.phase());
+    return !e.free && !isFriend(e) && !isDayChild(e, this.d.time.phase());
   }
 
   /** 上限に 数える 妖怪の 数 */
@@ -519,7 +522,7 @@ export class YokaiSpawner {
     const { world, f } = this.d;
     const lim = AI_CONST.farRemoveDist;
     for (const e of f.ents) {
-      if (e.remove || e.free) continue;
+      if (e.remove || e.free || isFriend(e)) continue;
       // 気づける 全員（1P と ねらえる 2P）から 遠いとき
       const dx = e.x - f.p1.x;
       const dz = e.z - f.p1.z;
@@ -562,7 +565,7 @@ export class YokaiSpawner {
   forgetTick(): void {
     const { f, config, stag } = this.d;
     for (const e of f.ents) {
-      if (!e.auto || e.remove || e.state === 'dying' || e.state === 'leaving') continue;
+      if (!e.auto || e.remove || isFriend(e) || e.state === 'dying' || e.state === 'leaving') continue;
       if (FOUND_STATES.has(e.state) || isDayChild(e, this.d.time.phase())) {
         e.foundAt = f.steps;
         continue;
@@ -576,7 +579,7 @@ export class YokaiSpawner {
   /** MINE-1F: やかたの 係が 指す 妖怪を そっと 去らせる〔おとし物 なし。夜明けと 同じ 去りかた〕 */
   leaveIds(ids: readonly number[]): void {
     for (const e of this.d.f.ents) {
-      if (ids.includes(e.id) && e.state !== 'dying' && e.state !== 'leaving') this.startLeave(e, 'yakata');
+      if (ids.includes(e.id) && !isFriend(e) && e.state !== 'dying' && e.state !== 'leaving') this.startLeave(e, 'yakata');
     }
   }
 

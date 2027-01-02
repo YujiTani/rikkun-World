@@ -371,7 +371,7 @@ export function createLegendSystem(deps: LegendDeps): LegendSystem {
     const yw = deps.yokai();
     yw.breakIceWalls?.(c, r); // YUKI-1 §4.5
     for (const y of yw.list()) {
-      if (y.state === 'dying' || y.state === 'leaving') continue;
+      if (y.friend || y.state === 'dying' || y.state === 'leaving') continue;
       const last = sh.lastHit.get(y.id);
       if (sphereTouchesYokai(c, r, y)) {
         if (last !== undefined && F - last < d.hitEvery) continue;
