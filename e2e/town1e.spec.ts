@@ -221,7 +221,11 @@ test.describe('TOWN-1 1E おふだ・かじやさん・やたい・食事', () =
     const id = await page.evaluate((pos) => {
       const h = (window as any).__rikkun;
       h.time.set(70000);
-      return h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 }) as number;
+      const id = h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 }) as number;
+      h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+      h.yokaiMind.forceStrike(id, 'stomp');
+      h.yokaiMind.forceFeint(id, false);
+      return id;
     }, yPos);
     const where = (): Promise<P3> => page.evaluate((id) => (window as any).__rikkun.yokai.list().find((q: any) => q.id === id)?.position as P3, id);
     const pos0 = await where();
@@ -283,7 +287,10 @@ test.describe('TOWN-1 1E おふだ・かじやさん・やたい・食事', () =
       await page.evaluate((pos) => {
         const h = (window as any).__rikkun;
         h.time.set(70000);
-        h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 });
+        const id = h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 });
+        h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+        h.yokaiMind.forceStrike(id, 'stomp');
+        h.yokaiMind.forceFeint(id, false);
       }, yPos);
       const c0 = await duoPos(page, opener);
       const hp0 = await hpOf(page, opener);

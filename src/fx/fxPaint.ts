@@ -157,6 +157,19 @@ export class FxBatch {
     this.v(x - rx + ux, y - ry + uy, z - rz + uz, c, a, u, w);
   }
 
+  /**
+   * 四すみを 決めた 四角（絵の よこ u0〜u1・たて v0〜v1）。順は 左下・右下・右上・左上。
+   * `q` は 四すみ 12 こ（x, y, z）
+   */
+  face(q: Float32Array, c: readonly number[], a: number, u0: number, v0: number, u1: number, v1: number): void {
+    this.v(q[0]!, q[1]!, q[2]!, c, a, u0, v0);
+    this.v(q[3]!, q[4]!, q[5]!, c, a, u1, v0);
+    this.v(q[6]!, q[7]!, q[8]!, c, a, u1, v1);
+    this.v(q[0]!, q[1]!, q[2]!, c, a, u0, v0);
+    this.v(q[6]!, q[7]!, q[8]!, c, a, u1, v1);
+    this.v(q[9]!, q[10]!, q[11]!, c, a, u0, v1);
+  }
+
   private sides(view: FxView, p: Float32Array, n: number): void {
     for (let k = 0; k < n; k++) {
       const a = k === 0 ? 0 : k - 1, b = k === n - 1 ? n - 1 : k + 1;

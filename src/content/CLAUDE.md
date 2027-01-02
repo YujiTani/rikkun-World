@@ -71,6 +71,14 @@
 4. 出し方: 国の表に 出さない（`country: { base: 0 }`）なら `yokai/everywhere.ts` の `EVERYWHERE_SPAWN.bands` に くじの 数の 帯 `{ from, to }` を 1 件（ほかの 帯・`chance` と 重ねない。空の 下・夜などの 出る 条件は `yokai/ai/spawner.ts` の `skyAt`）。
 5. 強さの 欄（`<kind>.ts`。書かない = なし）: `basis.fromFar`・`basis.outOfReach`（遠くから 来る・手が とどかない。こわさ ×2 ずつ。倍率は `yokai/stats.ts` の `FEAR_RULES`）、`attackCap: { normal, nushi }`（倍率を ぜんぶ かけた あとの 攻撃力の 上限）、`titleSpeedFixed: true`（二つ名でも 速さを かえない）。
 
+**心を 持つ 妖怪（#529 段階 1。からかさ = 見本。性格 4 つ・わざの くじ・ステップ）**: まっすぐ 来る 妖怪は `<kind>.ts` に 表を 書くと 使える（型は `mindTypes.ts`。id で 分ける 所は ない）。
+1. `mind`（様子見の 距離 `keep`・だるまさんが ころんだ `freeze`〔書かない = しない〕）＋ `cooldownSteps`（次の 攻撃まで）＋ `strikes`（わざの 名前 → 距離・重み・合図・当たり・全体・攻撃力の 倍率・当たる 形・ふっとばし・体の 移動 `leap`・フェイントで やめる `feintStep`。はじめの 1 つが ふつうの 攻撃）。`approach` は `hold` だけ 書き、`attack`・`retreat` は 書かない。`motion` の `hitSeconds`・`attackSeconds`・`reach` は はじめの わざから 読む。
+2. ステップで 動く なら `steps`（書かない = ふつうに 歩く）。
+3. 形（`yokai/models/<kind>.ts`）は 要る 物だけ: `setStrike(name, def)`（わざの 長さ。`attackSeconds`・`hitAt` を ここで かえる）・`setLanding(at)`（跳ぶ わざの 影）・`setMind(view)`（しぐさ・固まる・ふるえる・ステップ）。わざ → 動きの 表は `satisfies Record<keyof typeof <KIND>_STRIKES, …>`。ためる・つぶす・余韻の 計算は `yokai/models/poseKit.ts`、見本は `karakasaPose.ts`。
+4. 性格の わりあい・倍率・回りこみ・フェイントの わりあい・くじの 点は 妖怪 共通（`yokai/ai/mindTuning.ts` の 1 か所）。くじは `mind.ts`、わざは `strikes.ts`（当たり・パリィは `contact.ts` の 今までの 道）、ステップは `steps.ts`。
+5. エフェクト: わざに `fx: [{ at: 'cue' | 'hit' | ステップ, fx: 名前, steps?: 長さ, atLanding?: true（跳ぶ 先の 地面に 出す） }]` を 書く（名前は `mindTypes.ts` の `StrikeFxName`、数は `fx/yokaiStrikeFxTable.ts`。ひび・星の ドット絵は `fx/yokaiStrikeFxAtlas.ts`。当たる 形が `circle` なら 輪・ひび・風の 大きさは その 半径）。
+6. ためす: `__rikkun.yokaiMind.forceTemper(id, 'bold')`・`forceStrike(id, 'spin')`・`forceFeint(id, true)`・`info(id)`。動画は `scripts/shot-yokai-mind.mjs`。
+
 **わざの 表を 持つ 妖怪（YUKI-1。ゆきじじい = 見本。杖・雪玉・氷の 壁）**: 上の 4 か所に 加えて、次を 書く。
 1. `<kind>.ts` の `moves`（`staff`・`snowball`・`wall` の 3 つ とも。区間と 当たりの 数は ステップ、距離は ブロック。型は `types.ts` の `YokaiMoves`）。いっしょに `attackCap`（攻撃力の 上限）・`cooldownSteps`（次の 攻撃まで）・`basis.ranged`（こわさの 式で とびどうぐ 扱い。当たりは 火の玉に ならない）も 要れば 書く。`moves` が あると `ai/moves.ts` が わざ えらび・向き・壁の きっかけを 受け持つ（id で 分ける 所は ない）。
 2. id は `content/yokai/ids.ts` の `MOVE_YOKAI_IDS` に 書く（`YOKAI_IDS` には そこから 入る。型が せばまるので ai/ の switch に case は いらない。近づいて わざを 始める 動きは `ai/approach.ts`（距離は `approach`）、体の 当たりは `ai` の `radius`・`height`）。

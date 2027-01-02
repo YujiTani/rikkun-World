@@ -219,6 +219,13 @@ test.describe('CHAR-1 テスト係の受け入れ', () => {
       let partsVisible = 0;
       // CHAR-2 §6.1: 刀・弓を持っている間は 第 1 段階の 4 つの絵ではない（e2e/char2.spec.ts が 見る）
       let checking = true;
+      // #529: 性格の くじで ゆれない ように、強気の ふみつけに する（当たって はなれ、目の前の ブロックを ほらない）
+      const karakasa = () => {
+        const id = h.yokai.spawn('karakasa', 6.5, 9, 4.0) as number;
+        h.yokaiMind.forceTemper(id, 'bold');
+        h.yokaiMind.forceStrike(id, 'stomp');
+        h.yokaiMind.forceFeint(id, false);
+      };
       const tick = (n: number) => {
         for (let i = 0; i < n; i++) {
           h.step(1);
@@ -242,14 +249,14 @@ test.describe('CHAR-1 テスト係の受け入れ', () => {
       // たたく（妖怪）。素手のあいだ
       h.player.set({ pitch: 0 });
       h.inventory.select(7);
-      h.yokai.spawn('karakasa', 6.5, 9, 4.0);
+      karakasa();
       tick(14);
       h.inventory.select(0);
       checking = false;
       h.player.set({ pitch: 0 });
       h.inventory.setSlot(0, { item: 'katana', count: 1 });
       h.inventory.select(0);
-      h.yokai.spawn('karakasa', 6.5, 9, 4.0);
+      karakasa();
       tick(14);
       let arcSteps = 0;
       let arcRuns = 0;

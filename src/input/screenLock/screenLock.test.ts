@@ -145,6 +145,44 @@ describe('がめんを こてい', () => {
     expect(t.keyboard.lock).toHaveBeenCalledTimes(2);
   });
 
+  it('Esc の すぐ あとの クリックより おくれて 全画面が とけたら、1 回だけ 入りなおす', () => {
+    const t = setup('1');
+    const drop = () => {
+      t.doc.fullscreenElement = null;
+      t.doc.dispatchEvent(new Event('fullscreenchange'));
+    };
+    t.click();
+    expect(t.root.requestFullscreen).toHaveBeenCalledTimes(1);
+    t.key('keydown', 'Escape');
+    t.key('keyup', 'Escape');
+    vi.advanceTimersByTime(300);
+    t.click(); // まだ 全画面の まま
+    vi.advanceTimersByTime(300);
+    drop();
+    expect(t.root.requestFullscreen).toHaveBeenCalledTimes(2);
+    drop(); // 2 回目は 次の クリックまで 待つ
+    expect(t.root.requestFullscreen).toHaveBeenCalledTimes(2);
+  });
+
+  it('Esc の ない クリックの あと・時間が たった あとに とけても、かってに 入りなおさない', () => {
+    const t = setup('1');
+    const drop = () => {
+      t.doc.fullscreenElement = null;
+      t.doc.dispatchEvent(new Event('fullscreenchange'));
+    };
+    t.click();
+    t.click();
+    drop();
+    expect(t.root.requestFullscreen).toHaveBeenCalledTimes(1);
+    t.click();
+    t.key('keydown', 'Escape');
+    t.key('keyup', 'Escape');
+    t.click();
+    vi.advanceTimersByTime(SCREEN_LOCK_CONFIG.lateExitWatchMs);
+    drop();
+    expect(t.root.requestFullscreen).toHaveBeenCalledTimes(2);
+  });
+
   it('入りなおしは クリックの 処理が ぜんぶ おわった あとに 1 回。pointerdown では 呼ばない', () => {
     const t = setup('1');
     const order: string[] = [];

@@ -1,4 +1,5 @@
 import type { ItemId, PlayerCombat, VoxelWorld } from '../../contracts';
+import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { NINJA_GEAR } from '../../craft/config';
 import type { Rng } from '../../world/gen/random';
 import type { Rokurokubi } from '../models/rokurokubi';
@@ -14,23 +15,25 @@ import type { YokaiEvents } from './events';
 import { angleDiff, toLocalXZ, yawToward } from './geometry';
 import type { YokaiManagerOptions } from './managerTypes';
 import type { YokaiFall } from './fall';
+import { YokaiMind } from './mind';
 import type { YokaiMoves } from './moves';
 import type { YokaiMover } from './mover';
 import { findNeckRoute, type P3 } from './neckRoute';
 import { SENSE, type KindSense } from './senseTuning';
 import { canSee } from './sight';
 import { SOAR_TUNING } from './soarTuning';
+import { YokaiStrikes } from './strikes';
 
 const tmp = { x: 0, z: 0 };
 
 interface ChaseDeps {
-  world: Pick<VoxelWorld, 'isSolid'>;
+  world: VoxelWorld;
   f: YokaiField;
   combat: Pick<PlayerCombat, 'dead'>;
   config: Pick<YokaiConfig, 'yokaiWander'>;
   events: Pick<YokaiEvents, 'emit' | 'tick'>;
-  /** armor（1P の そうび）・partner（2P の そうび）を 呼ぶときに 読む */
-  opts: Pick<YokaiManagerOptions, 'armor' | 'partner'>;
+  /** armor（1P の そうび）・partner（2P の そうび）・getPlayer（1P の 向き）を 呼ぶときに 読む */
+  opts: Pick<YokaiManagerOptions, 'armor' | 'partner' | 'getPlayer' | 'seed'>;
   rng: Rng;
   /** 回りこみの 右左・角度の 乱数（うろうろの 列を ずらさない） */
   circleRng: Rng;
@@ -55,6 +58,9 @@ export class YokaiChaser {
   private readonly circler: YokaiCircler;
   /** まっすぐ 来る 妖怪の 追いかけ方（表は content の approach） */
   private readonly approacher: YokaiApproacher;
+  /** 心の ある 妖怪の 追いかけ方（表は content の mind・strikes・steps） */
+  readonly mind: YokaiMind;
+  private readonly strikes: YokaiStrikes;
 
   constructor(private readonly d: ChaseDeps) {
     this.circler = new YokaiCircler({
@@ -74,6 +80,17 @@ export class YokaiChaser {
       planNeck: (e) => this.planNeck(e),
       lose: (e) => this.lose(e),
     });
+    this.strikes = new YokaiStrikes({ world: d.world, f: d.f, mover: d.mover });
+    this.mind = new YokaiMind({
+      f: d.f,
+      opts: d.opts,
+      mover: d.mover,
+      strikes: this.strikes,
+      turn: (e, want, dt) => this.turn(e, want, dt),
+      advance: (e, dirx, dirz, speed, dt) => this.moveToward(e, dirx, dirz, speed, dt),
+      startAttack: (e) => this.startAttack(e),
+      lose: (e) => this.lose(e),
+    });
   }
 
   setMotion(e: Ent, m: 'wait' | 'move'): void {
@@ -84,6 +101,7 @@ export class YokaiChaser {
 
   think(e: Ent, dt: number): void {
     const { f, combat } = this.d;
+    if (YOKAI_DEFS[e.kind].mind) this.mind.born(e); // 性格の たねは 出てきた 場所（歩く 前に 決める）
     e.age++;
     if (e.state !== 'attack' && e.cool > 0) e.cool--;
     const dx = f.px - e.x;
@@ -100,6 +118,7 @@ export class YokaiChaser {
     switch (e.state) {
       case 'attack':
         if (isCircler(e.kind)) this.circler.attackTick(e, dt, combat.dead());
+        else if (this.strikes.tick(e)) this.feintEnd(e);
         return;
       case 'idle':
       case 'wander': {
@@ -250,7 +269,19 @@ export class YokaiChaser {
     }
     // 空を 飛ぶ 妖怪（ai/soar.ts）・およぐ 妖怪（ai/swim.ts）は ここに 来ない（YokaiManager が まかせる）
     if (isSoarer(e.kind) || KIND_TRAITS[e.kind].swims) return 0;
+    if (YOKAI_DEFS[e.kind].mind) return this.mind.tick(e, dt, dist, dy, speed, canAttack, ux, uz);
     return this.approacher.tick(e, dt, dist, dy, speed, canAttack, ux, uz);
+  }
+
+  /** フェイント: 攻撃を やめる（形の 当たりの 時刻も 消える）。べろを 出す 間は 心（mind.ts）が もつ */
+  private feintEnd(e: Ent): void {
+    e.state = 'chase';
+    e.attackSteps = 0;
+    e.motion = 'wait';
+    e.model.setMotion('wait');
+    e.bestDist = Infinity;
+    e.lastProgress = this.d.f.steps;
+    this.mind.feinted(e);
   }
 
   private lose(e: Ent): void {
@@ -271,6 +302,7 @@ export class YokaiChaser {
     const s = dashOf(e.kind);
     e.dash = s ? newDash(e.kind, s, dashCount(this.d.circleRng, s)) : null;
     (e.model as Partial<DashPosed>).setDash?.(dashInfoOf(e));
+    this.strikes.begin(e);
     syncTransform(e);
     e.model.attack();
     this.d.events.emit({ type: 'attackStart', tick: this.d.events.tick(), id: e.id, kind: e.kind });

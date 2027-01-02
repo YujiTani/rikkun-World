@@ -156,6 +156,9 @@ test.describe('BAL-B 二つ名（AC10）', () => {
       const T = (window as any).T;
       T.base();
       const id = h.yokai.spawn('karakasa', 6.5, 9, 6.5, { yawDeg: 270, title: 'nushi', m: 1 });
+      h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+      h.yokaiMind.forceStrike(id, 'stomp');
+      h.yokaiMind.forceFeint(id, false);
       h.yokai.events();
       h.combat.events();
       const out: any = { start: h.combat.get().hp, id, hits: [] };

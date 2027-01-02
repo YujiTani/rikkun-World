@@ -1,4 +1,5 @@
 import type { ItemId } from '../../contracts';
+import type { YokaiMindDef, YokaiStepDef, YokaiStrikeDef } from './mindTypes';
 
 /**
  * 妖怪 1 種の「全部の値」を 1 か所に書くための型（#307・ルール #304）。
@@ -135,7 +136,7 @@ export interface YokaiApproach {
     fightsWhenCornered: boolean;
   };
   /**
-   * 攻撃を 始める 条件（上限の 距離は motion.reach）。わざの 表（moves）を 持つ 妖怪は 書かない（moves が えらぶ）。
+   * 攻撃を 始める 条件（上限の 距離は motion.reach）。わざの 表（moves・strikes）を 持つ 妖怪は 書かない（表の 距離で えらぶ）。
    * 首の のびる 妖怪（traits.longNeck）は さらに 首の 道すじが 要る
    */
   attack?: {
@@ -331,6 +332,12 @@ export interface YokaiDef {
   cooldownSteps?: { min: number; max: number };
   /** わざの 表（ai/moves.ts） */
   moves?: YokaiMoves;
+  /** 心（性格と 行動の くじ。ai/mind.ts）。書いたら strikes と cooldownSteps も 書く */
+  mind?: YokaiMindDef;
+  /** 心の ある 妖怪の わざの 表（わざの 名前 → 数。ai/strikes.ts）。はじめの 1 つが ふつうの 攻撃（attackNow が 使う） */
+  strikes?: Readonly<Record<string, YokaiStrikeDef>>;
+  /** ステップで 動く（書かない = 歩く） */
+  steps?: YokaiStepDef;
   /** 二つ名なしの ときに 落とす ようかいダマ（こ。min〜max を 同じ わりあいで）。書かない = dama/damaTuning.ts の DAMA.normal */
   dama?: { min: number; max: number };
 }

@@ -62,6 +62,9 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   let on = false;
   let passUnload = false;
   let holdTimer: ReturnType<typeof setTimeout> | undefined;
+  /** この 時刻（ミリ秒）まで は Esc を 押した すぐ あと／全画面が おくれて とけるのを 見はる */
+  let escUntil = 0;
+  let watchUntil = 0;
 
   const read = (): boolean => {
     try {
@@ -139,6 +142,7 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
       if (!e.repeat) set(!on);
       return;
     }
+    if (e.code === SCREEN_LOCK_CONFIG.releaseCode) escUntil = Date.now() + SCREEN_LOCK_CONFIG.lateExitEscMs;
     if (e.code !== SCREEN_LOCK_CONFIG.releaseCode || !on || e.repeat || holdTimer !== undefined) return;
     holdTimer = setTimeout(() => set(false), SCREEN_LOCK_CONFIG.holdReleaseMs);
     for (const fn of holdFns) fn(true);
@@ -158,7 +162,11 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   win.addEventListener(
     'click',
     () => {
-      if (!needsEnter()) return;
+      if (!needsEnter()) {
+        // Esc で とける 全画面が、クリックより おくれて とける ことが ある（重い とき）。その ときは 1 回だけ 入りなおす
+        if (on && Date.now() < escUntil) watchUntil = Date.now() + SCREEN_LOCK_CONFIG.lateExitWatchMs;
+        return;
+      }
       setTimeout(() => {
         if (needsEnter()) enter();
       }, 0);
@@ -168,6 +176,10 @@ export function createScreenLock(deps: ScreenLockDeps): ScreenLock {
   // 全画面に 入る 返事より 先に OFF に された とき
   doc.addEventListener('fullscreenchange', () => {
     if (!on && doc.fullscreenElement) exit();
+    if (needsEnter() && Date.now() < watchUntil) {
+      watchUntil = 0;
+      enter();
+    }
     for (const fn of fullFns) fn();
   });
 

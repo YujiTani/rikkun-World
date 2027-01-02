@@ -14,6 +14,7 @@ import { askParry } from './parry';
 import type { YokaiReeler } from './reeler';
 import { aim, aimAt } from './target';
 import type { YokaiStone } from './stone';
+import { strikeResult, strikesAfterStep } from './strikes';
 
 /** 丸い 体の ふちの 上（ちょうど）は ふれて いない ことに する ための ゆとり（ブロック） */
 const TOUCH_EPS = 1e-6;
@@ -46,6 +47,7 @@ export class YokaiContact {
   /** 妖怪の体（当たりの箱）にふれたら ダメージ。むてきのあいだは combat 側で はじかれる */
   contactTick(): void {
     const { f, combat, config, events } = this.d;
+    strikesAfterStep(f.ents);
     for (const e of f.ents) if (e.state === 'attack' && !e.stag) this.dashTick(e);
     aim(f, 1);
     const dmg = config.contactDamage;
@@ -101,7 +103,10 @@ export class YokaiContact {
     // 箱をワールドでの外わくにして、プレイヤーの体の箱と重なるか
     const bs = e.bodyScale;
     const ob: OBox = { cx: box.cx * bs, cy: box.cy * bs, cz: box.cz * bs, hx: (box.w / 2) * bs, hy: (box.h / 2) * bs, hz: (box.d / 2) * bs };
-    this.strike(e, wpos, this.overlaps(e, ob), undefined, move);
+    const boxHit = this.overlaps(e, ob);
+    const s = strikeResult(e, this.d.f, boxHit); // わざの 表（strikes）
+    if (s) this.strike(e, wpos, s.hit, s.knock, s.attack);
+    else this.strike(e, wpos, boxHit, undefined, move);
   }
 
   /**

@@ -270,6 +270,7 @@ export function installGameHook(deps: WiredVendors): void {
     tool: toolHook.tool,
     bow: toolHook.bow,
     ...createYokaiHook(yokaiM),
+    yokaiMind: yokaiM.mind,
     ...createBladeHook(blade, () => weaponFx.trailInfo()),
     animals: {
       spawn: (x, y, z, opts) => animals.spawn(x, y, z, opts),

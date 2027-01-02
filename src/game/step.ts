@@ -1,6 +1,7 @@
 // 毎ステップの 本体（main.ts から 移した）。順番は そのまま。まとまりは 最初に 1 回だけ 作る。
 import { ChillFx } from '../fx/chillFx';
 import { KnockFx } from '../fx/knockFx';
+import { YokaiStrikeFx } from '../fx/yokaiStrikeFx';
 import { chillMulOf, createKnockdownWatch, noMoveInputFor } from '../combat/knockStop';
 import { applyTenshiMotion } from '../player/tenshiMove';
 import { isBladeItem } from '../tools/blade/BladeSystem';
@@ -68,6 +69,8 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   /** シャイニング中は 手の 物を かえさせない（1P も 2P も 同じ 部品〔selectLock.ts〕） */
   const selLock = createSelectLock();
   const chillFx = new ChillFx(game.scene);
+  const strikeFx = new YokaiStrikeFx(game.scene, game.camera);
+  strikeFx.warmUp(game.renderer, game.camera, game.scene);
   const knockFx = new KnockFx(game.scene, fxSound, () => reducedMotionMq?.matches ?? false);
   const knockWatch = createKnockdownWatch({
     knocked: () => combat.knockedDown(),
@@ -416,6 +419,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
       }
       const reducedNow = reducedMotionMq?.matches ?? false;
       windWaveFx.step(waveSys.list(), reducedNow);
+      strikeFx.step(yokaiM.mind.strikeFx, reducedNow); // #529: 妖怪の わざの 土けむり・輪・風
       // WEAPON-8: らせんの かぜ（見た目は 当たりの P(a)）と 土と 草の つぶ
       const sp = waveSys.list().find((w) => w.kind === 'spiral');
       for (const e of evs) spiralFx.onEvent(e);
