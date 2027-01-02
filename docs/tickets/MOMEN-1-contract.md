@@ -265,3 +265,85 @@ createGrabControl(): {
 ### テストの 決め（仕様に 書いて いない 所。PO が 変えて よい）
 - 友だちの いる 人が たこを あげても 呼ばない。
 - 実績は 今の しくみ（世界で 1 回。帯は なった 人の 半分）。仕様 §4.11 の「人ごとに 1 回」とは 違う。
+
+## PR 3: 乗る・飛ぶ・降りる・ゲージ・2 人乗り・実績 1 つ（tester 2027-01-02）
+
+基準: AC29〜AC45・AC47・AC48・AC51（さんぽ）・AC71・AC73・AC76・AC77・AC86〜AC93。AC49・AC74（UI 検査）・AC53・AC54・AC78（オーナー・perf）は ここの テストに ない。AC34 の「作る列が 1.2 倍以下」も perf で 見る。
+
+テスト: `ai/momenRide.test.ts`（乗る・飛ぶ・2 人）・`ai/momenRideLand.test.ts`（降りる・ゲージ・はんい・保存）・`ai/momenRideParts.test.ts`（純粋な 部品）・`ai/momenRideKit.ts`（共通の 準備）・`ui/momenRideHint.test.ts`・`achievements/momen.test.ts`・`models/ittan_momenRide.test.ts`・通し `e2e/momen3.spec.ts`。
+
+### 置き場
+- `YokaiManager.ts`（800 行 近い）には つなぎだけ。中身は `ai/momenRide.ts`。`game/wire/duoPlay.ts` は 800 行なので **先に 分ける**。つなぎ込みは `game/wire/momenRide.ts`（1P・2P 同じ 部品）。
+- 数: `ai/rideTuning.ts` の `RIDE_TUNING`（テストが 書きかえるので `as const` に しない。使う時に 読む）。
+
+| キー | 値 | | キー | 値 |
+|---|---|---|---|---|
+| `forwardSpeed`・`slowSpeed` | 7・3 | | `directHeight`・`descendSpeed` | 3・4 |
+| `backSpeed`・`upSpeed`・`downSpeed` | 2・4・4 | | `landCooldownSteps` | 30 |
+| `turnDegPerSec`・`easeSteps` | 90・30 | | `searchRange`・`searchEverySteps` | 48・30 |
+| `speedSlew` | 4（ブロック/秒 を 1 秒で） | | `threatRange`・`threatDy` | 10・6 |
+| `aheadEverySteps` | 10 | | `seaGiveUpSteps` | 3600 |
+| `ceiling`・`ceilingSample`・`worldTopGap` | 24・16・8 | | `drain`・`charge`・`kiteCharge` | 1・3・9 |
+| `ceilingDropSpeed`・`floorGap` | 3・0.5 | | `boardRange`・`camDistance`・`camSteps` | 4・7・30 |
+| `bodyWidth`・`bodyHeight` | 1.2・2.4 | | `hintSteps`・`hintRides` | 300・3 |
+
+- `YokaiConfig` に 足す（`settings.set` で E2E が 短くする）: `momenGaugeSteps 108000`・`momenRideMinSteps 7200`・`momenNoticeSteps 3600`。
+
+### `YokaiManager` の 窓口
+```ts
+momenRideTarget(origin: Vec3, dir: Vec3, who: 1|2): number | null; // 乗る ねらい。固定中の 自分の 友だち、または 持ち主が 乗っている 友だち（はば 2.0・高さ 1.5 の 箱）
+momenMount(who: 1|2, origin: Vec3, dir: Vec3): 'front' | 'back' | 'sleepy' | 'refuse' | 'wait' | 'none';
+momenRideInput(who: 1|2, input: RideInput): void; // その ステップの 入力。つぎの update だけに きく（呼ばない ステップ = 手を はなした）
+momenRide(who: 1|2): RideInfo | null;
+momenGauge(who: 1|2): number;            // 友だちが いなければ 0
+setMomenGauge(who: 1|2, n: number): void; // テスト用。0〜momenGaugeSteps に おさめる
+momenSaveSpot(who: 1|2): Vec3 | null;     // 乗っている 間の セーブに 書く 足もと（見つけた 安全な所。なければ 乗った所）。乗っていなければ null
+
+interface RideInput { forward: boolean; back: boolean; left: boolean; right: boolean; up: boolean; down: boolean;
+  getOff: boolean /* 降りるを 押した 瞬間 */; yawDeg: number /* その 人の カメラの 向き（マウス・右スティック こみ） */ }
+interface RideInfo {
+  id: number; owner: 1|2; seat: 'front'|'back';
+  stage: 'fly' | 'down' | 'auto' | 'off'; // down = 降りている とちゅう。auto = 時間切れ・乗れないはんい（入力は きかない）。off = 降りた ステップ（1 ステップだけ）
+  hold: { x: number; y: number; z: number }; // この人の 足もと（布の 波を 入れない。off では 地面）。つなぎ込みが そのまま 置く
+  yawDeg: number; // 布の 向き。前の 人は つなぎ込みが カメラの 向きに 書く。うしろの 人の カメラには 書かない
+  speed: number;  // 前への 速さ（ブロック/秒。うしろは 負）
+  gauge: number;  // 持ち主の ゲージ
+}
+```
+- `momenMount`: `'none'` = ねらっていない・4 ブロックより 遠い・固定して いない（今の 右クリックの まま）。`'sleepy'` = ゲージが `momenRideMinSteps` 未満。`'refuse'` = `rideAllowed` が false・体（1.2×2.4）が 入らない・乗れないはんいの 中（首を ふる。右クリックは 使う）。`'wait'` = 降りて 30 ステップ以内（何も しない）。
+- 向き: 0 = 北・90 = 東（カメラと 同じ）。`right` で 増える。布の 向き = 前の 人の `input.yawDeg` ＋ A・D の 分。
+- 降りる: 前の 人の `getOff` だけ。友だちの 体と 真下の 面の 差が 3 以下なら、つぎの update で `off`。3 より 高ければ `down`。`down` の 間は `up` だけが `fly` に もどす。
+- 出来事（`YokaiManagerOptions`）: `onMomenMount?(who, seat)`（たこを おろす）・`onMomenNotice?(who)`（のこり 1 分。持ち主。1 回の 飛行で 1 回）・`onMomenRideStep?(who)`（持ち主。飛んでいる 1 ステップごとに 1 回。実績）・`onMomenRefuse?(who)`（自分で 降りるを 押して、降りる所が ない）。
+- つなぎ込みが わたす 物（`YokaiManagerOptions`。無ければ「何も ない」）:
+  - `rideAllowed?(who)`（地上・いす・だっこ・おふだ・まきつき）、`rideDown?(who)`（やられて いる）
+  - `terrainHeight?(x, z)`（生成の 地形の 高さ。上の 上限。1 ステップに 9 回 まで）
+  - `rideRemaining?(x, z, yawDeg): { band: number; near: number }`（まだ 絵の ない 列までの 残り距離。10 ステップに 1 回 まで）
+  - `noRideZones?(): readonly { x0: number; z0: number; x1: number; z1: number }[]`（本番は 空）
+  - `noLandAt?(x, y, z)`（がしゃどくろ・アスレチック）
+- 乗っている 人は どの 妖怪にも ねらわれない。友だちは 乗っている 間も 体力が へらない。
+- 保存: `serializeMomen()` の `p1`・`p2` に `gauge`・`noticed`・`rides` を 足す（場所の キーは 今のまま）。無い・数で ないゲージは 満タン、はんいの 外は おさめる。読みこんだ 直後は 乗っていない。乗っている 間の プレイヤーの 場所は `momenSaveSpot` を 書く（`game/wire/save.ts`）。
+
+### 純粋な 部品
+- `ai/rideControls.ts`
+  - `readRideInput(actions: Pick<ActionState,'isDown'|'wasPressed'>, yawDeg): RideInput`（W/S/A/D・ジャンプ = up・`run` = down・`secondary` の `wasPressed` = getOff。`alwaysRun` は 見ない。ActionState を 止める（block）前に 読む）
+  - `RIDE_BLOCKED: readonly Action[]`（乗っている 間 ゲームに わたさない。`primary`・`secondary`・`drop`・`dropStack` を ふくむ）
+  - `createRideCamera(): { step(riding: boolean, base?: number): number }` = カメラの 距離に 足す 分。base（既定 4）＋ これが 30 ステップで 7、降りて 30 ステップで base
+- `ai/rideSpot.ts`: `findRideSpot(world, from: Vec3, opts: { range: number; threats?: readonly Vec3[]; zones?; noLandAt? }): Vec3 | null`（§4.7 の 安全な所で `from` から よこで いちばん 近い所。足もとの 座標。threats は 足もと。48 が 妖怪の 距離だけで ぜんぶ だめなら、その 条件だけ はずして いちばん 遠い所）
+- `ai/rideAhead.ts`: `rideSpeedCap(band, near): number`（near が 4 以下 → 0。band 32 以上 → 7、16 以下 → 3、間は 直線）、`remainingAhead(drawn: (x, z) => boolean, x, z, yawDeg): { band: number; near: number }`
+- `ui/momenRideHint.ts`
+  - `momenRideHint({ pinned, aimed, dist, gauge, minGauge, pad }): { show, strong, icon: 'ride'|'sleepy', button: 'mouse'|'l2' }`（AC73）
+  - `momenFlyHint({ seat, rides /* この 乗りで 何回目 */, step /* 乗ってからの ステップ */, pad }): { items: readonly ('up'|'down'|'off')[]; device: 'key'|'pad' } | null`（前の 人の はじめの 3 回・300 ステップ）
+- 実績: `momen.ride.1`（stat `momenRide`・goal 3600・名前「おそらの さんぽ」・3 ダマ）、`AchievementSystem.feedMomenRide()`（1 ステップ 分）。メダルの 絵も 足す。
+
+### 形・絵・画面
+- `IttanMomen.setRide(look: { go: number; up: number; turn: number; dip: number } | null)`（go 0〜1・up −1〜1・turn −1〜1）と `rideSeat(back: number, out: THREE.Vector3)`（首から `back` ブロック うしろの 席の 世界の 位置）。
+- すわる絵: `public/models/char/{girl,boy}/sit_front.png`・`sit_back.png`（各 2048×256。256 の コマ × 8 方向。8bit RGBA）。こい 1 ドットの ふち（見本は `momen/ride/src/outline.py`）。
+- 画面: ゲージ `[data-testid="momen-gauge"]`（2P は `momen-gauge-p2`。中の `[data-testid="momen-gauge-fill"]` の はばが 割合。数字は 出さない。のこり 1 分から `data-low="1"`）。操作の絵 `[data-testid="momen-fly-hint"]`。＋（`#crosshair` と 2P の 半分の ＋）は 乗っている 間 かくす。
+- 窓口: `window.__rikkun.yokai.ride(who)` = `momenRide`（写し）、`yokai.momenGauge(who)`、`yokai.setMomenGauge(who, n)`、`yokai.restoreMomen(data)`。
+
+### テストの 決め（仕様に 書いて いない 所。PO が 変えて よい）
+- 「飛んでいる 間」= 乗っている 間ぜんぶ（低く 止まっていても、うしろの 人は 降りられない）。
+- 実績の 時間は 持ち主の 飛行で 数える（2 人乗りでも 1 ステップに 1）。
+- 操作の絵の「はじめの 3 回」は 人ごとに 数えて セーブに 入れる（`rides`）。うしろの 人には 出さない。
+- うしろに 乗っている 人の 自分の ゲージ・友だちの 動きは 決めて いない。
+
