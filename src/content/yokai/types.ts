@@ -116,6 +116,44 @@ export interface YokaiSense {
 }
 
 /**
+ * 追いかけ方の 表（ai/approach.ts が 読む。#529）。まっすぐ 来る 妖怪（泳ぐ・飛ぶ・回りこむ いがい）は かならず 書く。
+ * 形は どれも「近すぎたら 下がる → 始められるなら 攻撃 → 遠ければ 近づく、近ければ 向くだけ」。距離は よこの 距離（ブロック）。
+ */
+export interface YokaiApproach {
+  /** これより 遠ければ 近づく・これ以内なら 向くだけ（ブロック） */
+  hold: number;
+  /** 下がる（書かない = 下がらない） */
+  retreat?: {
+    /** これより 近いと 下がり始める（ブロック） */
+    below: number;
+    /** 下がり始めたら これより 近い あいだ 下がる（ブロック。below 以上） */
+    until: number;
+    /**
+     * true: 下がれない ときは その場で 攻撃を えらぶ（下がった ステップも「近づけなければ あきらめる」の 数えを 通る）。
+     * false: 下がる ステップは 下がるだけで 終わる（動けなくても 攻撃しない・あきらめの 数えも しない）
+     */
+    fightsWhenCornered: boolean;
+  };
+  /**
+   * 攻撃を 始める 条件（上限の 距離は motion.reach）。わざの 表（moves）を 持つ 妖怪は 書かない（moves が えらぶ）。
+   * 首の のびる 妖怪（traits.longNeck）は さらに 首の 道すじが 要る
+   */
+  attack?: {
+    /** 距離の 下限（ブロック。書かない = なし） */
+    min?: number;
+    /** true: 上限の 距離に 当たりの ゆとり（AI_CONST.attackPad）を 足す */
+    reachPad?: boolean;
+    /** 高さの 差の 上限（ブロック。当たりの ゆとり AI_CONST.attackPadY を 足して 見る。書かない = 見ない） */
+    maxDy?: number;
+    /**
+     * 前にしか 攻撃しない: 距離は 前の 向きに 測り、よこは halfWidth（ブロック。attackPad を 足す）の 中だけ。
+     * 始める ときに 向きを そろえない（書かない = まわり どこでも。向きを そろえてから 始める）
+     */
+    front?: { halfWidth: number };
+  };
+}
+
+/**
  * 動きの「分かれ道」の印（#308 段階 4-4）。コードに `kind === 'nurikabe'` と書く代わりに、ここに印を書く。
  * 書かなかった印は「なし」（false・1・空）。国の妖怪を足すときは、同じ動きをしたい妖怪に 同じ印を書けば 使える。
  * 形を作る class（models/<kind>.ts）や 追いかけ方の switch は コードのまま（never で 全種類を 強制）。
@@ -277,6 +315,8 @@ export interface YokaiDef {
   country: { base: number };
   /** 「たおした」実績の 名前（名前の 部分。文は achievements/defs.ts） */
   achievement: { name: string };
+  /** 追いかけ方（泳ぐ・飛ぶ・回りこむ いがいは かならず。書き忘れは ai/approach.test.ts が 落とす） */
+  approach?: YokaiApproach;
   /** 動きの分かれ道の印（書かない = どれも なし） */
   traits?: YokaiTraits;
   /** およぐ 数（traits.swims の 妖怪だけ） */
