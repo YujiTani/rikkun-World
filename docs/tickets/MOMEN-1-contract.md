@@ -121,3 +121,37 @@ interface SoarInfo {
 
 ## 後の PR で 足す 名前（まだ 決めない）
 PR 2 昼・仲良し、PR 3 乗る・ゲージ（`SOAR_TUNING` とは 別の 表）、PR 4 ヌシの わざ・マント、PR 5 まきつき。その PR の 前に、ここへ 節を 足す。
+
+## PR 5: まきつき落とし（仕様 §4.12・1.9 版。tester 2027-01-02）
+
+テスト: `src/yokai/ai/momenGrab.test.ts`、通し（AC66）`e2e/momen5.spec.ts`。
+
+- `soarTuning.ts` に `GRAB_TUNING`（テストが `chance` を一時的に書きかえるので `as const` にしない。使う時に読む）:
+  `chance 0.4・windupSteps 90・downSteps 60・aimLockStep 60・speed 7・reach 1.5・flashSteps 18・overshootSteps 17・overshootDistance 2・missRecoverSteps 150・wrapSteps 27・liftSteps 120・liftHeight 8・topSteps 30・mashCount 4・mashGapSteps 6・cooldownSteps 1200・headroom 10・releaseSearch 8`
+- `ai/grab.ts`（純粋な関数）:
+  - `nextMove(prev: 'dive' | 'grab' | null, r: number): 'dive' | 'grab'`（null と grab の次は dive。dive の次は `r < chance` で grab）
+  - `grabDamage(height: number, hp: number, noFallHurt: boolean): number`（4 未満 0・6 未満 1・8 未満 2・8 以上 3。`hp - 1` をこえない。noFallHurt は 0）
+- `SoarInfo` に足す: `move: 'dive' | 'grab'`（`phase` が `idle` のときは `'dive'`）、`blueFlash: boolean`（まきつきの合図の step 0〜17 だけ true）、`shadow.kind: 'band' | 'dots'`。
+- `phase` に `'hold'` を足す（つかまえてから、はなすまで。`state` は `'attack'`）。まきつきは `windup`（90）→ `dive` → `hold` → `rise`（はなしたステップ）。よけられたら `dive` → `overshoot`（17）→ `recover`（150）→ `rise`。壁・屋根は今の `fall` → `recover`（150）。`hold` のあとに `recover`・`fall` は無い。
+- `attackNow(id, 'grab')`（`YokaiMoveName` に `'grab'`）: まきつきの合図を始める。始められない（頭の上の空き 10 未満・はなす所が無い・水の中・`grabAllowed` が false・20 秒以内）なら null。`attackNow(id)` は今のまま突進。
+- `YokaiManagerOptions.grabAllowed?: (who: 1 | 2) => boolean`（画面を開いている・ロープなど。自然の抽選でも、false なら突進）。
+- むてき（`combat.invincibleTicks() > 0`）の人はすりぬける。パリィの窓口はまきつきの結果に影響しない（よろけない）。
+- `YokaiManager.grabInfo(): GrabInfo | null`
+```ts
+interface GrabInfo {
+  id: number;
+  who: 1 | 2;
+  stage: 'wrap' | 'lift' | 'top' | 'fall' | 'land';
+  step: number; // その stage の何ステップ目か（入ったステップが 0）
+  hold: { x: number; y: number; z: number }; // このステップの プレイヤーの足の場所（つなぎ込みが そのまま置く）
+  presses: number;
+  releaseHeight: number | null; // はなした時の足の高さ（つかまった地面から）。はなす前は null
+}
+```
+  - `land` は 1 ステップだけ（hold は床の上）。このステップで `combat.damage(いたみ, 'ittan_momen')` を呼ぶ（0 なら呼ばない）。つぎのステップから null。まもりで へらさないのは つなぎ込みの仕事。
+  - はなしたあと 90 ステップ以内に `land`。
+- `YokaiManager.grabPress(who: 1 | 2): void`（ジャンプか たたく を押した瞬間に 1 回。`wrap`・`lift`・`top` の つかまった人の分だけ数える。前に数えた押しから 6 ステップ未満は数えない）
+- `damage(..., who)` が つかまっていない人の当たりなら、そのステップではなす（`stage` が `fall`）。
+- `window.__rikkun.yokai.grab()` = `grabInfo()`。
+- 画面: れんだの絵 `[data-testid="momen-mash"]`（中に丸 `[data-testid="momen-mash-dot"]` 4 つ。押した分は `data-on="1"`）。`wrap`・`lift`・`top` の間だけ出る。
+- つなぎ込み: つかまっている間と着地のあと 90 ステップは むてき。着地のあと 30 ステップは ジャンプ・たたく・ほる・右クリックが出ない。カメラの距離は 30 ステップで 6、着地して 30 ステップで 4。
