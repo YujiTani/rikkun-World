@@ -157,11 +157,6 @@ export function ride(o: RideSetup = {}) {
   return { r, api, config, view, cam, p2, down, log, step, until, info, friend, aim, mount, pin, board, board2, press, person, friendPos };
 }
 
-/** 地面（足の 高さ FEET）に 立っている */
-export function onGround(p: Vec3, feet = FEET): void {
-  expect(p.y, '地面の 上').toBeCloseTo(feet, 1);
-}
-
 /** 表 `RIDE_TUNING`（実装前は なし） */
 const files = import.meta.glob<Record<string, unknown>>('./rideTuning.ts', { eager: true });
 export function tuning(): Record<string, number> {
