@@ -101,6 +101,7 @@ export class YokaiChaser {
 
   think(e: Ent, dt: number): void {
     const { f, combat } = this.d;
+    if (YOKAI_DEFS[e.kind].mind) this.mind.born(e); // 性格の たねは 出てきた 場所（歩く 前に 決める）
     e.age++;
     if (e.state !== 'attack' && e.cool > 0) e.cool--;
     const dx = f.px - e.x;

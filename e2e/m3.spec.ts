@@ -380,6 +380,11 @@ test.describe('M3 妖怪の攻撃とダメージ', () => {
           }
           h.step(5);
           const id = h.yokai.spawn(kind, sc.x, 9, 6.5, { yawDeg: 270 });
+          if (kind === 'karakasa') {
+            h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+            h.yokaiMind.forceStrike(id, 'stomp');
+            h.yokaiMind.forceFeint(id, false);
+          }
           h.yokai.events();
           const out: any = { shots: [], events: [] };
           let startTick = -1;

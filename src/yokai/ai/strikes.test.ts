@@ -43,6 +43,14 @@ describe('わざの 表', () => {
     expect(r.info(r.id).state).not.toBe('attack');
   });
 
+  it('強気に ふみつけを 指定すれば、どの seed でも 5 秒 以内に ふみつけで 始める（E2E の 準備の やり方）', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const r = mindRig({ seed, temper: 'bold', strike: 'stomp', d: 3 });
+      expect(stepUntil(r, () => r.info(r.id).state === 'attack', 300), `seed ${seed}`).toBeGreaterThan(0);
+      expect(r.m.mind.info(r.id)!.strike).toBe('stomp');
+    }
+  });
+
   it('かさ回し: 半径 2 の まわり 全部に 1 回だけ。2 より 外は 当たらない', () => {
     for (const [dx, dz, want] of [[1.9, 0, 1], [-1.9, 0, 1], [0, 1.9, 1], [0, -1.9, 1], [2.1, 0, 0], [0, -2.1, 0]] as const) {
       const r = begin('spin', 1.8);
@@ -117,6 +125,26 @@ describe('大ジャンプ', () => {
     b.step(40);
     expect(b.info(b.id).state).toBe('dying');
     expect(b.info(b.id).position.y).toBeCloseTo(FEET, 5);
+  });
+
+  it('とちゅうで 虹の はじきを 受けたら、空中で 落ちる エフェクトも 当たりも 出さない', () => {
+    const r = begin('bigJump', 6);
+    until(r, 68);
+    r.m.mind.strikeFx.clear();
+    r.m.config.contactDamage = 0; // わざの 当たりだけを 見る
+    r.m.damage(r.id, 1, px(6, 0), { dist: 1, up: 6, heavy: true });
+    const names: string[] = [];
+    while (r.info(r.id).state === 'attack') {
+      // 当たりの ステップには 体の まん中に 立つ（当たり判定が のこって いれば 当たる）
+      const p = r.info(r.id).position;
+      r.player.position = { x: p.x, y: p.y, z: p.z };
+      r.step(1);
+      const q = r.m.mind.strikeFx;
+      for (const e of q.list.slice(0, q.length)) names.push(e.fx);
+      q.clear();
+    }
+    expect(names).toEqual([]);
+    expect(r.hits).toHaveLength(0);
   });
 
   it('とちゅうで ふつうに たたかれても 着地点は ずれない', () => {

@@ -375,7 +375,11 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
     const id = await page.evaluate((pos) => {
       const h = (window as any).__rikkun;
       h.time.set(70000);
-      return h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 }) as number;
+      const id = h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 }) as number;
+      h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+      h.yokaiMind.forceStrike(id, 'stomp');
+      h.yokaiMind.forceFeint(id, false);
+      return id;
     }, yPos);
     const where = (): Promise<P3> => page.evaluate((id) => (window as any).__rikkun.yokai.list().find((q: any) => q.id === id)?.position as P3, id);
     expect(await shopCall(page, 'open', 1)).toBe(true);
@@ -418,7 +422,10 @@ test.describe('TOWN-1 1C よろずやの 画面と たからばこ', () => {
       await page.evaluate((pos) => {
         const h = (window as any).__rikkun;
         h.time.set(70000);
-        h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 });
+        const id = h.yokai.spawn('karakasa', pos.x, pos.y, pos.z, { hp: 9999 });
+        h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+        h.yokaiMind.forceStrike(id, 'stomp');
+        h.yokaiMind.forceFeint(id, false);
       }, yPos);
       expect(await shopCall(page, 'open', opener)).toBe(true);
       await expect(tid(page, 'shop-screen')).toBeVisible();

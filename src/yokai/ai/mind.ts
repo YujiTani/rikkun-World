@@ -14,7 +14,7 @@ import type { StrikeFxQueue, YokaiStrikes } from './strikes';
 /**
  * 妖怪の 心（#529 段階 1）: 1 体ごとの 性格で、攻撃・様子見・近づく・にげる を 重みつきの くじで えらび、体を 動かす。
  * 使うのは content に `mind` の 表が ある 妖怪だけ。数は mindTuning.ts（性格）と content/yokai/<kind>.ts（妖怪ごと）。
- * 1 体の 状態は ここの WeakMap に 持つ。乱数は 1 体ずつ べつの 列（seed と id から。ほかの 列を ずらさない）。
+ * 1 体の 状態は ここの WeakMap に 持つ。乱数は 1 体ずつ べつの 列（seed と id から。ほかの 列を ずらさない）。性格の くじだけは 出てきた 場所も 種に まぜる。
  */
 
 /** 形（model）が 毎ステップ 読む 心の ようす（同じ 入れ物を 使いまわす） */
@@ -97,6 +97,13 @@ const DEFAULT_SEED = 20240612;
 /** 行動の 記録の 長さ */
 const LOG_MAX = 400;
 
+/** 場所を 乱数の 種に まぜる ときの 丸め（1 ブロックあたりの 目もり = 0.01 ブロック） */
+const PLACE_PER_BLOCK = 100;
+
+/** 性格の くじの 種: 1 体の 種に 出てきた 場所を まぜる（読みこみ直しても 同じ 順に ならない） */
+const placeSeed = (seed: number, e: Ent): number =>
+  seed ^ Math.imul(Math.round(e.x * PLACE_PER_BLOCK), 0x85ebca6b) ^ Math.imul(Math.round(e.z * PLACE_PER_BLOCK), 0xc2b2ae35);
+
 const between = (rng: Rng, r: readonly [number, number]): number => r[0] + rng() * (r[1] - r[0]);
 
 /** 心の ある 妖怪の 1 体の 乱数（攻撃の 間など）。心が まだ ない 体は null */
@@ -158,8 +165,10 @@ export class YokaiMind {
       return s;
     }
     const { f, opts } = this.d;
-    const rng = createRng(((opts.seed ?? DEFAULT_SEED) ^ SEED_SALT) + Math.imul(e.id, 0x9e3779b1));
-    const temper = pickTemper(rng, boss);
+    const seed = ((opts.seed ?? DEFAULT_SEED) ^ SEED_SALT) + Math.imul(e.id, 0x9e3779b1);
+    const rng = createRng(seed);
+    rng(); // くじの 1 こ分（性格より あとの 列は 場所に よらない）
+    const temper = pickTemper(createRng(placeSeed(seed, e)), boss);
     const def = YOKAI_DEFS[e.kind];
     s = {
       temper,
@@ -207,6 +216,11 @@ export class YokaiMind {
     s.temper = temper;
     s.view.temper = temper;
     s.nature = makeNature(temper, s.rng);
+  }
+
+  /** 出てきて はじめの ステップ（chase.ts。動く 前）: その 場所で 性格を 決める */
+  born(e: Ent): void {
+    this.state(e);
   }
 
   // ---------------------------------------------------------------- 追いかけ中の 1 ステップ
@@ -288,6 +302,7 @@ export class YokaiMind {
       s.ready = false;
       s.still = T.stillSteps;
       s.feintLeft = 0; // よろけた
+      if (s.steps) s.steps.hop = 0; // 跳んで いた ステップの のこりは ふまない
     }
     s.lastStep = f.steps;
     s.who = f.who;

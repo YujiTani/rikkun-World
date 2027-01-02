@@ -58,7 +58,11 @@ test.describe('TOWN-1 1B-1 安全地帯', () => {
       ({ x, y, z }) => {
         const h = (window as any).__rikkun;
         h.time.set(70000);
-        return h.yokai.spawn('karakasa', x, y, z, { hp: 9999 }) as number;
+        const id = h.yokai.spawn('karakasa', x, y, z, { hp: 9999 }) as number;
+        h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+        h.yokaiMind.forceStrike(id, 'stomp');
+        h.yokaiMind.forceFeint(id, false);
+        return id;
       },
       spot.yokai,
     );
@@ -108,6 +112,9 @@ test.describe('TOWN-1 1B-1 安全地帯', () => {
           const h = (window as any).__rikkun;
           h.combat.setHp(20);
           const id = h.yokai.spawn('karakasa', pos.x + 1.5, pos.y, pos.z, { ai: false, hp: 9999 }) as number;
+          h.yokaiMind.forceTemper(id, 'bold'); // #529: 性格の くじで ゆれない ように、強気の ふみつけに する
+          h.yokaiMind.forceStrike(id, 'stomp');
+          h.yokaiMind.forceFeint(id, false);
           const hp0 = h.combat.get().hp as number;
           const a = h.yokai.attackNow(id) as { hitInSteps: number } | null;
           h.step((a?.hitInSteps ?? 30) + 40);

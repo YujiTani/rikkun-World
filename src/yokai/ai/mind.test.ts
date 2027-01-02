@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { KARAKASA } from '../../content/yokai/karakasa';
 import { YOKAI_DEFS } from '../../content/yokai/registry';
 import { flatDist } from './nopperaTestKit';
-import { CENTER, FEET, MIND_KIND, mindRig, px, run } from './mindTestKit';
+import { CENTER, FEET, MIND_KIND, flatWorld, mindRig, px, run } from './mindTestKit';
 import { TEMPERS, TEMPER_TUNING, MIND_TUNING, type Temper } from './mindTuning';
 
 const count = (title: 'none' | 'taisho' | 'nushi', n: number) => {
@@ -51,6 +51,45 @@ describe('性格', () => {
     };
     expect(go(5)).toBe(go(5));
     expect(go(5)).not.toBe(go(6));
+  });
+
+  it('くじは 出てきた 場所でも かわる: 同じ seed・id・場所は 同じ・場所が ちがえば わりあいどおりに 散る', () => {
+    const world = flatWorld();
+    const at = (x: number, z: number) => {
+      const r = mindRig({ d: 40, seed: 3, world });
+      r.m.clear();
+      const id = r.m.spawn(MIND_KIND, x, FEET, z);
+      return { id, temper: r.m.mind.info(id)!.temper };
+    };
+    const c: Record<Temper, number> = { bold: 0, trickster: 0, timid: 0, fickle: 0 };
+    const n = 800;
+    for (let i = 0; i < n; i++) {
+      const x = CENTER + (i % 40) * 0.13;
+      const z = CENTER + Math.floor(i / 40) * 0.17;
+      const a = at(x, z);
+      if (i < 20) expect(at(x, z)).toEqual(a);
+      c[a.temper]++;
+    }
+    for (const t of TEMPERS) expect(Math.abs(c[t] / n - TEMPER_TUNING[t].share / 100), t).toBeLessThan(0.05);
+  });
+
+  it('場所の たねは 出てきた とき の 場所（歩いてから 決まらない）', () => {
+    const go = (walk: boolean) => {
+      const r = mindRig({ d: 40, seed: 3 });
+      r.m.clear();
+      const out: Temper[] = [];
+      for (let i = 0; i < 20; i++) {
+        const id = r.m.spawn(MIND_KIND, CENTER + i * 0.3, FEET, CENTER, { ai: true });
+        if (walk) {
+          r.m.config.yokaiWander = true;
+          r.step(300);
+        }
+        out.push(r.m.mind.info(id)!.temper);
+        r.m.clear();
+      }
+      return out;
+    };
+    expect(go(true)).toEqual(go(false));
   });
 
   it('1 体ずつ ±10% ちがい、気まぐれは 表の はばの 中', () => {
@@ -211,5 +250,30 @@ describe('だるまさんが ころんだ', () => {
       expect(len).toBeLessThanOrEqual(90);
     }
     expect(frozen).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('ステップの のこり', () => {
+  /** ステップの とちゅうで 止める */
+  function midHop() {
+    const r = mindRig({ temper: 'bold', d: 9 });
+    let prev = { ...r.info(r.id).position };
+    for (let t = 0; t < 900; t++) {
+      r.step(1);
+      const p = { ...r.info(r.id).position };
+      if (flatDist(p, prev) > 0.15) return r;
+      prev = p;
+    }
+    throw new Error('ステップを ふまない');
+  }
+
+  it('よろけの あとに 前の ステップの のこりを ふまない', () => {
+    const r = midHop();
+    r.m.applyStagger(r.id, 'parry');
+    for (let t = 0; t < 600 && r.m.stagger(r.id) !== null; t++) r.step(1);
+    expect(r.m.stagger(r.id)).toBeNull();
+    const from = { ...r.info(r.id).position };
+    r.step(3);
+    expect(flatDist(from, r.info(r.id).position)).toBeLessThan(1e-6);
   });
 });

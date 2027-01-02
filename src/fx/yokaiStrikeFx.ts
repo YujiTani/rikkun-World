@@ -62,6 +62,11 @@ export class YokaiStrikeFx {
     this.batch = new FxBatch(scene, { additive: false, map: makeStrikeAtlas(), depthTest: true, renderOrder: 8, singlePass: true, maxVerts: MAX_VERTS, plainU: PLAIN_U });
   }
 
+  /** 読みこみ中に 描画の プログラムと 絵を 先に 作る */
+  warmUp(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
+    this.batch.warmUp(renderer, camera, scene);
+  }
+
   /** 1 ステップに 1 回 */
   step(queue: StrikeFxQueue, reduced: boolean): void {
     this.model.step(queue, reduced);

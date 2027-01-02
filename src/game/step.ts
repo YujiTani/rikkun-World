@@ -70,6 +70,7 @@ export function createStep(deps: WiredFrame): (dt: number) => void {
   const selLock = createSelectLock();
   const chillFx = new ChillFx(game.scene);
   const strikeFx = new YokaiStrikeFx(game.scene, game.camera);
+  strikeFx.warmUp(game.renderer, game.camera, game.scene);
   const knockFx = new KnockFx(game.scene, fxSound, () => reducedMotionMq?.matches ?? false);
   const knockWatch = createKnockdownWatch({
     knocked: () => combat.knockedDown(),

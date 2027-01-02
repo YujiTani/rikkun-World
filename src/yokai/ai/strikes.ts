@@ -69,6 +69,8 @@ interface StrikeState {
   readonly usedAt: Record<string, number>;
   /** 跳んで いる（合図の おわり〜着地） */
   leaping: boolean;
+  /** 虹の はじきで 跳ぶのを やめた（この 攻撃では もう エフェクトも 当たりも 出さない） */
+  aborted: boolean;
   fromY: number;
   landX: number;
   landY: number;
@@ -151,7 +153,7 @@ export class YokaiStrikes {
     if (!s) {
       const all = YOKAI_DEFS[e.kind].strikes!;
       const name = Object.keys(all)[0]!;
-      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y, fx: this.fx, feintNext: false, feintAt: -1 };
+      s = { name, def: all[name]!, next: null, usedAt: {}, leaping: false, aborted: false, fromY: 0, landX: 0, landY: 0, landZ: 0, floorY: e.y, fx: this.fx, feintNext: false, feintAt: -1 };
       states.set(e, s);
     }
     return s;
@@ -175,6 +177,7 @@ export class YokaiStrikes {
     if (!s.feintNext) s.usedAt[s.name] = this.d.f.steps;
     s.feintNext = false;
     s.leaping = false;
+    s.aborted = false;
     (e.model as Partial<StrikePosed>).setStrike?.(s.name, s.def);
   }
 
@@ -202,6 +205,7 @@ export class YokaiStrikes {
     const ownUp = (4 * def.leap!.height + Math.abs(s.landY - s.fromY)) / ((def.hitStep - def.cueSteps) * DT);
     if (e.knockLeft > 0 && e.knockUpV > ownUp + 1) {
       s.leaping = false;
+      s.aborted = true;
       return false;
     }
     e.knockLeft = 0; // ふつうに たたかれても 着地点は ずれない
@@ -285,7 +289,7 @@ export function strikeResult(e: Ent, f: YokaiField, boxHit: boolean): { hit: boo
     shape.kind === 'model' ? boxHit : d <= shape.radius * k + EPS && f.py < e.y + shape.height * k && f.py + AI_CONST.playerHeight > e.y - AI_CONST.attackPadY;
   // ま上に 落ちた ときは 妖怪の 向きへ とばす
   const dir = d > 0.05 ? { x: dx / d, z: dz / d } : { x: Math.sin(e.yaw), z: -Math.cos(e.yaw) };
-  return { hit, attack: strikeAttack(e.kind, e.title, e.attack, attackMul), knock: knock && { dir, distance: knock.distance } };
+  return { hit: hit && !s.aborted, attack: strikeAttack(e.kind, e.title, e.attack, attackMul), knock: knock && { dir, distance: knock.distance } };
 }
 
 /** いま 出す 時なら 列に 入れる */
@@ -318,7 +322,7 @@ export function strikesAfterStep(ents: readonly Ent[]): void {
   for (const e of ents) {
     const s = states.get(e);
     if (!s) continue;
-    if (e.state === 'attack' && !e.stag && s.def.fx) for (const cue of s.def.fx) emitFx(e, s, cue);
+    if (e.state === 'attack' && !e.stag && !s.aborted && s.def.fx) for (const cue of s.def.fx) emitFx(e, s, cue);
     if (e.state === 'dying' || e.state === 'leaving') {
       if (!s.leaping || !Number.isFinite(s.floorY)) continue;
       e.vy += HEAVY_G * DT;
