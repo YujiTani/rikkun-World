@@ -1,10 +1,10 @@
 {
-  "idCompare": 229,
-  "idCase": 79,
+  "idCompare": 230,
+  "idCase": 80,
   "switchExhaustive": 18,
   "cycles": 6,
-  "unusedExports": 415,
-  "unusedTypes": 158,
+  "unusedExports": 416,
+  "unusedTypes": 159,
   "eslintDisable": 1,
   "filesOver800": 0,
   "protoImports": 0
