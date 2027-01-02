@@ -144,7 +144,7 @@ PR 2 昼・仲良し、PR 3 乗る・ゲージ（`SOAR_TUNING` とは 別の 表
 - 昼の 子 = 時刻が `day`（朝の `dawn` も 同じ 姿）の 二つ名なしの 一反木綿。手で 出した 子・たこで 呼んだ 子・自動で 出た 子の どれも 同じ。
 - `state` は `'attack'` に ならない。`soarInfo().phase` は `windup`〜`recover` に ならない。`attackNow` は `null`（夕方も 同じ）。
 - `damage()` は 0 を 返し、体力は へらず、`fleeDistance` だけ よこに はなれる（180 ステップ以内。`knock` の 大きさに よらない）。たおれない・落とし物なし。
-- `aimBoxes()` に 昼の 子を 入れない。`raycast` は 今のまま（たたける・矢が 当たる）。
+- `aimBoxes()`（引数なし = 弓の 自動ねらい）に 昼の 子を 入れない。`aimBoxes('melee')`（すで・刀の 当て助け）には 入れる（PO OK 2027-01-02）。`raycast` は 今のまま（たたける・矢が 当たる）。
 - `yokaiWander = false` の ときは、ふわふわの 移動を 止める（高さは 合わせる）。
 - 昼の 子は `giveUpSteps` の `leave` も、`yokaiForgetSteps` の `leave` も 出ない。`lonelySteps` で いなくなる（手で 出した 子も）。64 より 遠いと 消える のは 今のまま。
 - 夕方: `changeSteps` で 高さ 12。攻撃しない。夕方の 間は `giveUpSteps` を 数えない。夜に なれば 今の 夜の 動き。顔は 昼のまま（#522）。
